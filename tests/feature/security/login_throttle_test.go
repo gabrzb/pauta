@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"net/url"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -62,4 +64,32 @@ func TestOneIPTryingManyEmailsIsBlocked(t *testing.T) {
 		AssertInvalidMessage("password", locked).AssertGuest()
 	client.NewBrowser().WithIP("10.2.2.2").WithoutRedirects().Post("/entrar", url.Values{"email": {user.Email}, "password": {"password"}}).
 		AssertRedirect("/verificar")
+}
+
+// The attempt is reserved before the password check, so a parallel burst runs
+// at most 5 checks: with the right password in every request, at most 5 get
+// past it, and the next one is refused.
+func TestAParallelBurstGetsNoMoreThanFiveChecks(t *testing.T) {
+	client := tests.New(t)
+	mailtest.New(client)
+	user := client.Create(factories.User)
+
+	var wg sync.WaitGroup
+	var checked atomic.Int32
+	for range 10 {
+		browser := client.NewBrowser().WithIP("10.3.3.3").WithoutRedirects()
+		wg.Go(func() {
+			res := browser.Post("/entrar", url.Values{"email": {user.Email}, "password": {"password"}})
+			if res.Header.Get("Location") == "/verificar" {
+				checked.Add(1)
+			}
+		})
+	}
+	wg.Wait()
+	if n := checked.Load(); n > 5 || n == 0 {
+		t.Errorf("%d of 10 parallel logins reached the password check, want 1 to 5", n)
+	}
+
+	client.NewBrowser().WithIP("10.3.3.3").Post("/entrar", url.Values{"email": {user.Email}, "password": {"password"}}).
+		AssertInvalid("password").AssertGuest()
 }

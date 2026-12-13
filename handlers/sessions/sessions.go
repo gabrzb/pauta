@@ -7,12 +7,9 @@ import (
 	"time"
 
 	"go.laravel.com/auth"
-	"go.laravel.com/cache"
 	"go.laravel.com/config"
-	"go.laravel.com/date"
 	"go.laravel.com/hash"
 	"go.laravel.com/inertia"
-	"go.laravel.com/rate"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
@@ -21,14 +18,6 @@ import (
 	"app/security"
 	"app/services/identity"
 )
-
-const (
-	lockout     = 15 * time.Minute
-	maxAttempts = 5
-)
-
-// loginLimit allows 5 failed logins per e-mail and per IP within 15 minutes.
-var loginLimit = rate.Per(maxAttempts, lockout)
 
 type Login struct {
 	Email    string `json:"email" transform:"lowercase"`
@@ -58,11 +47,12 @@ func Store(r *web.Request) *web.Response {
 	}
 	// TrimStrings and the lowercase transform normalize the e-mail, so
 	// " Ana@X.com" and "ana@x.com" share one counter.
-	keys := []string{"login:email:" + form.Email, "login:ip:" + r.IP()}
-
-	if wait, err := lockedFor(r, keys); err != nil {
+	throttle := identity.ThrottleLogin(form.Email, r.IP())
+	left, wait, err := throttle.Reserve(r)
+	if err != nil {
 		return web.Fail(err)
-	} else if wait > 0 {
+	}
+	if wait > 0 {
 		return web.Invalid("password", lockedMessage(wait))
 	}
 
@@ -71,17 +61,16 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if user == nil {
-		left, err := fail(r, keys)
-		if err != nil {
+		if err := throttle.Failed(r); err != nil {
 			return web.Fail(err)
 		}
 		if left == 0 {
-			return web.Invalid("password", lockedMessage(lockout))
+			return web.Invalid("password", lockedMessage(identity.LoginLockout))
 		}
 
 		return web.Invalid("password", fmt.Sprintf("Senha incorreta. Restam %d tentativas antes do bloqueio por 15 min.", left))
 	}
-	if err := rate.Clear(r, keys[0]); err != nil {
+	if err := throttle.Succeeded(r); err != nil {
 		return web.Fail(err)
 	}
 
@@ -127,48 +116,6 @@ func Destroy(r *web.Request) *web.Response {
 	inertia.ClearHistory(r)
 
 	return web.RedirectRoute("login")
-}
-
-// lockedFor returns how long the login stays blocked for any of keys.
-func lockedFor(r *web.Request, keys []string) (time.Duration, error) {
-	var wait time.Duration
-	for _, key := range keys {
-		until, locked, err := cache.Get[time.Time](r, "lock:"+key)
-		if err != nil {
-			return 0, err
-		}
-		if locked {
-			wait = max(wait, until.Sub(date.Now(r)))
-		}
-	}
-
-	return wait, nil
-}
-
-// fail counts a failed login against every key and returns how many tries
-// are left. A key with none left stays locked for the full 15 minutes: the
-// token bucket alone would give one try back every 3 minutes.
-func fail(r *web.Request, keys []string) (int, error) {
-	left := maxAttempts
-	for _, key := range keys {
-		if err := rate.Hit(r, key, loginLimit); err != nil {
-			return 0, err
-		}
-		quota, err := rate.Check(r, key, loginLimit)
-		if _, over := errors.AsType[*rate.TooManyAttemptsError](err); over {
-			quota.Remaining = 0
-		} else if err != nil {
-			return 0, err
-		}
-		if quota.Remaining == 0 {
-			if err := cache.Put(r, "lock:"+key, date.Now(r).Add(lockout), lockout); err != nil {
-				return 0, err
-			}
-		}
-		left = min(left, quota.Remaining)
-	}
-
-	return left, nil
 }
 
 func lockedMessage(wait time.Duration) string {
