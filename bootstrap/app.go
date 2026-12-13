@@ -1,6 +1,8 @@
 package bootstrap
 
 import (
+	"net/http"
+
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
@@ -18,6 +20,7 @@ import (
 	"app/models"
 	"app/resources"
 	"app/routes"
+	"app/security"
 	"app/services"
 )
 
@@ -28,7 +31,16 @@ func Options() laravel.Options {
 			Channels: routes.Channels,
 			Health:   "/up",
 		},
+		Configure: func(cfg *config.Config, env *config.Env) {
+			cfg.Session.HTTPOnly = true
+			cfg.Session.SameSite = http.SameSiteLaxMode
+			if cfg.App.Env == config.Production {
+				cfg.Session.Secure = config.SecureAlways
+			}
+		},
 		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
+			m.Global.Prepend(security.Headers{})
+
 			m.Web.Append(auth.Session[models.User]{})
 
 			m.Web.Append(inertia.Middleware{
