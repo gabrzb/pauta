@@ -1,12 +1,19 @@
 import { useState, type FormEvent } from 'react';
-import { Link } from '@inertiajs/react';
+import { Link, useForm } from '@inertiajs/react';
+import { Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { AuthLayout, Field, emailOk } from '@/layouts/auth-layout';
 import { cn } from '@/lib/utils';
 
 export default function Signup() {
-    const [f, setF] = useState({ nome: '', email: '', senha: '' });
-    const [err, setErr] = useState<Record<string, string>>({});
+    const form = useForm({ name: '', email: '', password: '' });
+    const f = { nome: form.data.name, email: form.data.email, senha: form.data.password };
+    const [local, setErr] = useState<Record<string, string>>({});
+    const err = {
+        nome: local.nome ?? form.errors.name,
+        email: local.email ?? form.errors.email,
+        senha: local.senha ?? form.errors.password,
+    };
     const strength = [f.senha.length >= 8, /\d/.test(f.senha), /[A-Z]/.test(f.senha), /[^\w]/.test(f.senha)].filter(
         Boolean,
     ).length;
@@ -17,7 +24,7 @@ export default function Signup() {
         if (!emailOk(f.email)) errors.email = 'Digite um e-mail válido.';
         if (f.senha.length < 8) errors.senha = 'Use pelo menos 8 caracteres.';
         setErr(errors);
-        // shortcut: a criação da conta entra na Tarefa 2
+        if (!Object.keys(errors).length) form.post('/cadastro');
     };
     return (
         <AuthLayout
@@ -31,7 +38,7 @@ export default function Signup() {
                     autoComplete="name"
                     autoFocus
                     value={f.nome}
-                    onChange={(e) => setF({ ...f, nome: e.target.value })}
+                    onChange={(e) => form.setData('name', e.target.value)}
                     error={err.nome}
                 />
                 <Field
@@ -40,7 +47,7 @@ export default function Signup() {
                     type="email"
                     autoComplete="email"
                     value={f.email}
-                    onChange={(e) => setF({ ...f, email: e.target.value })}
+                    onChange={(e) => form.setData('email', e.target.value)}
                     error={err.email}
                 />
                 <Field
@@ -49,7 +56,7 @@ export default function Signup() {
                     type="password"
                     autoComplete="new-password"
                     value={f.senha}
-                    onChange={(e) => setF({ ...f, senha: e.target.value })}
+                    onChange={(e) => form.setData('password', e.target.value)}
                     error={err.senha}
                 />
                 {f.senha && (
@@ -75,7 +82,8 @@ export default function Signup() {
                         </p>
                     </div>
                 )}
-                <Button type="submit" className="h-10 w-full">
+                <Button type="submit" className="h-10 w-full" disabled={form.processing}>
+                    {form.processing && <Loader2 className="animate-spin" />}
                     Criar conta
                 </Button>
                 <p className="text-xs text-muted-foreground">

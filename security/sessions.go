@@ -1,0 +1,127 @@
+package security
+
+import (
+	"net/http"
+	"net/url"
+	"strings"
+
+	"go.laravel.com/auth"
+	"go.laravel.com/cookie"
+	"go.laravel.com/web"
+
+	"app/models"
+	"app/services/identity"
+)
+
+const (
+	epochKey     = "auth.epoch"
+	pendingKey   = "auth.pending"
+	intendedKey  = "url.intended" // where auth.Authenticate keeps the page a guest asked for
+	deviceCookie = "pauta_device"
+	// HomePath is where a login lands until workspaces exist (Task 3).
+	HomePath = "/onboarding/workspace"
+)
+
+// SessionEpoch logs a session out once identity.InvalidateSessions bumped the
+// user's epoch past the one the session logged in with.
+type SessionEpoch struct{}
+
+func (SessionEpoch) Handle(r *web.Request, next web.Next) *web.Response {
+	user := models.CurrentUser(r)
+	if user == nil || !r.HasSession() {
+		return next(r)
+	}
+	stored, ok := r.Session().Value[int64](epochKey)
+	switch {
+	case !ok:
+		// A login through the remember cookie (whose token rotates with the
+		// epoch) or a test's ActingAs: the session starts at today's epoch.
+		StoreSessionEpoch(r, user.SessionEpoch)
+	case stored != user.SessionEpoch:
+		r.Session().Invalidate()
+
+		return web.Fail(auth.ErrUnauthenticated)
+	}
+
+	return next(r)
+}
+
+// StoreSessionEpoch keeps the current session alive after
+// identity.InvalidateSessions returned epoch.
+func StoreSessionEpoch(r *web.Request, epoch int64) {
+	r.Session().Put(epochKey, epoch)
+}
+
+// LogIn starts the user's session (with a new ID and a remember cookie) once
+// every step of the login passed.
+func LogIn(r *web.Request, user *models.User) error {
+	if err := auth.Login(r, user, true); err != nil {
+		return err
+	}
+	r.Session().Forget(pendingKey)
+	StoreSessionEpoch(r, user.SessionEpoch)
+
+	return nil
+}
+
+// Pending is a login waiting for a 6-digit code. It lives only in this
+// session, so another browser can't finish it. UserID is 0 for a sign-up whose
+// e-mail already had an account: no code will ever match.
+type Pending struct {
+	UserID  int64            `json:"user_id"`
+	Email   string           `json:"email"`
+	Purpose identity.Purpose `json:"purpose"`
+}
+
+func StartPending(r *web.Request, pending Pending) {
+	r.Session().Regenerate()
+	r.Session().Put(pendingKey, pending)
+}
+
+func PendingLogin(r *web.Request) (Pending, bool) {
+	pending, ok := r.Session().Value[Pending](pendingKey)
+
+	return pending, ok && pending.Email != ""
+}
+
+// Device returns this browser's device ID, and the cookie to send when the
+// browser had none. The cookie is encrypted and signed like every web cookie.
+func Device(r *web.Request) (string, *http.Cookie) {
+	if id := r.CookieValue(deviceCookie); id != "" {
+		return id, nil
+	}
+	id := identity.NewDeviceID()
+
+	return id, cookie.Forever(deviceCookie, id)
+}
+
+// RedirectHome sends a user who just logged in to the page they asked for,
+// when it is a path of this application, or else home.
+func RedirectHome(r *web.Request) *web.Response {
+	target := HomePath
+	if intended, ok := r.Session().Pull[string](intendedKey); ok {
+		if path, ok := internalPath(intended); ok {
+			target = path
+		}
+	}
+
+	return web.Redirect(target)
+}
+
+// internalPath keeps only the path and query of raw, refusing anything a
+// browser could read as another host ("//evil.com", "/\evil.com").
+func internalPath(raw string) (string, bool) {
+	u, err := url.Parse(raw)
+	if err != nil || strings.ContainsAny(raw, "\\\r\n\t") {
+		return "", false
+	}
+	path := u.EscapedPath()
+	if !strings.HasPrefix(path, "/") || strings.HasPrefix(path, "//") {
+		return "", false
+	}
+	if u.RawQuery != "" {
+		path += "?" + u.RawQuery
+	}
+
+	return path, true
+}

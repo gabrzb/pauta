@@ -22,8 +22,13 @@ var publicRoutes = []string{
 	"/entrar",
 	"/entrar/codigo",
 	"/cadastro",
-	"/verificar",
+	"/verificar",          // GET sends guests without a pending login back to /entrar
+	"/verificar/reenviar", // needs the pending login in the session
 	"/recuperar-senha",
+	"/redefinir-senha/{token}",
+	"/redefinir-senha",          // needs a valid reset token
+	"/auth/{provider}/redirect", // Google login
+	"/auth/{provider}/callback", // validates the OAuth state
 	"/convite/{code}",
 	"/storage/private/local/{path...}", // answers only signed temporary URLs
 	"/{fallback...}",                   // 404 for unknown paths

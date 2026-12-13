@@ -6,25 +6,44 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
 	"go.laravel.com/head"
+	"go.laravel.com/middleware"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	"app/handlers/codes"
+	"app/handlers/passwords"
+	"app/handlers/registrations"
 	"app/handlers/sessions"
+	"app/handlers/sociallogin"
+	"app/handlers/verifications"
 )
 
 func Web(route *routing.Router, cfg *config.Config) {
 	route.Redirect("/", "/entrar")
 
-	route.Inertia("/entrar", "Auth/Login").Name("login").WithHead(head.Head{Title: "Entrar no seu workspace"})
-	route.Inertia("/entrar/codigo", "Auth/CodeLogin").WithHead(head.Head{Title: "Entrar com código de acesso"})
-	route.Inertia("/cadastro", "Auth/Signup").WithHead(head.Head{Title: "Criar sua conta"})
-	route.Inertia("/verificar", "Auth/Verify").WithHead(head.Head{Title: "Confira seu e-mail"})
+	route.Middleware(auth.RedirectIfAuthenticated{}).Group(func(route *routing.Router) {
+		route.Get("/entrar", sessions.Create).Name("login").WithHead(head.Head{Title: "Entrar no seu workspace"})
+		route.Post("/entrar", sessions.Store)
+		route.Inertia("/entrar/codigo", "Auth/CodeLogin").WithHead(head.Head{Title: "Entrar com código de acesso"})
+		route.Inertia("/cadastro", "Auth/Signup").WithHead(head.Head{Title: "Criar sua conta"})
+		route.Post("/cadastro", registrations.Store).Middleware(middleware.ThrottlePerMinute(5).WithBucket("cadastro"))
+		route.Get("/verificar", verifications.Show).WithHead(head.Head{Title: "Confira seu e-mail"})
+		route.Post("/verificar", verifications.Store)
+		route.Post("/verificar/reenviar", codes.Store)
+		route.Get("/auth/{provider}/redirect", sociallogin.Redirect)
+		route.Get("/auth/{provider}/callback", sociallogin.Callback)
+	})
+
+	// Open to a logged-in user too, who keeps their session after the reset.
 	route.Inertia("/recuperar-senha", "Auth/Forgot").WithHead(head.Head{Title: "Recuperar senha"})
+	route.Post("/recuperar-senha", passwords.Store).Middleware(middleware.ThrottlePerMinute(5).WithBucket("recuperar-senha"))
+	route.Get("/redefinir-senha/{token}", passwords.Edit).Name("password.reset").WithHead(head.Head{Title: "Escolha uma nova senha"})
+	route.Post("/redefinir-senha", passwords.Update)
 	route.Inertia("/convite/{code}", "Workspaces/Invite").WithHead(head.Head{Title: "Convite"})
 
 	route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
 		route.Post("/sair", sessions.Destroy)
-		route.Inertia("/onboarding/workspace", "Workspaces/Create").WithHead(head.Head{Title: "Criar workspace"})
+		route.Inertia("/onboarding/workspace", "Workspaces/Create").Name("home").WithHead(head.Head{Title: "Criar workspace"})
 
 		route.Prefix("/w/{ws}").Group(func(route *routing.Router) {
 			route.Inertia("/", "Workspaces/Home")

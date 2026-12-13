@@ -35,5 +35,5 @@ func TestLoggingOutEndsTheSession(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
 
-	client.ActingAs(&user).Post("/sair", nil).AssertOK().AssertInertia("Auth/Login").AssertGuest()
+	client.ActingAs(&user).WithoutRedirects().Post("/sair", nil).AssertRedirect("/entrar").AssertGuest()
 }

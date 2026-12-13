@@ -45,13 +45,14 @@ const (
 var (
 	// ErrInvalidCode covers a wrong, expired, used, replaced or exhausted code.
 	ErrInvalidCode = errors.New("identity: invalid code")
-	// ErrResendTooSoon means a code went out less than ResendAfter ago.
+	// ErrResendTooSoon means a code went out less than ResendAfter ago, or too
+	// many went out this hour.
 	ErrResendTooSoon = errors.New("identity: code resent too soon")
 )
 
-// SendCode replaces the user's pending code for purpose with a new one and
-// queues it by e-mail. A device code is bound to deviceID; pass "" otherwise.
-func SendCode(ctx context.Context, user *models.User, purpose Purpose, deviceID string) error {
+// ResendCode is SendCode for the "reenviar código" link: it refuses when the
+// last code went out less than ResendAfter ago.
+func ResendCode(ctx context.Context, user *models.User, purpose Purpose, deviceID string) error {
 	last, err := model.Query[models.AuthCode]().
 		Where("user_id", "=", user.ID).Where("purpose", "=", string(purpose)).
 		Latest("created_at").First(ctx)
@@ -61,6 +62,14 @@ func SendCode(ctx context.Context, user *models.User, purpose Purpose, deviceID 
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return err
 	}
+
+	return SendCode(ctx, user, purpose, deviceID)
+}
+
+// SendCode replaces the user's pending code for purpose with a new one and
+// queues it by e-mail. A device code is bound to deviceID; pass "" otherwise.
+// It returns ErrResendTooSoon past 10 codes an hour.
+func SendCode(ctx context.Context, user *models.User, purpose Purpose, deviceID string) error {
 	// Each code allows 5 tries; capping how many codes go out caps the guesses.
 	if _, err := rate.Attempt(ctx, fmt.Sprintf("codes:%s:%d", purpose, user.ID), rate.PerHour(10)); err != nil {
 		if _, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {

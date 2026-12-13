@@ -44,7 +44,7 @@ func Options() laravel.Options {
 		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
 			m.Global.Prepend(security.Headers{})
 
-			m.Web.Append(auth.Session[models.User]{})
+			m.Web.Append(auth.Session[models.User]{}, security.SessionEpoch{})
 
 			m.Web.Append(inertia.Middleware{
 				Share:          share,
