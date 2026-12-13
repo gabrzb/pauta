@@ -4,9 +4,11 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/cookie"
+	"go.laravel.com/date"
 	"go.laravel.com/web"
 
 	"app/models"
@@ -71,11 +73,27 @@ type Pending struct {
 	UserID  int64            `json:"user_id"`
 	Email   string           `json:"email"`
 	Purpose identity.Purpose `json:"purpose"`
+	// SentAt is when the last code went out (or would have, for UserID 0),
+	// in Unix milliseconds: both kinds of pending login wait 60 s alike.
+	SentAt int64 `json:"sent_at"`
 }
 
+// StartPending begins a login waiting for the code that just went out.
 func StartPending(r *web.Request, pending Pending) {
+	pending.SentAt = date.Now(r).UnixMilli()
 	r.Session().Regenerate()
 	r.Session().Put(pendingKey, pending)
+}
+
+// CodeResent records that a new code went out for the pending login.
+func CodeResent(r *web.Request, pending Pending) {
+	pending.SentAt = date.Now(r).UnixMilli()
+	r.Session().Put(pendingKey, pending)
+}
+
+// CanResend reports whether ResendAfter passed since the last code.
+func (p Pending) CanResend(r *web.Request) bool {
+	return date.Now(r).Sub(time.UnixMilli(p.SentAt)) >= identity.ResendAfter
 }
 
 func PendingLogin(r *web.Request) (Pending, bool) {

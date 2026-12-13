@@ -3,8 +3,10 @@ package security_test
 import (
 	"net/url"
 	"testing"
+	"time"
 
 	"go.laravel.com/db"
+	"go.laravel.com/laraveltest"
 	"go.laravel.com/mailtest"
 	"go.laravel.com/model"
 
@@ -40,4 +42,32 @@ func TestFailedLoginsDontRevealWhoHasAnAccount(t *testing.T) {
 		})
 	}
 	emails.AssertNothingSent()
+}
+
+// "Reenviar código" after a sign-up answers the same whether or not the
+// e-mail already had an account: right away, after 60 s, and once the
+// hourly cap of codes runs out.
+func TestResendingASignUpCodeDoesntRevealWhoHasAnAccount(t *testing.T) {
+	client := tests.New(t)
+	mailtest.New(client)
+	owner := client.Create(factories.User)
+
+	signUp := func(email string) *laraveltest.Client {
+		browser := client.NewBrowser()
+		browser.WithoutRedirects().Post("/cadastro", url.Values{"name": {"Ana Souza"}, "email": {email}, "password": {"segredo-forte1"}}).
+			AssertRedirect("/verificar")
+		return browser
+	}
+	resend := func(browser *laraveltest.Client) string {
+		errors := browser.From("/verificar").Post("/verificar/reenviar", nil).Prop[map[string]string]("errors")
+		return errors["code"]
+	}
+	taken, free := signUp(owner.Email), signUp("nova@empresa.com.br")
+
+	for step := range 11 {
+		if a, b := resend(taken), resend(free); a != b {
+			t.Fatalf("resend %d: taken e-mail got %q, free e-mail got %q", step, a, b)
+		}
+		client.Travel(61 * time.Second)
+	}
 }
