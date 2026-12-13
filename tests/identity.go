@@ -6,6 +6,7 @@ import (
 
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/mailtest"
+	"go.laravel.com/webtest"
 
 	"app/mails"
 	"app/models"
@@ -23,9 +24,10 @@ func LastCode(t testing.TB, emails *mailtest.Fake) string {
 }
 
 // LogIn goes through the whole login of a factory user (password "password"),
-// confirming the new-device code, so client holds a real session.
-func LogIn(t testing.TB, client *laraveltest.Client, emails *mailtest.Fake, user *models.User) {
+// confirming the new-device code, so client holds a real session. It returns
+// the last response, which sets the remember cookie and redirects.
+func LogIn(t testing.TB, client *laraveltest.Client, emails *mailtest.Fake, user *models.User) *webtest.Response {
 	t.Helper()
 	client.WithoutRedirects().Post("/entrar", url.Values{"email": {user.Email}, "password": {"password"}}).AssertRedirect("/verificar")
-	client.WithoutRedirects().Post("/verificar", url.Values{"code": {LastCode(t, emails)}}).AssertRedirect("/onboarding/workspace")
+	return client.WithoutRedirects().Post("/verificar", url.Values{"code": {LastCode(t, emails)}}).AssertAuthenticatedAs(user)
 }
