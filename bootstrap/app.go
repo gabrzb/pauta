@@ -17,6 +17,7 @@ import (
 	"app/database/seeders"
 	"app/jobs"
 	"app/listeners"
+	"app/mails"
 	"app/models"
 	"app/resources"
 	"app/routes"
@@ -51,6 +52,17 @@ func Options() laravel.Options {
 				ErrorPage:      "Error",
 				EncryptHistory: true,
 			})
+		},
+		Register: func(app *laravel.Registrar) error {
+			env := app.Env()
+			app.Mailer("smtp", mails.SMTP{
+				Host:     env.String("MAIL_HOST", "127.0.0.1"),
+				Port:     env.Int("MAIL_PORT", 1025),
+				Username: env.String("MAIL_USERNAME", ""),
+				Password: env.String("MAIL_PASSWORD", ""),
+			})
+
+			return nil
 		},
 		Views: resources.Views,
 
