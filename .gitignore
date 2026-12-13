@@ -28,7 +28,7 @@
 # Plans (not versioned)
 /docs/plans/
 
-# Ferramentas e editores
+# Tools and editors
 *.log
 .DS_Store
 Thumbs.db
