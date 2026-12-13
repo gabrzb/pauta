@@ -52,44 +52,64 @@ func TestChangingTheIPOrTheEmailsCaseDoesntResetTheCounter(t *testing.T) {
 		AssertInvalidMessage("password", locked).AssertGuest()
 }
 
-func TestOneIPTryingManyEmailsIsBlocked(t *testing.T) {
+func TestTwentyFailuresFromOneIPLockThatIP(t *testing.T) {
 	client := tests.New(t)
 	mailtest.New(client)
 	user := client.Create(factories.User)
 
-	for i := range 5 {
-		client.WithIP("10.1.1.1").Post("/entrar", url.Values{"email": {fmt.Sprintf("pessoa%d@empresa.com.br", i)}, "password": {"errada123"}})
+	for i := range 19 {
+		client.WithIP("10.1.1.1").Post("/entrar", url.Values{"email": {fmt.Sprintf("pessoa%d@empresa.com.br", i)}, "password": {"errada123"}}).
+			AssertInvalid("password")
 	}
+	client.WithIP("10.1.1.1").Post("/entrar", url.Values{"email": {"pessoa19@empresa.com.br"}, "password": {"errada123"}}).
+		AssertInvalidMessage("password", locked)
+
 	client.WithIP("10.1.1.1").Post("/entrar", url.Values{"email": {user.Email}, "password": {"password"}}).
 		AssertInvalidMessage("password", locked).AssertGuest()
 	client.NewBrowser().WithIP("10.2.2.2").WithoutRedirects().Post("/entrar", url.Values{"email": {user.Email}, "password": {"password"}}).
 		AssertRedirect("/verificar")
 }
 
-// The attempt is reserved before the password check, so a parallel burst runs
-// at most 5 checks: with the right password in every request, at most 5 get
-// past it, and the next one is refused.
+// Successful logins give their slots back: an office behind one IP never
+// locks itself out.
+func TestSuccessfulLoginsFromOneIPNeverLock(t *testing.T) {
+	client := tests.New(t)
+	mailtest.New(client)
+	users := client.CreateMany(3, factories.User)
+
+	for i := range 30 {
+		client.NewBrowser().WithIP("10.4.4.4").WithoutRedirects().
+			Post("/entrar", url.Values{"email": {users[i%3].Email}, "password": {"password"}}).
+			AssertRedirect("/verificar")
+	}
+}
+
+// The slot is reserved before the password check, so a parallel burst of
+// wrong passwords runs at most 5 checks for one account, and the right
+// password is locked out afterwards.
 func TestAParallelBurstGetsNoMoreThanFiveChecks(t *testing.T) {
 	client := tests.New(t)
 	mailtest.New(client)
 	user := client.Create(factories.User)
 
 	var wg sync.WaitGroup
-	var checked atomic.Int32
-	for range 10 {
-		browser := client.NewBrowser().WithIP("10.3.3.3").WithoutRedirects()
+	var wrong atomic.Int32
+	for i := range 10 {
+		browser := client.NewBrowser().WithIP(fmt.Sprintf("10.3.3.%d", i))
 		wg.Go(func() {
-			res := browser.Post("/entrar", url.Values{"email": {user.Email}, "password": {"password"}})
-			if res.Header.Get("Location") == "/verificar" {
-				checked.Add(1)
+			errors := browser.From("/entrar").Post("/entrar", url.Values{"email": {user.Email}, "password": {"errada123"}}).
+				Prop[map[string]string]("errors")
+			if strings.HasPrefix(errors["password"], "Senha incorreta.") {
+				wrong.Add(1)
 			}
 		})
 	}
 	wg.Wait()
-	if n := checked.Load(); n > 5 || n == 0 {
-		t.Errorf("%d of 10 parallel logins reached the password check, want 1 to 5", n)
+	// The 5th check answers with the lockout itself, so at most 4 say "Senha incorreta".
+	if n := wrong.Load(); n > 4 {
+		t.Errorf("%d of 10 parallel logins reached the password check and got \"Senha incorreta\"", n)
 	}
 
-	client.NewBrowser().WithIP("10.3.3.3").Post("/entrar", url.Values{"email": {user.Email}, "password": {"password"}}).
-		AssertInvalid("password").AssertGuest()
+	client.NewBrowser().WithIP("10.3.3.99").Post("/entrar", url.Values{"email": {user.Email}, "password": {"password"}}).
+		AssertInvalidMessage("password", locked).AssertGuest()
 }
