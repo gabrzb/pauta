@@ -1,0 +1,14 @@
+import { Link } from '@inertiajs/react';
+import { Button } from '@/components/ui/button';
+import { AuthLayout } from '@/layouts/auth-layout';
+
+// shortcut: sem convites no banco, todo código cai em "Convite inválido" até a Tarefa 3
+export default function Invite() {
+    return (
+        <AuthLayout title="Convite inválido" sub="Esse link expirou ou já foi usado. Peça um novo a quem te convidou.">
+            <Button className="w-full" render={<Link href="/onboarding/workspace" />}>
+                Criar um workspace
+            </Button>
+        </AuthLayout>
+    );
+}

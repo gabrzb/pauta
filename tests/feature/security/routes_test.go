@@ -1,0 +1,150 @@
+package security_test
+
+import (
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/url"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+
+	"app/database/factories"
+	"app/tests"
+)
+
+// publicRoutes lists every route a guest may reach. A route missing from this
+// list must send guests to the login page; adding one here needs a reason.
+var publicRoutes = []string{
+	"/up",
+	"/",
+	"/entrar",
+	"/entrar/codigo",
+	"/cadastro",
+	"/verificar",
+	"/recuperar-senha",
+	"/convite/{code}",
+	"/storage/private/local/{path...}", // answers only signed temporary URLs
+	"/{fallback...}",                   // 404 for unknown paths
+}
+
+// forbiddenForGuests lists the routes allowed to turn guests away with a 403
+// instead of 401 or the login redirect. Each entry needs its reason.
+var forbiddenForGuests = map[string]string{
+	"/broadcasting/auth": "sem canais até a Tarefa 8: recusa qualquer canal, com ou sem sessão",
+}
+
+type route struct {
+	Methods []string `json:"methods"`
+	URI     string   `json:"uri"`
+}
+
+func TestEveryNonPublicRouteRequiresASession(t *testing.T) {
+	client := tests.New(t)
+	routes := registeredRoutes(t)
+
+	registered := func(uri string) bool { return slices.ContainsFunc(routes, func(r route) bool { return r.URI == uri }) }
+	for _, public := range publicRoutes {
+		if !registered(public) {
+			t.Errorf("public route %s is no longer registered; remove it from the allowlist", public)
+		}
+	}
+	for uri := range forbiddenForGuests {
+		if !registered(uri) {
+			t.Errorf("route %s is no longer registered; remove it from forbiddenForGuests", uri)
+		}
+	}
+
+	guest := client.WithoutRedirects()
+	for _, r := range routes {
+		if slices.Contains(publicRoutes, r.URI) {
+			continue
+		}
+		for _, method := range r.Methods {
+			if method == http.MethodHead {
+				continue
+			}
+			res := guest.Do(request(t, method, r.URI))
+
+			location, _ := url.Parse(res.Header.Get("Location"))
+			_, may403 := forbiddenForGuests[r.URI]
+			denied := res.Status == http.StatusUnauthorized || (may403 && res.Status == http.StatusForbidden)
+			toLogin := res.Status == http.StatusFound && location.Path == "/entrar"
+			if !denied && !toLogin {
+				t.Errorf("%s %s answered a guest with %d (Location %q)", method, r.URI, res.Status, res.Header.Get("Location"))
+			}
+		}
+	}
+}
+
+func TestPostsWithoutACSRFTokenAreRejected(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+
+	for _, r := range registeredRoutes(t) {
+		for _, method := range r.Methods {
+			if method == http.MethodGet || method == http.MethodHead || method == http.MethodOptions || signedOnly(r.URI) {
+				continue
+			}
+			req := request(t, method, r.URI)
+			// A cross-site browser request: no token, and Sec-Fetch-Site says it came from elsewhere.
+			req.Header.Set("Sec-Fetch-Site", "cross-site")
+
+			res := client.ActingAs(&user).WithoutRedirects().Do(req)
+
+			if res.Status != http.StatusForbidden || res.Header.Get("X-CSRF-Error") != "token-mismatch" {
+				t.Errorf("%s %s without a CSRF token answered %d", method, r.URI, res.Status)
+			}
+		}
+	}
+
+	// The real logout form still works from the application's own pages.
+	client.ActingAs(&user).Post("/sair", url.Values{}).AssertOK().AssertGuest()
+}
+
+func registeredRoutes(t *testing.T) []route {
+	t.Helper()
+
+	var routes []route
+	out := tests.New(t).Command("route:list --json").AssertSuccessful().Stdout
+	if err := json.Unmarshal([]byte(out), &routes); err != nil {
+		t.Fatalf("route:list --json: %v", err)
+	}
+	for i, r := range routes {
+		if len(r.Methods) == 0 {
+			routes[i].Methods = []string{http.MethodGet, http.MethodPost}
+		}
+	}
+
+	return routes
+}
+
+// request fills the route's parameters and, for methods with a body, sends a
+// well-formed form (including a channel for /broadcasting/auth), so a route
+// can't pass by rejecting the input before it checks who is asking.
+func request(t *testing.T, method, uri string) *http.Request {
+	t.Helper()
+
+	var body io.Reader
+	if method != http.MethodGet && method != http.MethodDelete {
+		body = strings.NewReader(url.Values{"channel_name": {"private-users.1"}, "socket_id": {"1234.5678"}}.Encode())
+	}
+	req, err := http.NewRequest(method, param.ReplaceAllString(uri, "x"), body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if body != nil {
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	}
+
+	return req
+}
+
+// signedOnly reports whether the route is a framework disk mount, which runs
+// outside the web group and accepts writes only through signed upload URLs.
+func signedOnly(uri string) bool {
+	return strings.HasPrefix(uri, "/storage/")
+}
+
+var param = regexp.MustCompile(`\{[^}]+\}`)

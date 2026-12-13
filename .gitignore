@@ -1,0 +1,43 @@
+# Segredos e ambiente
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+
+# Dumps de banco (os dumps de schema em database/schema entram no git)
+*.dump
+/*.sql
+/*.sql.gz
+
+# Binário e builds
+/app
+/app.exe
+/bootstrap/ssr
+/public/build
+/public/hot
+
+# Dependências
+/node_modules
+
+# storage/ tem um .gitignore em cada pasta; só os .gitignore entram
+/storage/framework/air
+/storage/framework/air-queue
+
+# Planos (não versionados)
+/docs/plans/
+
+# Ferramentas e editores
+*.log
+.DS_Store
+Thumbs.db
+/.claude/
+/.superpowers/
+/.codex
+/.cursor/
+/.idea
+/.nova
+/.vite
+/.vscode
+/.zed

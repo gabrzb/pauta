@@ -12,12 +12,18 @@ Chat de trabalho por workspace: canais, mensagens diretas, threads, busca e arqu
 ## Rodar localmente
 
 ```bash
-docker compose up -d      # Postgres, MinIO e Mailpit
+docker compose up -d      # Postgres, MinIO (bucket privado "pauta") e Mailpit
 cp .env.example .env
+laravel key:generate
+npm install
 laravel migrate
 laravel dev               # app, fila e Vite
 laravel reverb:start      # WebSockets, em outro terminal
 ```
+
+Painéis locais: MinIO em http://127.0.0.1:9001 (usuário `pauta`, senha `pauta-secret`) e Mailpit em http://127.0.0.1:8025.
+
+No Podman com SELinux, toda pasta do disco montada num contêiner leva `:Z`.
 
 A aplicação sobe em http://127.0.0.1:8000.
 

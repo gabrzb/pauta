@@ -1,0 +1,68 @@
+# Infraestrutura local: Postgres, MinIO (S3) e Mailpit.
+# As portas ficam presas a 127.0.0.1. Pasta do disco montada aqui precisa de :Z por causa do SELinux.
+name: pauta
+
+services:
+    postgres:
+        image: docker.io/library/postgres:17-alpine
+        environment:
+            POSTGRES_USER: pauta
+            POSTGRES_PASSWORD: pauta
+            POSTGRES_DB: pauta
+        ports:
+            - '127.0.0.1:5432:5432'
+        volumes:
+            - postgres:/var/lib/postgresql/data
+        healthcheck:
+            test: ['CMD', 'pg_isready', '-U', 'pauta']
+            interval: 2s
+            retries: 30
+
+    # A MinIO não publica mais imagens oficiais; a Chainguard mantém builds do código aberto.
+    minio:
+        image: cgr.dev/chainguard/minio:latest
+        command: ['server', '/data', '--console-address', ':9001']
+        environment:
+            MINIO_ROOT_USER: pauta
+            MINIO_ROOT_PASSWORD: pauta-secret
+            MC_HOST_local: http://pauta:pauta-secret@localhost:9000
+        ports:
+            - '127.0.0.1:9000:9000'
+            - '127.0.0.1:9001:9001'
+        volumes:
+            - minio:/data
+        healthcheck:
+            test: ['CMD', '/usr/bin/mc', 'ready', 'local']
+            interval: 2s
+            retries: 30
+
+    # Cria o bucket privado e libera o PUT do navegador vindo de APP_URL. A imagem não tem shell, então são dois passos.
+    # A MinIO aberta não implementa CORS por bucket; o CORS vai na configuração da API do servidor.
+    minio-bucket:
+        image: cgr.dev/chainguard/minio-client:latest
+        command: ['mb', '--ignore-existing', 'local/pauta']
+        environment:
+            MC_HOST_local: http://pauta:pauta-secret@minio:9000
+        depends_on:
+            minio:
+                condition: service_healthy
+
+    minio-cors:
+        image: cgr.dev/chainguard/minio-client:latest
+        command:
+            ['admin', 'config', 'set', 'local', 'api', 'cors_allow_origin=http://localhost:8000,http://127.0.0.1:8000']
+        environment:
+            MC_HOST_local: http://pauta:pauta-secret@minio:9000
+        depends_on:
+            minio-bucket:
+                condition: service_completed_successfully
+
+    mailpit:
+        image: docker.io/axllent/mailpit:latest
+        ports:
+            - '127.0.0.1:1025:1025'
+            - '127.0.0.1:8025:8025'
+
+volumes:
+    postgres:
+    minio:
