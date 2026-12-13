@@ -16,7 +16,7 @@ export default function Verify({ email }: { email: string; purpose: 'email' | 'd
     useEffect(() => {
         if (page.flash.resent === true) setSent(true);
     }, [page.flash]);
-    // O servidor aceita um reenvio a cada 60 s.
+    // The server accepts one resend every 60 s.
     useEffect(() => {
         if (!sent) return;
         const t = setTimeout(() => setSent(false), 60_000);

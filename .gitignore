@@ -1,4 +1,4 @@
-# Segredos e ambiente
+# Secrets and environment
 .env
 .env.*
 !.env.example
@@ -6,26 +6,26 @@
 *.key
 *.p12
 
-# Dumps de banco (os dumps de schema em database/schema entram no git)
+# Database dumps (the schema dumps in database/schema are versioned)
 *.dump
 /*.sql
 /*.sql.gz
 
-# Binário e builds
+# Binary and builds
 /app
 /app.exe
 /bootstrap/ssr
 /public/build
 /public/hot
 
-# Dependências
+# Dependencies
 /node_modules
 
-# storage/ tem um .gitignore em cada pasta; só os .gitignore entram
+# storage/ has a .gitignore in each folder; only those are versioned
 /storage/framework/air
 /storage/framework/air-queue
 
-# Planos (não versionados)
+# Plans (not versioned)
 /docs/plans/
 
 # Ferramentas e editores

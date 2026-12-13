@@ -7,22 +7,25 @@ import { cn } from '@/lib/utils';
 
 export default function Signup() {
     const form = useForm({ name: '', email: '', password: '' });
-    const f = { nome: form.data.name, email: form.data.email, senha: form.data.password };
+    const f = form.data;
     const [local, setErr] = useState<Record<string, string>>({});
     const err = {
-        nome: local.nome ?? form.errors.name,
+        name: local.name ?? form.errors.name,
         email: local.email ?? form.errors.email,
-        senha: local.senha ?? form.errors.password,
+        password: local.password ?? form.errors.password,
     };
-    const strength = [f.senha.length >= 8, /\d/.test(f.senha), /[A-Z]/.test(f.senha), /[^\w]/.test(f.senha)].filter(
-        Boolean,
-    ).length;
+    const strength = [
+        f.password.length >= 8,
+        /\d/.test(f.password),
+        /[A-Z]/.test(f.password),
+        /[^\w]/.test(f.password),
+    ].filter(Boolean).length;
     const submit = (e: FormEvent) => {
         e.preventDefault();
         const errors: Record<string, string> = {};
-        if (f.nome.trim().split(' ').length < 2) errors.nome = 'Informe nome e sobrenome.';
+        if (f.name.trim().split(' ').length < 2) errors.name = 'Informe nome e sobrenome.';
         if (!emailOk(f.email)) errors.email = 'Digite um e-mail válido.';
-        if (f.senha.length < 8) errors.senha = 'Use pelo menos 8 caracteres.';
+        if (f.password.length < 8) errors.password = 'Use pelo menos 8 caracteres.';
         setErr(errors);
         if (!Object.keys(errors).length) form.post('/cadastro');
     };
@@ -33,13 +36,13 @@ export default function Signup() {
         >
             <form onSubmit={submit} className="space-y-4" noValidate>
                 <Field
-                    id="nome"
+                    id="name"
                     label="Nome completo"
                     autoComplete="name"
                     autoFocus
-                    value={f.nome}
+                    value={f.name}
                     onChange={(e) => form.setData('name', e.target.value)}
-                    error={err.nome}
+                    error={err.name}
                 />
                 <Field
                     id="email"
@@ -51,15 +54,15 @@ export default function Signup() {
                     error={err.email}
                 />
                 <Field
-                    id="senha"
+                    id="password"
                     label="Senha"
                     type="password"
                     autoComplete="new-password"
-                    value={f.senha}
+                    value={f.password}
                     onChange={(e) => form.setData('password', e.target.value)}
-                    error={err.senha}
+                    error={err.password}
                 />
-                {f.senha && (
+                {f.password && (
                     <div aria-live="polite" className="space-y-1">
                         <div className="flex gap-1">
                             {[0, 1, 2, 3].map((i) => (

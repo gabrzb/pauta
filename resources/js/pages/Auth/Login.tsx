@@ -40,7 +40,7 @@ export default function Login({ google }: { google: boolean }) {
                     error={err.email}
                 />
                 <Field
-                    id="senha"
+                    id="password"
                     label="Senha"
                     type="password"
                     autoComplete="current-password"
@@ -71,7 +71,7 @@ export default function Login({ google }: { google: boolean }) {
                             ou
                             <span className="h-px flex-1 bg-border" />
                         </div>
-                        {/* Um <a> comum: o Google exige uma navegação completa. */}
+                        {/* A plain <a>: Google needs a full page load. */}
                         <Button
                             variant="outline"
                             className="h-10 w-full"

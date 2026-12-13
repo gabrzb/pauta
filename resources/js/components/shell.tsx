@@ -112,7 +112,7 @@ function Rail() {
     );
 }
 
-/** Equivale ao NavLink do react-router: ativo na própria rota e, sem `end`, nas rotas filhas. */
+/** Like react-router's NavLink: active on its own route and, without `end`, on child routes. */
 function isCurrent(url: string, to: string, end = false) {
     const path = url.split('?')[0];
     return path === to || (!end && path.startsWith(`${to}/`));

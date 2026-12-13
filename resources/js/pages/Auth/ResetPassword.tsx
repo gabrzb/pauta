@@ -38,7 +38,7 @@ export default function ResetPassword({ token, email, valid }: { token: string; 
                     form.post('/redefinir-senha');
                 }}
             >
-                {/* O gerenciador de senhas salva a senha nova para esta conta. */}
+                {/* Lets the password manager save the new password for this account. */}
                 <input type="hidden" name="username" autoComplete="username" value={email} readOnly />
                 <Field
                     id="n1"

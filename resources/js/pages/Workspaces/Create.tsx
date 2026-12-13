@@ -40,7 +40,7 @@ export default function Create() {
                 ))}
             </div>
             <AnimatePresence mode="wait">
-                {/* shortcut: a criação do workspace entra na Tarefa 3; o último passo ainda não envia */}
+                {/* shortcut: creating the workspace arrives in Task 3; the last step doesn't submit yet */}
                 <motion.form
                     key={step}
                     initial={{ opacity: 0, x: 12 }}

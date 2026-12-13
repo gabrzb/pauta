@@ -28,7 +28,7 @@ export default function CodeLogin() {
     const submit = (e: FormEvent) => {
         e.preventDefault();
         if (!full) return setErr('O código tem 5 caracteres depois de AT-.');
-        // shortcut: a validação do código e a prévia do workspace entram na Tarefa 11
+        // shortcut: checking the code and the workspace preview arrive in Task 11
     };
     return (
         <AuthLayout
