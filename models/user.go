@@ -6,17 +6,22 @@ import (
 	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/auth/social"
+	"go.laravel.com/mail"
 )
 
 type User struct {
-	ID              int64      `json:"id"`
-	Name            string     `json:"name"`
-	Email           string     `json:"email"`
-	EmailVerifiedAt *time.Time `json:"email_verified_at"`
-	Password        string     `json:"-"`
-	RememberToken   *string    `json:"-"`
-	CreatedAt       time.Time  `json:"created_at"`
-	UpdatedAt       time.Time  `json:"updated_at"`
+	ID              int64            `json:"id"`
+	Name            string           `json:"name"`
+	Email           string           `json:"email"`
+	EmailVerifiedAt *time.Time       `json:"email_verified_at"`
+	Password        *string          `json:"-"`
+	RememberToken   *string          `json:"-"`
+	Provider        *social.Provider `json:"-"`
+	ProviderID      *string          `json:"-"`
+	SessionEpoch    int64            `json:"-" db:",default"`
+	CreatedAt       time.Time        `json:"created_at"`
+	UpdatedAt       time.Time        `json:"updated_at"`
 }
 
 func (u User) AuthIdentifier() string {
@@ -24,7 +29,11 @@ func (u User) AuthIdentifier() string {
 }
 
 func (u User) AuthPassword() string {
-	return u.Password
+	if u.Password == nil {
+		return ""
+	}
+
+	return *u.Password
 }
 
 func (u User) AuthRememberToken() string {
@@ -33,6 +42,10 @@ func (u User) AuthRememberToken() string {
 	}
 
 	return *u.RememberToken
+}
+
+func (u User) MailAddress() mail.Address {
+	return mail.Address{Name: u.Name, Email: u.Email}
 }
 
 func CurrentUser(ctx context.Context) *User {
