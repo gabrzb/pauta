@@ -2,11 +2,12 @@ import { useState, type FormEvent } from 'react';
 import { Link, useForm, usePage } from '@inertiajs/react';
 import { CircleAlert, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { AuthLayout, Field, emailOk } from '@/layouts/auth-layout';
 
 export default function Login({ google }: { google: boolean }) {
     const { flash } = usePage();
-    const form = useForm({ email: '', password: '' });
+    const form = useForm({ email: '', password: '', remember: false });
     const [local, setLocal] = useState<{ email?: string; password?: string }>({});
     const err = { email: local.email ?? form.errors.email, password: local.password ?? form.errors.password };
     const submit = (e: FormEvent) => {
@@ -52,6 +53,13 @@ export default function Login({ google }: { google: boolean }) {
                         </Link>
                     }
                 />
+                <label className="flex items-center gap-2 text-sm">
+                    <Checkbox
+                        checked={form.data.remember}
+                        onCheckedChange={(checked) => form.setData('remember', checked)}
+                    />
+                    Manter conectado neste dispositivo
+                </label>
                 <Button type="submit" className="h-10 w-full" disabled={form.processing}>
                     {form.processing && <Loader2 className="animate-spin" />}
                     Entrar
@@ -68,7 +76,7 @@ export default function Login({ google }: { google: boolean }) {
                             variant="outline"
                             className="h-10 w-full"
                             nativeButton={false}
-                            render={<a href="/auth/google/redirect" />}
+                            render={<a href={`/auth/google/redirect${form.data.remember ? '?remember=1' : ''}`} />}
                         >
                             Continuar com Google
                         </Button>

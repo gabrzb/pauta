@@ -22,6 +22,7 @@ import (
 type Login struct {
 	Email    string `json:"email" transform:"lowercase"`
 	Password string `json:"password"`
+	Remember bool   `json:"remember"`
 }
 
 func (f *Login) Rules() validation.Rules {
@@ -75,7 +76,7 @@ func Store(r *web.Request) *web.Response {
 	}
 
 	if user.EmailVerifiedAt == nil {
-		security.StartPending(r, security.Pending{UserID: user.ID, Email: user.Email, Purpose: identity.EmailCode})
+		security.StartPending(r, security.Pending{UserID: user.ID, Email: user.Email, Purpose: identity.EmailCode, Remember: form.Remember})
 		if err := identity.SendCode(r, user, identity.EmailCode, ""); err != nil && !errors.Is(err, identity.ErrResendTooSoon) {
 			return web.Fail(err)
 		}
@@ -89,7 +90,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if !trusted {
-		security.StartPending(r, security.Pending{UserID: user.ID, Email: user.Email, Purpose: identity.DeviceCode})
+		security.StartPending(r, security.Pending{UserID: user.ID, Email: user.Email, Purpose: identity.DeviceCode, Remember: form.Remember})
 		if err := identity.SendCode(r, user, identity.DeviceCode, device); err != nil && !errors.Is(err, identity.ErrResendTooSoon) {
 			return web.Fail(err)
 		}
@@ -101,7 +102,7 @@ func Store(r *web.Request) *web.Response {
 		return res
 	}
 
-	if err := security.LogIn(r, user); err != nil {
+	if err := security.LogIn(r, user, form.Remember); err != nil {
 		return web.Fail(err)
 	}
 

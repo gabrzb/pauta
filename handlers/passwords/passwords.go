@@ -110,7 +110,7 @@ func Update(r *web.Request) *web.Response {
 		if err != nil {
 			return web.Fail(err)
 		}
-		if err := security.LogIn(r, &fresh); err != nil {
+		if err := security.LogIn(r, &fresh, r.CookieValue("remember_web") != ""); err != nil {
 			return web.Fail(err)
 		}
 	}

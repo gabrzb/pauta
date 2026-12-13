@@ -18,7 +18,8 @@ import (
 const (
 	epochKey     = "auth.epoch"
 	pendingKey   = "auth.pending"
-	intendedKey  = "url.intended" // where auth.Authenticate keeps the page a guest asked for
+	rememberKey  = "auth.remember" // the checkbox, kept across the OAuth round-trip
+	intendedKey  = "url.intended"  // where auth.Authenticate keeps the page a guest asked for
 	deviceCookie = "pauta_device"
 	// HomePath is where a login lands until workspaces exist (Task 3).
 	HomePath = "/onboarding/workspace"
@@ -54,10 +55,11 @@ func StoreSessionEpoch(r *web.Request, epoch int64) {
 	r.Session().Put(epochKey, epoch)
 }
 
-// LogIn starts the user's session (with a new ID and a remember cookie) once
-// every step of the login passed.
-func LogIn(r *web.Request, user *models.User) error {
-	if err := auth.Login(r, user, true); err != nil {
+// LogIn starts the user's session, with a new ID, once every step of the
+// login passed. remember adds the 400-day remember cookie ("Manter conectado
+// neste dispositivo").
+func LogIn(r *web.Request, user *models.User, remember bool) error {
+	if err := auth.Login(r, user, remember); err != nil {
 		return err
 	}
 	r.Session().Forget(pendingKey)
@@ -73,6 +75,8 @@ type Pending struct {
 	UserID  int64            `json:"user_id"`
 	Email   string           `json:"email"`
 	Purpose identity.Purpose `json:"purpose"`
+	// Remember carries the login form's checkbox through the code step.
+	Remember bool `json:"remember"`
 	// SentAt is when the last code went out (or would have, for UserID 0),
 	// in Unix milliseconds: both kinds of pending login wait 60 s alike.
 	SentAt int64 `json:"sent_at"`
@@ -100,6 +104,18 @@ func PendingLogin(r *web.Request) (Pending, bool) {
 	pending, ok := r.Session().Value[Pending](pendingKey)
 
 	return pending, ok && pending.Email != ""
+}
+
+// RememberThroughRedirect keeps the login form's checkbox while the browser
+// visits the OAuth provider; RememberedChoice takes it back.
+func RememberThroughRedirect(r *web.Request, remember bool) {
+	r.Session().Put(rememberKey, remember)
+}
+
+func RememberedChoice(r *web.Request) bool {
+	remember, _ := r.Session().Pull[bool](rememberKey)
+
+	return remember
 }
 
 // Device returns this browser's device ID, and the cookie to send when the

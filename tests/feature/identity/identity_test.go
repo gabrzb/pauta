@@ -1,6 +1,7 @@
 package identity_test
 
 import (
+	"fmt"
 	"net/url"
 	"strings"
 	"testing"
@@ -11,6 +12,7 @@ import (
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/mail"
 	"go.laravel.com/mailtest"
+	"go.laravel.com/webtest"
 
 	"app/database/factories"
 	"app/mails"
@@ -32,7 +34,7 @@ func TestSigningUpVerifiesTheEmailWithACode(t *testing.T) {
 
 	guest.Post("/verificar", url.Values{"code": {tests.LastCode(t, emails)}}).
 		AssertRedirect("/onboarding/workspace").
-		AssertCookiePresent("remember_web")
+		AssertCookieMissing("remember_web")
 
 	client.Get("/onboarding/workspace").AssertOK().AssertInertia("Workspaces/Create").AssertProp("auth.user.name", "Ana Souza")
 	client.AssertDatabaseCount("trusted_devices", 1)
@@ -191,4 +193,53 @@ func TestLoggingOutForgetsTheRememberCookie(t *testing.T) {
 
 	client.WithoutRedirects().Post("/sair", nil).AssertRedirect("/entrar").AssertCookieExpired("remember_web").AssertGuest()
 	client.WithoutRedirects().Get("/onboarding/workspace").AssertRedirect("/entrar")
+}
+
+func TestRememberMeSurvivesTheDeviceCodeStep(t *testing.T) {
+	for _, remember := range []bool{true, false} {
+		t.Run(fmt.Sprint("remember=", remember), func(t *testing.T) {
+			client := tests.New(t)
+			emails := mailtest.New(client)
+			user := client.Create(factories.User)
+			form := url.Values{"email": {user.Email}, "password": {"password"}}
+			if remember {
+				form.Set("remember", "1")
+			}
+
+			client.WithoutRedirects().Post("/entrar", form).AssertRedirect("/verificar").AssertCookieMissing("remember_web")
+			res := client.WithoutRedirects().Post("/verificar", url.Values{"code": {tests.LastCode(t, emails)}}).AssertAuthenticatedAs(&user)
+			assertRemembered(t, res, remember)
+
+			// A trusted device logs in straight away, with the box as it is now.
+			client.WithoutRedirects().Post("/sair", nil)
+			res = client.WithoutRedirects().Post("/entrar", form).AssertRedirect("/onboarding/workspace")
+			assertRemembered(t, res, remember)
+		})
+	}
+}
+
+func TestRememberMeSurvivesTheGoogleRoundTrip(t *testing.T) {
+	for _, remember := range []bool{true, false} {
+		t.Run(fmt.Sprint("remember=", remember), func(t *testing.T) {
+			client := tests.New(t)
+			google := client.FakeSocial(social.Google, &social.Profile{ID: "g-1", Email: "ana@empresa.com.br", EmailVerified: true})
+			redirect := "/auth/google/redirect"
+			if remember {
+				redirect += "?remember=1"
+			}
+
+			google.WithoutRedirects().Get(redirect).AssertRedirectContains("social.fake")
+			res := google.WithoutRedirects().Get("/auth/google/callback").AssertRedirect("/onboarding/workspace")
+			assertRemembered(t, res, remember)
+		})
+	}
+}
+
+func assertRemembered(t *testing.T, res *webtest.Response, remember bool) {
+	t.Helper()
+	if remember {
+		res.AssertCookiePresent("remember_web")
+	} else {
+		res.AssertCookieMissing("remember_web")
+	}
 }

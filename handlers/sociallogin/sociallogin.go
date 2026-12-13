@@ -12,6 +12,8 @@ import (
 )
 
 func Redirect(r *web.Request) *web.Response {
+	security.RememberThroughRedirect(r, r.URL.Query().Get("remember") == "1")
+
 	return social.Redirect(r, social.Provider(r.PathValue("provider")))
 }
 
@@ -39,7 +41,7 @@ func Callback(r *web.Request) *web.Response {
 	if err := identity.TrustDevice(r, user.ID, device); err != nil {
 		return web.Fail(err)
 	}
-	if err := security.LogIn(r, user); err != nil {
+	if err := security.LogIn(r, user, security.RememberedChoice(r)); err != nil {
 		return web.Fail(err)
 	}
 

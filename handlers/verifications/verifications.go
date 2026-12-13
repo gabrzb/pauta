@@ -65,7 +65,7 @@ func Store(r *web.Request) *web.Response {
 	if err := identity.TrustDevice(r, user.ID, device); err != nil {
 		return web.Fail(err)
 	}
-	if err := security.LogIn(r, &user); err != nil {
+	if err := security.LogIn(r, &user, pending.Remember); err != nil {
 		return web.Fail(err)
 	}
 
