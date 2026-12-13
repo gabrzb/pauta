@@ -37,6 +37,9 @@ func Options() laravel.Options {
 			if cfg.App.Env == config.Production {
 				cfg.Session.Secure = config.SecureAlways
 			}
+
+			// Nenhum arquivo tem URL pública: tudo passa por permissão e URL temporária.
+			delete(cfg.Filesystems.Disks, "public")
 		},
 		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
 			m.Global.Prepend(security.Headers{})

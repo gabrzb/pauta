@@ -25,7 +25,6 @@ var publicRoutes = []string{
 	"/verificar",
 	"/recuperar-senha",
 	"/convite/{code}",
-	"/storage/{path...}",               // public disk: static files only
 	"/storage/private/local/{path...}", // answers only signed temporary URLs
 	"/{fallback...}",                   // 404 for unknown paths
 }
