@@ -29,6 +29,12 @@ var publicRoutes = []string{
 	"/{fallback...}",                   // 404 for unknown paths
 }
 
+// forbiddenForGuests lists the routes allowed to turn guests away with a 403
+// instead of 401 or the login redirect. Each entry needs its reason.
+var forbiddenForGuests = map[string]string{
+	"/broadcasting/auth": "sem canais até a Tarefa 8: recusa qualquer canal, com ou sem sessão",
+}
+
 type route struct {
 	Methods []string `json:"methods"`
 	URI     string   `json:"uri"`
@@ -38,9 +44,15 @@ func TestEveryNonPublicRouteRequiresASession(t *testing.T) {
 	client := tests.New(t)
 	routes := registeredRoutes(t)
 
+	registered := func(uri string) bool { return slices.ContainsFunc(routes, func(r route) bool { return r.URI == uri }) }
 	for _, public := range publicRoutes {
-		if !slices.ContainsFunc(routes, func(r route) bool { return r.URI == public }) {
+		if !registered(public) {
 			t.Errorf("public route %s is no longer registered; remove it from the allowlist", public)
+		}
+	}
+	for uri := range forbiddenForGuests {
+		if !registered(uri) {
+			t.Errorf("route %s is no longer registered; remove it from forbiddenForGuests", uri)
 		}
 	}
 
@@ -56,7 +68,8 @@ func TestEveryNonPublicRouteRequiresASession(t *testing.T) {
 			res := guest.Do(request(t, method, r.URI))
 
 			location, _ := url.Parse(res.Header.Get("Location"))
-			denied := res.Status == http.StatusUnauthorized || res.Status == http.StatusForbidden
+			_, may403 := forbiddenForGuests[r.URI]
+			denied := res.Status == http.StatusUnauthorized || (may403 && res.Status == http.StatusForbidden)
 			toLogin := res.Status == http.StatusFound && location.Path == "/entrar"
 			if !denied && !toLogin {
 				t.Errorf("%s %s answered a guest with %d (Location %q)", method, r.URI, res.Status, res.Header.Get("Location"))
