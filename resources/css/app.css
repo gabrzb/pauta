@@ -1,4 +1,7 @@
 @import 'tailwindcss';
+@import 'tw-animate-css';
+@import 'shadcn/tailwind.css';
+@import '@fontsource-variable/inter';
 
 @source '../js';
 
@@ -6,9 +9,158 @@
 
 @source inline("flex items-center justify-between gap-1 rounded-md border border-gray-200 border-gray-300 border-gray-900 bg-gray-900 hover:bg-gray-50 px-3 py-1.5 text-sm text-white text-gray-400 text-gray-700");
 
-@theme {
-    --font-sans:
-        'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
-    --font-serif: 'Instrument Serif', ui-serif, Georgia, serif;
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+    --font-heading: var(--font-sans);
+    --font-sans: 'Inter Variable', system-ui, sans-serif;
+    --font-mono: ui-monospace, 'JetBrains Mono', 'Cascadia Code', monospace;
+    --color-rail: var(--rail);
+    --color-mention: var(--mention);
+    --color-mention-foreground: var(--mention-foreground);
+    --color-success: var(--success);
+    --color-sidebar-ring: var(--sidebar-ring);
+    --color-sidebar-border: var(--sidebar-border);
+    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+    --color-sidebar-accent: var(--sidebar-accent);
+    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+    --color-sidebar-primary: var(--sidebar-primary);
+    --color-sidebar-foreground: var(--sidebar-foreground);
+    --color-sidebar: var(--sidebar);
+    --color-chart-5: var(--chart-5);
+    --color-chart-4: var(--chart-4);
+    --color-chart-3: var(--chart-3);
+    --color-chart-2: var(--chart-2);
+    --color-chart-1: var(--chart-1);
+    --color-ring: var(--ring);
+    --color-input: var(--input);
+    --color-border: var(--border);
+    --color-destructive: var(--destructive);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-accent: var(--accent);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-muted: var(--muted);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-secondary: var(--secondary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-primary: var(--primary);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-popover: var(--popover);
+    --color-card-foreground: var(--card-foreground);
+    --color-card: var(--card);
+    --color-foreground: var(--foreground);
+    --color-background: var(--background);
+    --radius-sm: calc(var(--radius) * 0.6);
+    --radius-md: calc(var(--radius) * 0.8);
+    --radius-lg: var(--radius);
+    --radius-xl: calc(var(--radius) * 1.4);
+    --radius-2xl: calc(var(--radius) * 1.8);
+    --radius-3xl: calc(var(--radius) * 2.2);
+    --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+/* Paleta: vinho #BE123C só em ações principais, seleção, menções e links; o resto em cinzas quentes (stone). */
+:root {
+    --background: #fafaf9;
+    --foreground: #1c1917;
+    --card: #ffffff;
+    --card-foreground: #1c1917;
+    --popover: #ffffff;
+    --popover-foreground: #1c1917;
+    --primary: #be123c;
+    --primary-foreground: #ffffff;
+    --secondary: #f5f5f4;
+    --secondary-foreground: #1c1917;
+    --muted: #f5f5f4;
+    --muted-foreground: #57534e;
+    --accent: #edebe9;
+    --accent-foreground: #1c1917;
+    --destructive: #b91c1c;
+    --border: #e7e5e4;
+    --input: #d6d3d1;
+    --ring: #be123c;
+    --radius: 0.5rem;
+    --sidebar: #f5f5f4;
+    --sidebar-foreground: #1c1917;
+    --sidebar-primary: #be123c;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: #fff1f2;
+    --sidebar-accent-foreground: #9f1239;
+    --sidebar-border: #e7e5e4;
+    --sidebar-ring: #be123c;
+    --rail: #e7e5e4;
+    --mention: #fff1f2;
+    --mention-foreground: #9f1239;
+    --success: #15803d;
+    --chart-1: #be123c;
+    --chart-2: #57534e;
+    --chart-3: #a8a29e;
+    --chart-4: #d6d3d1;
+    --chart-5: #292524;
+}
+
+.dark {
+    --background: #1c1917;
+    --foreground: #f5f5f4;
+    --card: #211e1c;
+    --card-foreground: #f5f5f4;
+    --popover: #262220;
+    --popover-foreground: #f5f5f4;
+    --primary: #e11d48;
+    --primary-foreground: #ffffff;
+    --secondary: #292524;
+    --secondary-foreground: #f5f5f4;
+    --muted: #292524;
+    --muted-foreground: #a8a29e;
+    --accent: #2c2826;
+    --accent-foreground: #f5f5f4;
+    --destructive: #f87171;
+    --border: #3a3532;
+    --input: #44403c;
+    --ring: #fb7185;
+    --sidebar: #171412;
+    --sidebar-foreground: #f5f5f4;
+    --sidebar-primary: #e11d48;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: #3b1219;
+    --sidebar-accent-foreground: #fda4af;
+    --sidebar-border: #3a3532;
+    --sidebar-ring: #fb7185;
+    --rail: #0f0d0c;
+    --mention: #3b1219;
+    --mention-foreground: #fda4af;
+    --success: #4ade80;
+    --chart-1: #e11d48;
+    --chart-2: #a8a29e;
+    --chart-3: #78716c;
+    --chart-4: #44403c;
+    --chart-5: #e7e5e4;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+    }
+}
+
+@layer base {
+    * {
+        @apply border-border outline-ring/50;
+    }
+    body {
+        @apply bg-background text-foreground;
+    }
+    html {
+        @apply font-sans antialiased;
+        color-scheme: light;
+    }
+    html.dark {
+        color-scheme: dark;
+    }
+    body {
+        @apply text-sm;
+    }
 }

@@ -5,17 +5,21 @@ interface Props {
     };
 }
 
+const MESSAGES: Record<number, string> = {
+    404: 'Página não encontrada',
+    419: 'A página expirou. Recarregue e tente de novo.',
+    429: 'Muitas tentativas. Aguarde um pouco.',
+    500: 'Algo deu errado do nosso lado.',
+    503: 'Voltamos em instantes.',
+};
+
 export default function Error({ error }: Props) {
     return (
-        <>
-            <div className="flex min-h-screen items-center justify-center bg-white px-6 text-[#1b1b18]">
-                <main className="flex items-center gap-4 text-[#706f6c]">
-                    <span className="border-r border-[#1b1b18]/10 pr-4 text-lg font-medium text-[#1b1b18]">
-                        {error.status}
-                    </span>
-                    <p className="text-sm">{error.message}</p>
-                </main>
-            </div>
-        </>
+        <div className="flex min-h-dvh items-center justify-center bg-background px-6">
+            <main className="flex items-center gap-4 text-muted-foreground">
+                <span className="border-r pr-4 text-lg font-semibold text-foreground">{error.status}</span>
+                <p>{MESSAGES[error.status] ?? error.message}</p>
+            </main>
+        </div>
     );
 }
