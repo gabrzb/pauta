@@ -1,6 +1,7 @@
 package security_test
 
 import (
+	"errors"
 	"net/url"
 	"testing"
 	"time"
@@ -25,12 +26,23 @@ func startLogin(t *testing.T) (*pendingLogin, string) {
 }
 
 func TestCodesAreSingleUse(t *testing.T) {
-	c, code := startLogin(t)
-	c.WithoutRedirects().Post("/verificar", url.Values{"code": {code}}).AssertRedirect("/onboarding/workspace")
+	client := tests.New(t)
+	emails := mailtest.New(client)
+	user := client.Create(factories.User)
+	device := client.WithoutRedirects().Post("/entrar", url.Values{"email": {user.Email}, "password": {"password"}}).
+		AssertRedirect("/verificar").Cookie("pauta_device").Value
+	code := tests.LastCode(t, emails)
 
-	if err := identity.ConfirmCode(c.Context(), c.userID, identity.DeviceCode, "", code); err == nil {
-		t.Error("a spent code was accepted again")
+	// Same user, purpose, device and code both times: only used_at differs.
+	if err := identity.ConfirmCode(client.Context(), user.ID, identity.DeviceCode, device, code); err != nil {
+		t.Fatalf("the first use was refused: %v", err)
 	}
+	if err := identity.ConfirmCode(client.Context(), user.ID, identity.DeviceCode, device, code); !errors.Is(err, identity.ErrInvalidCode) {
+		t.Errorf("the second use answered %v, want ErrInvalidCode", err)
+	}
+
+	// The same browser, with its session and device cookie, can't replay it either.
+	client.Post("/verificar", url.Values{"code": {code}}).AssertInvalid("code").AssertGuest()
 }
 
 func TestCodesExpireAfterTenMinutes(t *testing.T) {
