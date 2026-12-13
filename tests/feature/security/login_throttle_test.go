@@ -1,6 +1,7 @@
 package security_test
 
 import (
+	"context"
 	"fmt"
 	"net/url"
 	"strings"
@@ -9,9 +10,14 @@ import (
 	"testing"
 	"time"
 
+	laravel "go.laravel.com"
+	"go.laravel.com/auth"
 	"go.laravel.com/mailtest"
 
+	"app/bootstrap"
 	"app/database/factories"
+	"app/models"
+	"app/services/identity"
 	"app/tests"
 )
 
@@ -84,32 +90,78 @@ func TestSuccessfulLoginsFromOneIPNeverLock(t *testing.T) {
 	}
 }
 
-// The slot is reserved before the password check, so a parallel burst of
-// wrong passwords runs at most 5 checks for one account, and the right
+// gatedUsers holds every login at the password check until the test opens
+// the gate, so all requests of a burst are in flight at once.
+type gatedUsers struct {
+	auth.ModelUsers[models.User]
+	arrived *atomic.Int32
+	gate    chan struct{}
+}
+
+func (u gatedUsers) FindForLogin(ctx context.Context, email string) (*models.User, error) {
+	u.arrived.Add(1)
+	<-u.gate
+
+	return u.ModelUsers.FindForLogin(ctx, email)
+}
+
+// The slot is reserved before the password check: with 10 wrong passwords for
+// one account in flight together, at most 5 reach the check, and the right
 // password is locked out afterwards.
 func TestAParallelBurstGetsNoMoreThanFiveChecks(t *testing.T) {
-	client := tests.New(t)
+	var arrived, finished atomic.Int32
+	gate := make(chan struct{})
+	options := bootstrap.Options()
+	options.Users = []laravel.UserProvider{laravel.Users[models.User](gatedUsers{arrived: &arrived, gate: gate})}
+	client := tests.NewApp(t, options)
 	mailtest.New(client)
 	user := client.Create(factories.User)
 
 	var wg sync.WaitGroup
-	var wrong atomic.Int32
 	for i := range 10 {
-		browser := client.NewBrowser().WithIP(fmt.Sprintf("10.3.3.%d", i))
+		browser := client.NewBrowser().WithIP(fmt.Sprintf("10.3.3.%d", i)).WithoutRedirects()
 		wg.Go(func() {
-			errors := browser.From("/entrar").Post("/entrar", url.Values{"email": {user.Email}, "password": {"errada123"}}).
-				Prop[map[string]string]("errors")
-			if strings.HasPrefix(errors["password"], "Senha incorreta.") {
-				wrong.Add(1)
-			}
+			browser.Post("/entrar", url.Values{"email": {user.Email}, "password": {"errada123"}})
+			finished.Add(1)
 		})
 	}
-	wg.Wait()
-	// The 5th check answers with the lockout itself, so at most 4 say "Senha incorreta".
-	if n := wrong.Load(); n > 4 {
-		t.Errorf("%d of 10 parallel logins reached the password check and got \"Senha incorreta\"", n)
+	// Every request is either held at the check or already refused.
+	deadline := time.Now().Add(5 * time.Second)
+	for arrived.Load()+finished.Load() < 10 && time.Now().Before(deadline) {
+		time.Sleep(time.Millisecond)
 	}
+	checked := arrived.Load()
+	close(gate)
+	wg.Wait()
 
+	if checked < 1 || checked > 5 {
+		t.Errorf("%d of 10 parallel logins reached the password check, want 1 to 5", checked)
+	}
 	client.NewBrowser().WithIP("10.3.3.99").Post("/entrar", url.Values{"email": {user.Email}, "password": {"password"}}).
 		AssertInvalidMessage("password", locked).AssertGuest()
+}
+
+// An IP whose window is full refuses the login without spending a slot of
+// the e-mail it tried.
+func TestARefusedIPDoesntBurnAnEmailSlot(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+
+	// 20 logins in flight from one IP fill its window without locking it.
+	for i := range 20 {
+		if _, wait, err := identity.ThrottleLogin(fmt.Sprintf("pessoa%d@empresa.com.br", i), "10.5.5.5").Reserve(ctx); err != nil || wait > 0 {
+			t.Fatalf("reservation %d: wait %v, err %v", i, wait, err)
+		}
+	}
+	if _, wait, err := identity.ThrottleLogin("alvo@empresa.com.br", "10.5.5.5").Reserve(ctx); err != nil || wait == 0 {
+		t.Fatalf("the full IP let the login through: wait %v, err %v", wait, err)
+	}
+
+	// The e-mail still has all 5 slots, from another IP.
+	for i := range 5 {
+		left, wait, err := identity.ThrottleLogin("alvo@empresa.com.br", "10.6.6.6").Reserve(ctx)
+		if err != nil || wait > 0 || left != 4-i {
+			t.Fatalf("e-mail reservation %d: left %d, wait %v, err %v", i, left, wait, err)
+		}
+	}
 }
