@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/handlers/accessprofiles"
+	"app/handlers/activity"
 	"app/handlers/archives"
 	"app/handlers/attachments"
 	"app/handlers/avatars"
@@ -35,13 +36,16 @@ import (
 	"app/handlers/messages"
 	"app/handlers/mutes"
 	"app/handlers/passwords"
+	"app/handlers/people"
 	"app/handlers/pins"
 	"app/handlers/profile"
 	"app/handlers/reactions"
 	"app/handlers/registrations"
 	"app/handlers/savedmessages"
+	"app/handlers/search"
 	"app/handlers/sessions"
 	"app/handlers/sociallogin"
+	"app/handlers/threads"
 	"app/handlers/uploads"
 	"app/handlers/verifications"
 	"app/handlers/workspaces"
@@ -104,14 +108,15 @@ func Web(route *routing.Router, cfg *config.Config) {
 			route.Post("/dms", dms.Store)
 			route.Inertia("/channels", "Conversations/Index")
 			route.Post("/channels", conversations.Store)
-			route.Inertia("/activity", "Messaging/Activity")
-			route.Inertia("/threads", "Messaging/Threads")
-			route.Inertia("/saved", "Messaging/Saved")
-			route.Inertia("/drafts", "Messaging/Drafts")
+			route.Get("/activity", activity.Index)
+			route.Get("/threads", threads.Index)
+			route.Get("/saved", savedmessages.Index)
+			route.Get("/drafts", drafts.Index)
 			route.Get("/files", attachments.Index)
 			route.Get("/files/{id}", attachments.Show)
 			route.Post("/uploads", uploads.Store)
-			route.Inertia("/people", "People/Index")
+			route.Get("/search", search.Index)
+			route.Get("/people", people.Index)
 			route.Get("/profile", profile.Edit)
 			route.Patch("/profile", profile.Update)
 			route.Post("/profile/avatar", avatars.Store)

@@ -62,7 +62,7 @@ func Open(ctx context.Context, actor *models.Actor, id int64) (*Summary, string,
 	case member != nil:
 	case conv.Kind != models.KindChannel || conv.Private:
 		return nil, "", &db.NotFoundError{}
-	case !browses(actor):
+	case !Browses(actor):
 		return nil, AccessDenied, nil
 	default:
 		access = AccessOutside
@@ -122,7 +122,7 @@ func Join(ctx context.Context, actor *models.Actor, id int64) (*models.Conversat
 		return conv, nil
 	case conv.Kind != models.KindChannel || conv.Private:
 		return nil, auth.DenyAsNotFound()
-	case !browses(actor):
+	case !Browses(actor):
 		return nil, ErrNoBrowse
 	case conv.ArchivedAt != nil:
 		return nil, ErrArchived
@@ -190,9 +190,9 @@ func Restore(ctx context.Context, actor *models.Actor, id int64) (*models.Conver
 	return conv, model.Update(ctx, conv, db.Values{"archived_at": nil})
 }
 
-// browses reports whether the actor may list and join public channels. Guests
+// Browses reports whether the actor may list and join public channels. Guests
 // and "Só mensagens" only see the channels they were put in.
-func browses(actor *models.Actor) bool {
+func Browses(actor *models.Actor) bool {
 	return actor.Role != models.RoleGuest && actor.Role != models.RoleMessagesOnly && actor.Can(models.PermBrowseChannels)
 }
 

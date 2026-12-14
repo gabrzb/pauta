@@ -2,11 +2,22 @@
 package savedmessages
 
 import (
+	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
 	"app/security"
 	"app/services/messaging"
 )
+
+// Index is the Itens salvos page.
+func Index(r *web.Request) *web.Response {
+	items, err := messaging.SavedItems(r, security.CurrentActor(r))
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.Render("Messaging/Saved", inertia.Props{"items": items})
+}
 
 func Store(r *web.Request) *web.Response {
 	return save(r, true)

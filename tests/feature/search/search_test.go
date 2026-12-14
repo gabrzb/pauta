@@ -1,0 +1,190 @@
+package search_test
+
+import (
+	"fmt"
+	"net/url"
+	"testing"
+	"time"
+
+	"go.laravel.com/db"
+	"go.laravel.com/laraveltest"
+	"go.laravel.com/model"
+
+	"app/database/factories"
+	"app/models"
+	"app/services/search"
+	"app/tests"
+)
+
+type office struct {
+	client    *laraveltest.Client
+	ws        *models.Workspace
+	ana       models.User
+	carla     models.User
+	rotas     models.Conversation
+	diretoria models.Conversation
+}
+
+func newOffice(t *testing.T) office {
+	client := tests.New(t)
+	ana := client.Create(factories.User)
+	ws := tests.Workspace(t, client, &ana, "Atlas")
+	carla, _ := tests.Member(t, client, ws, models.RoleMember)
+	rotas := tests.Channel(t, client, ws, "rotas", false, &ana, &carla)
+	diretoria := tests.Channel(t, client, ws, "diretoria", true, &ana)
+
+	return office{client, ws, ana, carla, rotas, diretoria}
+}
+
+func (o office) say(t *testing.T, conv models.Conversation, user *models.User, body string) models.Message {
+	t.Helper()
+	msg := models.Message{ConversationID: conv.ID, UserID: user.ID, Body: body}
+	if err := model.Create(o.client.Context(), &msg); err != nil {
+		t.Fatal(err)
+	}
+
+	return msg
+}
+
+func (o office) search(t *testing.T, user *models.User, params url.Values) search.Results {
+	t.Helper()
+	return o.client.ActingAs(user).Get("/w/atlas/search?" + params.Encode()).AssertOK().JSON[search.Results]()
+}
+
+func texts(r search.Results) []string {
+	out := []string{}
+	for _, m := range r.Messages {
+		out = append(out, m.Text)
+	}
+
+	return out
+}
+
+func TestMessagesAreFoundInPortugueseWithinWhatTheActorReads(t *testing.T) {
+	o := newOffice(t)
+	o.say(t, o.rotas, &o.ana, "As entregas de amanhã saem às 6h")
+	o.say(t, o.diretoria, &o.ana, "Entrega do balanço trimestral")
+	bruno := o.client.Create(factories.User)
+	feira := tests.Workspace(t, o.client, &bruno, "Feira")
+	vendas := tests.Channel(t, o.client, feira, "vendas", false, &bruno)
+	o.say(t, vendas, &bruno, "entrega da feira")
+
+	// "entrega" finds "entregas": the Portuguese stemmer.
+	if got := texts(o.search(t, &o.carla, url.Values{"q": {"entrega"}})); len(got) != 1 || got[0] != "As entregas de amanhã saem às 6h" {
+		t.Errorf("Carla found %q, want only the #rotas message", got)
+	}
+	if got := texts(o.search(t, &o.ana, url.Values{"q": {"entrega"}})); len(got) != 2 {
+		t.Errorf("Ana found %q, want #rotas and #diretoria", got)
+	}
+}
+
+func TestTheFiltersNarrowMessages(t *testing.T) {
+	o := newOffice(t)
+	geral := tests.Channel(t, o.client, o.ws, "avisos", false, &o.ana, &o.carla)
+	o.say(t, o.rotas, &o.ana, "rota nova da Ana")
+	o.say(t, o.rotas, &o.carla, "rota nova da Carla")
+	o.say(t, geral, &o.ana, "rota nova em avisos")
+	o.client.Travel(10 * 24 * time.Hour)
+	o.say(t, o.rotas, &o.ana, "rota recente")
+
+	cases := []struct {
+		params url.Values
+		want   int
+	}{
+		{url.Values{"q": {"rota"}}, 4},
+		{url.Values{"q": {"rota"}, "de": {fmt.Sprint(o.carla.ID)}}, 1},
+		{url.Values{"q": {"rota"}, "em": {fmt.Sprint(geral.ID)}}, 1},
+		{url.Values{"q": {"rota"}, "data": {"7d"}}, 1},
+		{url.Values{"q": {"rota"}, "data": {"30d"}}, 4},
+		{url.Values{"q": {"rota"}, "tipo": {"pessoas"}}, 0},
+		{url.Values{"de": {fmt.Sprint(o.ana.ID)}}, 3},
+	}
+	for _, c := range cases {
+		if got := texts(o.search(t, &o.carla, c.params)); len(got) != c.want {
+			t.Errorf("%s found %q, want %d", c.params.Encode(), got, c.want)
+		}
+	}
+}
+
+func TestFilesChannelsAndPeopleAreFound(t *testing.T) {
+	o := newOffice(t)
+	msg := o.say(t, o.rotas, &o.ana, "segue a escala")
+	secret := o.say(t, o.diretoria, &o.ana, "segue o balanço")
+	for _, a := range []models.Attachment{
+		{WorkspaceID: o.ws.ID, MessageID: &msg.ID, ConversationID: o.rotas.ID, UploaderID: o.ana.ID, DiskPath: "x/escala_março.pdf", Name: "escala_março.pdf", Size: 10, Mime: "application/pdf", Status: models.AttachmentReady},
+		{WorkspaceID: o.ws.ID, MessageID: &secret.ID, ConversationID: o.diretoria.ID, UploaderID: o.ana.ID, DiskPath: "x/escala_diretoria.pdf", Name: "escala_diretoria.pdf", Size: 10, Mime: "application/pdf", Status: models.AttachmentReady},
+	} {
+		if err := model.Create(o.client.Context(), &a); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tests.Channel(t, o.client, o.ws, "rotas-sul", false, &o.ana)
+
+	r := o.search(t, &o.carla, url.Values{"q": {"escala"}})
+	if len(r.Files) != 1 || r.Files[0].Name != "escala_março.pdf" {
+		t.Errorf("files = %+v, want only the #rotas one", r.Files)
+	}
+	// "_" is a character, not a LIKE wildcard.
+	if r := o.search(t, &o.carla, url.Values{"q": {"s_a"}}); len(r.Files) != 0 {
+		t.Errorf("s_a found %+v", r.Files)
+	}
+
+	r = o.search(t, &o.carla, url.Values{"q": {"rota"}})
+	if len(r.Channels) != 2 {
+		t.Errorf("channels = %+v, want #rotas and the public #rotas-sul", r.Channels)
+	}
+	if r := o.search(t, &o.carla, url.Values{"q": {"diretoria"}}); len(r.Channels) != 0 {
+		t.Errorf("Carla found the private channel: %+v", r.Channels)
+	}
+
+	if r := o.search(t, &o.carla, url.Values{"q": {o.ana.Name}}); len(r.People) != 1 {
+		t.Errorf("people = %+v, want Ana", r.People)
+	}
+}
+
+func TestGuestsAndPeopleWithoutTheDirectorySeeLess(t *testing.T) {
+	o := newOffice(t)
+	guest, _ := tests.Member(t, o.client, o.ws, models.RoleGuest)
+	stranger, _ := tests.Member(t, o.client, o.ws, models.RoleMember)
+	tests.Channel(t, o.client, o.ws, "projetos", false, &o.ana)
+	if err := model.Create(o.client.Context(), &models.ConversationMember{ConversationID: o.rotas.ID, UserID: guest.ID, JoinedAt: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Table("role_permissions").Where("workspace_id", "=", o.ws.ID).WhereEq("role", models.RoleGuest).
+		WhereEq("permission", models.PermDirectory).Update(o.client.Context(), db.Values{"allowed": false}); err != nil {
+		t.Fatal(err)
+	}
+
+	r := o.search(t, &guest, url.Values{"q": {"o"}})
+	for _, c := range r.Channels {
+		if c.Name != "rotas" {
+			t.Errorf("the guest found #%s", c.Name)
+		}
+	}
+	for _, p := range r.People {
+		if p.Name == stranger.Name {
+			t.Errorf("the guest, without the directory, found %s", p.Name)
+		}
+	}
+}
+
+func TestOddFiltersAreHarmless(t *testing.T) {
+	o := newOffice(t)
+	o.say(t, o.rotas, &o.ana, "nada demais")
+
+	for _, params := range []url.Values{
+		{"q": {"'; drop table messages; --"}},
+		{"q": {`"aberto`}, "tipo": {"mensagens"}},
+		{"q": {"x"}, "em": {"1 or 1=1"}, "de": {"abc"}, "data": {"ontem'"}, "tipo": {"tudo; --"}},
+		{"q": {"100%"}},
+	} {
+		o.search(t, &o.carla, params)
+	}
+	o.client.AssertDatabaseHas("messages", db.Values{"body": "nada demais"})
+}
+
+func TestSearchIsOnlyForTheWorkspacesMembers(t *testing.T) {
+	o := newOffice(t)
+	outsider := o.client.Create(factories.User)
+	o.client.ActingAs(&outsider).Get("/w/atlas/search?q=rota").AssertNotFound()
+}

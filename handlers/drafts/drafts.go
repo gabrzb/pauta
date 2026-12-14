@@ -2,6 +2,7 @@
 package drafts
 
 import (
+	"go.laravel.com/inertia"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
@@ -21,6 +22,16 @@ func (f *Draft) Rules() validation.Rules {
 		rule.Field(&f.ConversationID, rule.Required),
 		rule.Field(&f.Body, rule.Max(4000)),
 	)
+}
+
+// Index is the Rascunhos page.
+func Index(r *web.Request) *web.Response {
+	items, err := messaging.DraftList(r, security.CurrentActor(r))
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.Render("Messaging/Drafts", inertia.Props{"items": items})
 }
 
 func Store(r *web.Request) *web.Response {

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { router } from '@inertiajs/react';
 import { FileText, Hash, MessageSquare, SearchX, User as UserIcon } from 'lucide-react';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
@@ -6,6 +6,16 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { openDm, useWorkspace } from '@/lib/workspace';
 import { cn } from '@/lib/utils';
 import { when } from '@/components/chat';
+import { formatSize } from '@/lib/uploads';
+
+interface Results {
+    mensagens: { id: string; convId: string; parentId: string | null; userId: string; text: string; ts: string }[];
+    arquivos: { id: string; name: string; size: number; convId: string }[];
+    canais: { id: string; name: string; members: number; archived: boolean }[];
+    pessoas: { id: string; name: string; title: string }[];
+}
+
+const EMPTY: Results = { mensagens: [], arquivos: [], canais: [], pessoas: [] };
 
 const DATES = { qualquer: 'Qualquer data', hoje: 'Hoje', '7d': 'Últimos 7 dias', '30d': 'Últimos 30 dias' } as const;
 const TYPES = {
@@ -67,44 +77,26 @@ export function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChan
         ...s.convs.map((c) => [c.id, c.kind === 'canal' ? `#${c.name}` : c.name]),
     ]);
 
-    const r = useMemo(() => {
-        const t = q.trim().toLowerCase();
-        const since =
-            date === 'hoje'
-                ? new Date(new Date().toDateString())
-                : date === '7d'
-                  ? new Date(Date.now() - 7 * 864e5)
-                  : date === '30d'
-                    ? new Date(Date.now() - 30 * 864e5)
-                    : null;
-        const msgs = s.messages.filter(
-            (m) =>
-                (who === 'todos' || m.userId === who) &&
-                (where === 'todos' || m.convId === where) &&
-                (!since || new Date(m.ts) >= since) &&
-                (!t || m.text.toLowerCase().includes(t) || m.attachments?.some((a) => a.name.includes(t))),
+    const [r, setR] = useState<Results>(EMPTY);
+    // The server searches only what the person may read; a newer answer replaces an older one.
+    useEffect(() => {
+        if (!open) return;
+        const params = new URLSearchParams({ q });
+        if (who !== 'todos') params.set('de', who);
+        if (where !== 'todos') params.set('em', where);
+        if (date !== 'qualquer') params.set('data', date);
+        if (type !== 'tudo') params.set('tipo', type);
+        const ctl = new AbortController();
+        const t = setTimeout(
+            () =>
+                fetch(`/w/${ws}/search?${params}`, { signal: ctl.signal, headers: { Accept: 'application/json' } })
+                    .then((res) => (res.ok ? res.json() : EMPTY))
+                    .then(setR)
+                    .catch(() => {}),
+            200,
         );
-        return {
-            mensagens:
-                (type === 'tudo' || type === 'mensagens') && (t || who !== 'todos' || where !== 'todos' || since)
-                    ? msgs.filter((m) => m.text.toLowerCase().includes(t)).slice(0, 8)
-                    : [],
-            arquivos:
-                type === 'tudo' || type === 'arquivos'
-                    ? msgs
-                          .flatMap((m) => (m.attachments ?? []).map((a) => ({ a, m })))
-                          .filter(({ a }) => !t || a.name.includes(t) || type === 'arquivos')
-                    : [],
-            canais:
-                (type === 'tudo' || type === 'canais') && who === 'todos'
-                    ? [...s.convs, ...s.others].filter((c) => c.kind === 'canal' && c.name.includes(t)).slice(0, 5)
-                    : [],
-            pessoas:
-                (type === 'tudo' || type === 'pessoas') && where === 'todos'
-                    ? s.members.filter((u) => u.name.toLowerCase().includes(t)).slice(0, 5)
-                    : [],
-        };
-    }, [q, who, where, date, type, s.messages, s.convs, s.others, s.members]);
+        return () => (clearTimeout(t), ctl.abort());
+    }, [open, ws, q, who, where, date, type]);
 
     const go = (path: string) => (onOpenChange(false), router.visit(path));
     const clear = () => (setWho('todos'), setWhere('todos'), setDate('qualquer'), setType('tudo'));
@@ -162,7 +154,7 @@ export function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChan
                         {r.mensagens.length > 0 && (
                             <CommandGroup heading={`Mensagens · ${r.mensagens.length}`}>
                                 {r.mensagens.map((m) => {
-                                    const c = s.conv(m.convId)!;
+                                    const c = s.conv(m.convId);
                                     return (
                                         <CommandItem
                                             key={m.id}
@@ -179,8 +171,9 @@ export function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChan
                                                     <Hi text={m.text.replace(/```[\s\S]*?```/g, '[código]')} />
                                                 </span>
                                                 <span className="text-xs text-muted-foreground">
-                                                    {s.user(m.userId).name} em{' '}
-                                                    {c.kind === 'canal' ? `#${c.name}` : c.name} · {when(m.ts)}
+                                                    {s.user(m.userId).name}
+                                                    {c && <> em {c.kind === 'canal' ? `#${c.name}` : c.name}</>} ·{' '}
+                                                    {when(m.ts)}
                                                 </span>
                                             </span>
                                         </CommandItem>
@@ -190,17 +183,17 @@ export function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChan
                         )}
                         {r.arquivos.length > 0 && (
                             <CommandGroup heading={`Arquivos · ${r.arquivos.length}`}>
-                                {r.arquivos.map(({ a, m }) => (
+                                {r.arquivos.map((a) => (
                                     <CommandItem
-                                        key={a.name}
-                                        value={a.name}
-                                        onSelect={() => go(`/w/${ws}/c/${m.convId}`)}
+                                        key={a.id}
+                                        value={`f-${a.id}`}
+                                        onSelect={() => go(`/w/${ws}/c/${a.convId}`)}
                                     >
                                         <FileText />
                                         <span className="flex-1">
                                             <Hi text={a.name} />
                                         </span>
-                                        <span className="text-xs text-muted-foreground">{a.size}</span>
+                                        <span className="text-xs text-muted-foreground">{formatSize(a.size)}</span>
                                     </CommandItem>
                                 ))}
                             </CommandGroup>
@@ -211,16 +204,15 @@ export function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChan
                                     <CommandItem
                                         key={c.id}
                                         value={`c-${c.id}`}
-                                        onSelect={() =>
-                                            go(s.convs.includes(c) ? `/w/${ws}/c/${c.id}` : `/w/${ws}/channels`)
-                                        }
+                                        onSelect={() => go(`/w/${ws}/c/${c.id}`)}
                                     >
                                         <Hash />
                                         <span className="flex-1">
                                             <Hi text={c.name} />
                                         </span>
                                         <span className="text-xs text-muted-foreground">
-                                            {c.members.length} membros
+                                            {c.archived ? 'arquivado · ' : ''}
+                                            {c.members} membros
                                         </span>
                                     </CommandItem>
                                 ))}
