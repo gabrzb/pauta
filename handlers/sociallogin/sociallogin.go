@@ -45,7 +45,7 @@ func Callback(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	res := security.RedirectHome(r)
+	res := security.RedirectHome(r, user)
 	if newCookie != nil {
 		res.WithCookie(newCookie)
 	}

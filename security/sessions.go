@@ -13,6 +13,7 @@ import (
 
 	"app/models"
 	"app/services/identity"
+	"app/services/workspaces"
 )
 
 const (
@@ -21,8 +22,8 @@ const (
 	rememberKey  = "auth.remember" // the checkbox, kept across the OAuth round-trip
 	intendedKey  = "url.intended"  // where auth.Authenticate keeps the page a guest asked for
 	deviceCookie = "pauta_device"
-	// HomePath is where a login lands until workspaces exist (Task 3).
-	HomePath = "/onboarding/workspace"
+	// OnboardingPath is where a login lands while the user has no workspace.
+	OnboardingPath = "/onboarding/workspace"
 )
 
 // SessionEpoch logs a session out once identity.InvalidateSessions bumped the
@@ -130,16 +131,29 @@ func Device(r *web.Request) (string, *http.Cookie) {
 }
 
 // RedirectHome sends a user who just logged in to the page they asked for,
-// when it is a path of this application, or else home.
-func RedirectHome(r *web.Request) *web.Response {
-	target := HomePath
+// when it is a path of this application, or else to their first workspace.
+func RedirectHome(r *web.Request, user *models.User) *web.Response {
 	if intended, ok := r.Session().Pull[string](intendedKey); ok {
 		if path, ok := internalPath(intended); ok {
-			target = path
+			return web.Redirect(path)
 		}
 	}
 
-	return web.Redirect(target)
+	mine, err := workspaces.ForUser(r, user.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if len(mine) == 0 {
+		return web.Redirect(OnboardingPath)
+	}
+
+	return web.Redirect("/w/" + mine[0].Slug)
+}
+
+// Intend sends the user to path once they log in, as auth.Authenticate does
+// for the page a guest asked for.
+func Intend(r *web.Request, path string) {
+	r.Session().Put(intendedKey, path)
 }
 
 // internalPath keeps only the path and query of raw, refusing anything a

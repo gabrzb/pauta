@@ -11,11 +11,15 @@ import (
 	"go.laravel.com/web"
 
 	"app/handlers/codes"
+	"app/handlers/invites"
+	"app/handlers/memberships"
 	"app/handlers/passwords"
 	"app/handlers/registrations"
 	"app/handlers/sessions"
 	"app/handlers/sociallogin"
 	"app/handlers/verifications"
+	"app/handlers/workspaces"
+	"app/security"
 )
 
 func Web(route *routing.Router, cfg *config.Config) {
@@ -39,13 +43,16 @@ func Web(route *routing.Router, cfg *config.Config) {
 	route.Post("/recuperar-senha", passwords.Store).Middleware(middleware.ThrottlePerMinute(5).WithBucket("recuperar-senha"))
 	route.Get("/redefinir-senha/{token}", passwords.Edit).Name("password.reset").WithHead(head.Head{Title: "Escolha uma nova senha"})
 	route.Post("/redefinir-senha", passwords.Update)
-	route.Inertia("/convite/{code}", "Workspaces/Invite").WithHead(head.Head{Title: "Convite"})
+	route.Get("/convite/{code}", invites.Show).WithHead(head.Head{Title: "Convite"}).
+		Middleware(middleware.ThrottlePerMinute(30).WithBucket("convite"))
 
 	route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
 		route.Post("/sair", sessions.Destroy)
 		route.Inertia("/onboarding/workspace", "Workspaces/Create").Name("home").WithHead(head.Head{Title: "Criar workspace"})
+		route.Post("/onboarding/workspace", workspaces.Store)
+		route.Post("/convite/{code}", memberships.Store).Middleware(middleware.ThrottlePerMinute(30).WithBucket("convite"))
 
-		route.Prefix("/w/{ws}").Group(func(route *routing.Router) {
+		route.Prefix("/w/{ws}").Middleware(security.ResolveWorkspace{}).Group(func(route *routing.Router) {
 			route.Inertia("/", "Workspaces/Home")
 			route.Inertia("/c/{id}", "Conversations/Show")
 			route.Inertia("/c/{id}/configuracoes", "Conversations/Settings")

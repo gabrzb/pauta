@@ -22,6 +22,7 @@ func TestTheLoginPageRenders(t *testing.T) {
 func TestWorkspacePagesRenderForSignedInUsers(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
+	tests.Workspace(t, client, &user, "Atlas")
 
 	client.ActingAs(&user).
 		Get("/w/atlas/atividade").

@@ -106,7 +106,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return security.RedirectHome(r)
+	return security.RedirectHome(r, user)
 }
 
 func Destroy(r *web.Request) *web.Response {
