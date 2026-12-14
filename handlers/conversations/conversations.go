@@ -82,7 +82,11 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	props := inertia.Props{"conversation": conv, "access": access, "messages": messages, "older": older}
+	pinned, err := messaging.Pinned(r, actor, id)
+	if err != nil {
+		return web.Fail(err)
+	}
+	props := inertia.Props{"conversation": conv, "access": access, "messages": messages, "older": older, "pinned": pinned}
 	// "Mensagens anteriores" reloads only the page before and puts it on top of what's shown.
 	if before > 0 {
 		props["messages"] = inertia.Merge(messages).Prepend().MatchOn("id")

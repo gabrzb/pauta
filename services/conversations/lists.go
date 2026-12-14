@@ -216,3 +216,25 @@ func peopleByID(ctx context.Context, workspaceID int64, ids []int64) ([]Person, 
 
 	return people, err
 }
+
+// Directory is who the Pessoas page lists: the workspace's members for whom
+// has the directory permission, otherwise the people the actor shares a
+// conversation with.
+func Directory(ctx context.Context, actor *models.Actor) ([]Person, error) {
+	var ids []int64
+	var err error
+	if actor.Can(models.PermDirectory) {
+		ids, err = models.UnblockedMembers().WhereEq("workspace_id", actor.WorkspaceID).Pluck[int64](ctx, "user_id")
+	} else {
+		ids, err = db.Table("conversation_members").
+			WhereIn("conversation_id", db.Table("conversation_members").Select("conversation_members.conversation_id").
+				Join("conversations", "conversations.id", "=", "conversation_members.conversation_id").
+				WhereEq("conversations.workspace_id", actor.WorkspaceID).WhereEq("conversation_members.user_id", actor.UserID)).
+			Pluck[int64](ctx, "user_id")
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	return peopleByID(ctx, actor.WorkspaceID, append(ids, actor.UserID))
+}
