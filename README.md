@@ -73,7 +73,7 @@ Attachments and photos live in a private bucket. The browser uploads straight to
    ]
    ```
 
-4. **Minimal IAM policy** for the app's role or user (`HeadObject` is covered by `s3:GetObject`):
+4. **Minimal IAM policy** for the app's role or user. `HeadObject` is covered by `s3:GetObject`; `s3:ListBucket` makes S3 answer 404, not 403, when the app checks an upload that never arrived.
 
    ```json
    {
@@ -88,7 +88,7 @@ Attachments and photos live in a private bucket. The browser uploads straight to
                "Effect": "Allow",
                "Action": "s3:ListBucket",
                "Resource": "arn:aws:s3:::pauta-producao",
-               "Condition": { "StringLike": { "s3:prefix": ["avatars/*"] } }
+               "Condition": { "StringLike": { "s3:prefix": ["workspaces/*"] } }
            }
        ]
    }
