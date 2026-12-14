@@ -41,3 +41,7 @@ Thumbs.db
 /.vite
 /.vscode
 /.zed
+
+# E2E results
+/test-results/
+/playwright-report/

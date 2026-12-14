@@ -1,13 +1,29 @@
 import '../css/app.css';
-import { createInertiaApp } from '@inertiajs/react';
+import { createInertiaApp, router } from '@inertiajs/react';
 import { MotionConfig } from 'motion/react';
+import { toast } from 'sonner';
 import Shell from '@/components/shell';
+import AdminLayout from '@/layouts/admin-layout';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 
 // Pages outside the workspace Shell.
 const standalone = (name: string) =>
     name.startsWith('Auth/') || name === 'Workspaces/Create' || name === 'Workspaces/Invite' || name === 'Error';
+
+// Pages of the admin area, inside the Shell and the admin menu.
+const admin = (name: string) =>
+    name === 'People/Members' ||
+    name === 'People/Employees' ||
+    name === 'Access/Profiles' ||
+    name.startsWith('Groups/');
+
+// The server's toasts: "success" is the prototype's toast.success, "toast" a plain notice.
+router.on('flash', (event) => {
+    const { success, toast: notice } = event.detail.flash;
+    if (typeof success === 'string') toast.success(success);
+    if (typeof notice === 'string') toast(notice);
+});
 
 // shortcut: the theme follows the system only; the person's theme preference arrives in Task 14
 const dark = matchMedia('(prefers-color-scheme: dark)');
@@ -20,7 +36,7 @@ void createInertiaApp({
     progress: {
         color: '#BE123C',
     },
-    layout: (name) => (standalone(name) ? undefined : Shell),
+    layout: (name) => (standalone(name) ? undefined : admin(name) ? [Shell, AdminLayout] : Shell),
     withApp: (app) => (
         // reducedMotion="user": Motion turns transforms off when the system asks for reduced motion
         <MotionConfig reducedMotion="user" transition={{ duration: 0.2 }}>

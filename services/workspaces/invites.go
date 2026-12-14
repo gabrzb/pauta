@@ -56,8 +56,14 @@ func Find(ctx context.Context, code string, user *models.User) (*Preview, error)
 	if err != nil {
 		return nil, err
 	}
-	if user != nil && !invites(&invite, user) {
-		return nil, ErrInvalidInvite
+	if user != nil {
+		member, err := model.Query[models.WorkspaceMember]().WhereEq("workspace_id", invite.WorkspaceID).WhereEq("user_id", user.ID).First(ctx)
+		if err != nil && !db.IsNotFound(err) {
+			return nil, err
+		}
+		if !invites(&invite, user) || barred(&invite, &member) {
+			return nil, ErrInvalidInvite
+		}
 	}
 	ws, err := model.Find[models.Workspace](ctx, invite.WorkspaceID)
 	if err != nil {
@@ -67,7 +73,7 @@ func Find(ctx context.Context, code string, user *models.User) (*Preview, error)
 	if err != nil {
 		return nil, err
 	}
-	members, err := model.Query[models.WorkspaceMember]().WhereEq("workspace_id", ws.ID).Count(ctx)
+	members, err := models.ActiveMembers().WhereEq("workspace_id", ws.ID).Count(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -81,7 +87,9 @@ func Find(ctx context.Context, code string, user *models.User) (*Preview, error)
 
 // Accept makes user a member of the workspace code invites to, and of its
 // #geral: a member when their e-mail has the workspace's domain, a guest
-// otherwise. Accepting a workspace one already belongs to changes nothing.
+// otherwise. Accepting a workspace one already belongs to changes nothing; a
+// removed member comes back, with the role a newcomer would get, only through
+// an e-mail invite sent after the removal.
 func Accept(ctx context.Context, user *models.User, code string) (*models.Workspace, error) {
 	return db.TransactionValue(ctx, func(ctx context.Context) (*models.Workspace, error) {
 		// The lock makes two accepts of one e-mail invite take turns, so only the first passes.
@@ -97,19 +105,32 @@ func Accept(ctx context.Context, user *models.User, code string) (*models.Worksp
 			return nil, err
 		}
 
-		_, joined, err := model.FirstOrCreate[models.WorkspaceMember](ctx,
+		member, joined, err := model.FirstOrCreate[models.WorkspaceMember](ctx,
 			db.Values{"workspace_id": ws.ID, "user_id": user.ID},
 			db.Values{"role": RoleFor(&ws, user)},
 		)
 		if err != nil {
 			return nil, err
 		}
+		if barred(&invite, &member) {
+			return nil, ErrInvalidInvite
+		}
+		if member.RemovedAt != nil {
+			if err := model.Update(ctx, &member, db.Values{"removed_at": nil, "role": RoleFor(&ws, user)}); err != nil {
+				return nil, err
+			}
+			joined = true
+		}
 		if joined {
 			general, err := GeneralChannelID(ctx, ws.ID)
 			if err != nil {
 				return nil, err
 			}
-			if err := model.Create(ctx, &models.ConversationMember{ConversationID: general, UserID: user.ID, JoinedAt: date.Now(ctx)}); err != nil {
+			// A member coming back after a removal may still hold their seat in #geral.
+			if _, _, err := model.FirstOrCreate[models.ConversationMember](ctx,
+				db.Values{"conversation_id": general, "user_id": user.ID},
+				db.Values{"joined_at": date.Now(ctx)},
+			); err != nil {
 				return nil, err
 			}
 		}
@@ -136,6 +157,12 @@ func usableInvite(query *model.Builder[models.Invite], ctx context.Context, code
 	}
 
 	return invite, nil
+}
+
+// barred reports whether member was removed and invite doesn't bring them
+// back: the open link and invites sent before the removal don't.
+func barred(invite *models.Invite, member *models.WorkspaceMember) bool {
+	return member.RemovedAt != nil && (invite.Email == nil || invite.CreatedAt.Before(*member.RemovedAt))
 }
 
 func invites(invite *models.Invite, user *models.User) bool {
@@ -197,4 +224,20 @@ func randomCode() (string, error) {
 	}
 
 	return string(b), nil
+}
+
+// PendingInvites counts the e-mail invites to the workspace still waiting for
+// an answer.
+func PendingInvites(ctx context.Context, workspaceID int64) (int, error) {
+	return model.Query[models.Invite]().
+		WhereEq("workspace_id", workspaceID).WhereNotNull("email").WhereNull("accepted_at").
+		WhereGt("expires_at", date.Now(ctx)).
+		Count(ctx)
+}
+
+// LinkCode is the code of the workspace's invite link.
+func LinkCode(ctx context.Context, workspaceID int64) (string, error) {
+	invite, err := model.Query[models.Invite]().WhereEq("workspace_id", workspaceID).WhereNull("email").Latest("id").First(ctx)
+
+	return invite.Code, err
 }

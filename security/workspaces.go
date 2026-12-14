@@ -1,15 +1,21 @@
 package security
 
 import (
+	"context"
 	"net/http"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
 	"app/models"
+	"app/policies"
+	"app/services/access"
 	"app/services/workspaces"
 )
+
+type actorKey struct{}
 
 // WorkspaceSwitcher is a workspace as the shell's switcher shows it.
 type WorkspaceSwitcher struct {
@@ -20,16 +26,24 @@ type WorkspaceSwitcher struct {
 }
 
 // ResolveWorkspace loads the workspace of the {ws} route parameter and the
-// signed-in user's membership in it, answering 404 to anyone who isn't a
-// member, so a stranger can't tell the workspace exists.
+// signed-in user's actor in it, answering 404 to anyone who isn't a member, so
+// a stranger can't tell the workspace exists. The actor is built once per
+// request, from the database, so role and profile changes apply on the next one.
 type ResolveWorkspace struct{}
 
 func (ResolveWorkspace) Handle(r *web.Request, next web.Next) *web.Response {
 	user := models.CurrentUser(r)
-	ws, _, err := workspaces.Membership(r, r.PathValue("ws"), user.ID)
+	ws, member, err := workspaces.Membership(r, r.PathValue("ws"), user.ID)
 	if db.IsNotFound(err) {
 		return web.Abort(http.StatusNotFound)
 	}
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := workspaces.Touch(r, member); err != nil {
+		return web.Fail(err)
+	}
+	actor, err := access.LoadActor(r, member)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -42,8 +56,34 @@ func (ResolveWorkspace) Handle(r *web.Request, next web.Next) *web.Response {
 	for i, w := range all {
 		switcher[i] = WorkspaceSwitcher{Workspace: w, Initials: w.Initials()}
 	}
+	can := make(map[models.Permission]bool, len(models.Permissions))
+	for _, perm := range models.Permissions {
+		can[perm] = actor.Can(perm)
+	}
 	inertia.Share(r, "workspace", WorkspaceSwitcher{Workspace: *ws, Initials: ws.Initials()})
 	inertia.Share(r, "workspaces", switcher)
+	inertia.Share(r, "role", actor.Role)
+	inertia.Share(r, "can", can)
+
+	return next(r.WithContext(context.WithValue(r.Context(), actorKey{}, actor)))
+}
+
+// CurrentActor is the signed-in user's actor in the workspace of a route
+// behind ResolveWorkspace.
+func CurrentActor(ctx context.Context) *models.Actor {
+	actor, _ := ctx.Value(actorKey{}).(*models.Actor)
+
+	return actor
+}
+
+// RequireAdmin answers 403 to anyone but the workspace's owner and admins.
+// It runs behind ResolveWorkspace.
+type RequireAdmin struct{}
+
+func (RequireAdmin) Handle(r *web.Request, next web.Next) *web.Response {
+	if err := auth.AuthorizeFor(r, CurrentActor(r), policies.Administer()); err != nil {
+		return web.Fail(err)
+	}
 
 	return next(r)
 }

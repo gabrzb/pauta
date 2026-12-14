@@ -20,6 +20,10 @@ var Permissions = []Permission{
 	PermBrowseChannels, PermCreateChannels, PermPinAndChannelMention, PermDirectory,
 }
 
+// ConfigurableRoles are the roles whose permissions an admin sets; owners and
+// admins may do everything.
+var ConfigurableRoles = []Role{RoleMessagesOnly, RoleMember, RoleGuest}
+
 type RolePermission struct {
 	ID          int64      `json:"id"`
 	WorkspaceID int64      `json:"workspace_id"`

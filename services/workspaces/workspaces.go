@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
@@ -73,6 +74,7 @@ func ForUser(ctx context.Context, userID int64) ([]models.Workspace, error) {
 	return model.Query[models.Workspace]().
 		Join("workspace_members", "workspace_members.workspace_id", "=", "id").
 		WhereEq("workspace_members.user_id", userID).
+		WhereNull("workspace_members.removed_at").
 		OrderBy("workspace_members.id").
 		Get(ctx)
 }
@@ -85,7 +87,7 @@ func Membership(ctx context.Context, slug string, userID int64) (*models.Workspa
 	if err != nil {
 		return nil, nil, err
 	}
-	member, err := model.Query[models.WorkspaceMember]().WhereEq("workspace_id", ws.ID).WhereEq("user_id", userID).First(ctx)
+	member, err := models.ActiveMembers().WhereEq("workspace_id", ws.ID).WhereEq("user_id", userID).First(ctx)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -169,4 +171,14 @@ func createChannels(ctx context.Context, ws *models.Workspace, ownerID int64, na
 	}
 
 	return nil
+}
+
+// Touch records that member is using the workspace now, at most once a minute.
+func Touch(ctx context.Context, member *models.WorkspaceMember) error {
+	now := date.Now(ctx)
+	if member.LastSeenAt != nil && now.Sub(*member.LastSeenAt) < time.Minute {
+		return nil
+	}
+
+	return model.Update(ctx, member, db.Values{"last_seen_at": now})
 }

@@ -59,7 +59,7 @@ export function useWorkspace() {
     const { props, url } = usePage<WorkspaceProps>();
     const ws = url.match(/^\/w\/([^/?#]+)/)?.[1] ?? '';
     const members = props.members ?? [];
-    const me = props.me ?? fromAuthUser(props.auth.user);
+    const me = props.me ?? { ...fromAuthUser(props.auth.user), role: props.role };
     const convs = props.conversations ?? [];
     const others = props.otherChannels ?? [];
     const all = [...convs, ...others];
