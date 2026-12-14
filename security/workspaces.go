@@ -40,6 +40,9 @@ func (ResolveWorkspace) Handle(r *web.Request, next web.Next) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if err := workspaces.Touch(r, member); err != nil {
+		return web.Fail(err)
+	}
 	actor, err := access.LoadActor(r, member)
 	if err != nil {
 		return web.Fail(err)
