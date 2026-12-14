@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
+	"app/events"
 	"app/models"
 	"app/policies"
 	"app/services/conversations"
@@ -47,11 +48,15 @@ func Send(ctx context.Context, actor *models.Actor, convID int64, p Post) (*mode
 		if err := model.Create(ctx, &msg); err != nil {
 			return err
 		}
-		if err := mention(ctx, actor, conv, &msg); err != nil {
+		mentions, err := mention(ctx, actor, conv, &msg)
+		if err != nil {
+			return err
+		}
+		if err := SaveDraft(ctx, actor, conv.ID, p.ParentID, ""); err != nil {
 			return err
 		}
 
-		return SaveDraft(ctx, actor, conv.ID, p.ParentID, "")
+		return posted(ctx, actor, conv, &msg, mentions)
 	})
 	// A retry that raced the first send finds it now.
 	if db.IsUniqueViolation(err) {
@@ -75,8 +80,11 @@ func Edit(ctx context.Context, actor *models.Actor, id int64, body string) error
 		if _, err := model.Query[models.MessageMention]().WhereEq("message_id", msg.ID).Delete(ctx); err != nil {
 			return err
 		}
+		if _, err := mention(ctx, actor, conv, msg); err != nil {
+			return err
+		}
 
-		return mention(ctx, actor, conv, msg)
+		return changed(ctx, msg, events.MessageEdited)
 	})
 }
 
@@ -92,8 +100,11 @@ func Delete(ctx context.Context, actor *models.Actor, id int64) error {
 			return q.WhereEq("id", msg.ID).OrWhereEq("parent_id", msg.ID)
 		}).
 		Update(ctx, db.Values{"deleted_at": date.Now(ctx)})
+	if err != nil {
+		return err
+	}
 
-	return err
+	return changed(ctx, msg, events.MessageDeleted)
 }
 
 // React adds the actor's emoji to a message, or takes it back.
@@ -111,14 +122,19 @@ func React(ctx context.Context, actor *models.Actor, id int64, emoji string) err
 
 	reactions := db.Table("reactions").WhereEq("message_id", msg.ID).WhereEq("user_id", actor.UserID).WhereEq("emoji", emoji)
 	taken, err := reactions.Delete(ctx)
-	if err != nil || taken > 0 {
+	if err != nil {
 		return err
 	}
-	_, err = db.Table("reactions").InsertOrIgnore(ctx, db.Values{
-		"message_id": msg.ID, "user_id": actor.UserID, "emoji": emoji, "created_at": date.Now(ctx),
-	})
+	if taken == 0 {
+		_, err = db.Table("reactions").InsertOrIgnore(ctx, db.Values{
+			"message_id": msg.ID, "user_id": actor.UserID, "emoji": emoji, "created_at": date.Now(ctx),
+		})
+		if err != nil {
+			return err
+		}
+	}
 
-	return err
+	return changed(ctx, msg, events.MessageReacted)
 }
 
 // Pin pins a message to its conversation, or unpins it.
@@ -133,11 +149,15 @@ func Pin(ctx context.Context, actor *models.Actor, id int64, pinned bool) error 
 	if conv.ArchivedAt != nil {
 		return conversations.ErrArchived
 	}
-	if !pinned {
-		return model.Update(ctx, msg, db.Values{"pinned_at": nil, "pinned_by": nil})
+	values := db.Values{"pinned_at": nil, "pinned_by": nil}
+	if pinned {
+		values = db.Values{"pinned_at": date.Now(ctx), "pinned_by": actor.UserID}
+	}
+	if err := model.Update(ctx, msg, values); err != nil {
+		return err
 	}
 
-	return model.Update(ctx, msg, db.Values{"pinned_at": date.Now(ctx), "pinned_by": actor.UserID})
+	return changed(ctx, msg, events.MessagePinned)
 }
 
 // Save keeps a message in the actor's saved items, or takes it out.

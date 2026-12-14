@@ -3,6 +3,7 @@ package conversations
 import (
 	"context"
 	"strings"
+	"time"
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
@@ -36,10 +37,11 @@ type Person struct {
 	Title    string `json:"title"`
 	Email    string `json:"email"`
 	Status   string `json:"status"`
-	// shortcut: everyone shows offline until presence arrives with Task 8.
-	Presence string      `json:"presence"`
-	LastSeen string      `json:"lastSeen"`
-	Role     models.Role `json:"role"`
+	// Presence is offline here: the browser marks who is online from the
+	// workspace's presence channel.
+	Presence   string      `json:"presence"`
+	LastSeenAt *time.Time  `json:"lastSeenAt"`
+	Role       models.Role `json:"role"`
 }
 
 // Sidebar is what every workspace page lists: the actor's conversations, the
@@ -197,7 +199,8 @@ func peopleByID(ctx context.Context, workspaceID int64, ids []int64) ([]Person, 
 		Join("users", "users.id", "=", "workspace_members.user_id").
 		WhereEq("workspace_members.workspace_id", workspaceID).WhereNull("workspace_members.removed_at").
 		WhereIn("workspace_members.user_id", uniqueIDs(ids)).
-		Select("users.id", "users.name", "users.email", "workspace_members.title", "workspace_members.status", "workspace_members.role").
+		Select("users.id", "users.name", "users.email", "workspace_members.title", "workspace_members.status", "workspace_members.role",
+			"workspace_members.last_seen_at").
 		OrderBy("users.name").
 		Get[Person](ctx)
 	for i := range people {

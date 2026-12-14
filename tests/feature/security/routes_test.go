@@ -37,7 +37,7 @@ var publicRoutes = []string{
 // forbiddenForGuests lists the routes allowed to turn guests away with a 403
 // instead of 401 or the login redirect. Each entry needs its reason.
 var forbiddenForGuests = map[string]string{
-	"/broadcasting/auth": "no channels until Task 8: it refuses every channel, with or without a session",
+	"/broadcasting/auth": "Echo expects a 403 for a refused subscription; the framework refuses guests before any channel check",
 }
 
 type route struct {

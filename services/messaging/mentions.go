@@ -17,9 +17,9 @@ var channelMention = regexp.MustCompile(`(^|[^\p{L}\p{N}_])@canal\b`)
 // workspace, as the composer writes it, and "@canal" for everyone in a
 // channel, which takes pin_and_channel_mention. A mention without permission
 // stays plain text.
-func mention(ctx context.Context, actor *models.Actor, conv *models.Conversation, msg *models.Message) error {
+func mention(ctx context.Context, actor *models.Actor, conv *models.Conversation, msg *models.Message) ([]models.MessageMention, error) {
 	if !strings.Contains(msg.Body, "@") {
-		return nil
+		return nil, nil
 	}
 	var rows []models.MessageMention
 	if conv.Kind == models.KindChannel && actor.Can(models.PermPinAndChannelMention) && channelMention.MatchString(msg.Body) {
@@ -34,7 +34,7 @@ func mention(ctx context.Context, actor *models.Actor, conv *models.Conversation
 		Name string
 	}](ctx)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	for _, p := range people {
 		if p.Name != "" && strings.Contains(msg.Body, "@"+p.Name) {
@@ -42,8 +42,8 @@ func mention(ctx context.Context, actor *models.Actor, conv *models.Conversation
 		}
 	}
 	if len(rows) == 0 {
-		return nil
+		return nil, nil
 	}
 
-	return model.InsertMany(ctx, rows)
+	return rows, model.InsertMany(ctx, rows)
 }

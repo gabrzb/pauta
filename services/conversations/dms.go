@@ -6,8 +6,10 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
+	"go.laravel.com/event"
 	"go.laravel.com/model"
 
+	"app/events"
 	"app/models"
 )
 
@@ -67,7 +69,7 @@ func OpenDM(ctx context.Context, actor *models.Actor, userIDs []int64) (int64, e
 			}
 		}
 
-		return conv.ID, nil
+		return conv.ID, event.Dispatch(ctx, events.InboxChanged{UserIDs: others, ConversationID: conv.ID, Mentioned: []string{}})
 	})
 }
 

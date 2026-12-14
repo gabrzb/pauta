@@ -7,10 +7,13 @@ import (
 	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/broadcast"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+	"go.laravel.com/event"
 	"go.laravel.com/model"
 
+	"app/events"
 	"app/models"
 	"app/policies"
 	"app/services/access"
@@ -131,6 +134,9 @@ func Remove(ctx context.Context, actor *models.Actor, id int64) (*models.User, e
 		if _, err := identity.InvalidateSessions(ctx, user.ID); err != nil {
 			return nil, err
 		}
+		if err := event.Dispatch(ctx, events.AccessRevoked{UserID: user.ID}); err != nil {
+			return nil, err
+		}
 
 		return user, access.Audit(ctx, actor, "member.removed", "workspace_member", member.ID, nil)
 	})
@@ -156,7 +162,14 @@ func UpdateProfile(ctx context.Context, actor *models.Actor, name, title, status
 		_, err := models.ActiveMembers().
 			WhereEq("workspace_id", actor.WorkspaceID).WhereEq("user_id", actor.UserID).
 			Update(ctx, db.Values{"title": title, "status": status})
+		if err != nil {
+			return err
+		}
+		ws, err := model.Query[models.Workspace]().Find(ctx, actor.WorkspaceID)
+		if err != nil {
+			return err
+		}
 
-		return err
+		return event.Dispatch(broadcast.ToOthers(ctx), events.MemberChanged{Workspace: ws.Slug, UserID: actor.UserID})
 	})
 }
