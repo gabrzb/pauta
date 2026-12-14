@@ -67,7 +67,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 			route.Inertia("/perfil", "People/Profile")
 			route.Inertia("/preferencias", "Notifications/Preferences")
 
-			route.Prefix("/admin").Group(func(route *routing.Router) {
+			route.Prefix("/admin").Middleware(security.RequireAdmin{}).Group(func(route *routing.Router) {
 				route.Inertia("/", "People/Members")
 				route.Inertia("/grupos", "Groups/Index")
 				route.Inertia("/grupos/novo", "Groups/Create")

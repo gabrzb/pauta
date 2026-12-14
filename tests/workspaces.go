@@ -7,6 +7,7 @@ import (
 	"go.laravel.com/mailtest"
 	"go.laravel.com/model"
 
+	"app/database/factories"
 	"app/mails"
 	"app/models"
 	"app/services/workspaces"
@@ -43,4 +44,16 @@ func LastInvite(t testing.TB, emails *mailtest.Fake) string {
 	}
 
 	return queued[len(queued)-1].Mailable.Code
+}
+
+// Member adds a new user to ws with role.
+func Member(t testing.TB, client *laraveltest.Client, ws *models.Workspace, role models.Role) (models.User, models.WorkspaceMember) {
+	t.Helper()
+	user := client.Create(factories.User)
+	member := models.WorkspaceMember{WorkspaceID: ws.ID, UserID: user.ID, Role: role}
+	if err := model.Create(client.Context(), &member); err != nil {
+		t.Fatal(err)
+	}
+
+	return user, member
 }

@@ -105,6 +105,7 @@ export type WorkspaceProps = {
     myGroup?: Group;
     drafts?: Record<string, string>;
     saved?: string[];
+    role?: Role;
     can?: Partial<Record<PermKey, boolean>>;
     prefs?: Prefs;
 };
