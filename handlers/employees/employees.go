@@ -3,8 +3,6 @@
 package employees
 
 import (
-	"fmt"
-
 	"go.laravel.com/inertia"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
@@ -39,7 +37,8 @@ func Index(r *web.Request) *web.Response {
 }
 
 // Store adds the lines it can and reports the others; the codes reach the
-// page once, as flash, and are never readable again.
+// page once, as flash, and are never readable again. The page's codes sheet
+// is the confirmation, so no toast covers it.
 func Store(r *web.Request) *web.Response {
 	form, err := r.Validate[NewEmployees]()
 	if err != nil {
@@ -51,17 +50,6 @@ func Store(r *web.Request) *web.Response {
 	}
 	inertia.Flash(r, "codes", issued)
 	inertia.Flash(r, "lineErrors", failed)
-	if len(issued) > 0 {
-		inertia.Flash(r, "toast", fmt.Sprintf("%d %s de acesso", len(issued), plural(len(issued), "código gerado", "códigos gerados")))
-	}
 
 	return web.Back()
-}
-
-func plural(n int, one, many string) string {
-	if n == 1 {
-		return one
-	}
-
-	return many
 }

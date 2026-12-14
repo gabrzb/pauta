@@ -1,13 +1,24 @@
-import { useRef, useState, type FormEvent } from 'react';
-import { Link } from '@inertiajs/react';
-import { ArrowLeft, CircleAlert } from 'lucide-react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Link, router, usePage } from '@inertiajs/react';
+import { AnimatePresence, motion } from 'motion/react';
+import { ArrowLeft, CircleAlert, Loader2 } from 'lucide-react';
+import { fast } from '@/components/chat';
 import { Button } from '@/components/ui/button';
 import { AuthLayout } from '@/layouts/auth-layout';
 import { cn } from '@/lib/utils';
 
+interface Preview {
+    workspace: string;
+    initials: string;
+    group: string;
+}
+
 export default function CodeLogin() {
+    const page = usePage();
     const [chars, setChars] = useState(['', '', '', '', '']);
     const [err, setErr] = useState('');
+    const [preview, setPreview] = useState<Preview | null>(null);
+    const [busy, setBusy] = useState(false);
     const refs = useRef<(HTMLInputElement | null)[]>([]);
     const full = chars.every(Boolean);
     const set = (i: number, v: string) => {
@@ -23,12 +34,24 @@ export default function CodeLogin() {
         if (!clean) next[i] = '';
         setChars(next);
         setErr('');
+        setPreview(null);
         refs.current[Math.min(i + Math.max(clean.length, 0), 4)]?.focus();
+        if (next.every(Boolean)) router.post('/login/code/preview', { code: next.join('') }, { preserveState: true });
     };
+
+    useEffect(() => setErr(page.props.errors.code ?? ''), [page.props.errors]);
+    useEffect(() => {
+        if (page.flash.preview) setPreview(page.flash.preview as Preview);
+    }, [page.flash]);
+
     const submit = (e: FormEvent) => {
         e.preventDefault();
         if (!full) return setErr('O código tem 5 caracteres depois de AT-.');
-        // shortcut: checking the code and the workspace preview arrive in Task 11
+        router.post(
+            '/login/code',
+            { code: chars.join('') },
+            { onStart: () => setBusy(true), onFinish: () => setBusy(false) },
+        );
     };
     return (
         <AuthLayout
@@ -78,7 +101,29 @@ export default function CodeLogin() {
                         </p>
                     )}
                 </fieldset>
-                <Button type="submit" className="h-11 w-full text-base" disabled={!full}>
+                <AnimatePresence>
+                    {preview && !err && (
+                        <motion.div
+                            initial={{ opacity: 0, height: 0 }}
+                            animate={{ opacity: 1, height: 'auto' }}
+                            exit={{ opacity: 0, height: 0 }}
+                            transition={fast}
+                            className="flex items-center gap-2.5 overflow-hidden rounded-lg bg-muted p-3"
+                        >
+                            <span className="flex size-9 items-center justify-center rounded-md bg-primary text-sm font-bold text-primary-foreground">
+                                {preview.initials}
+                            </span>
+                            <span>
+                                <strong className="block">{preview.workspace}</strong>
+                                {preview.group && (
+                                    <span className="text-xs text-muted-foreground">Grupo {preview.group}</span>
+                                )}
+                            </span>
+                        </motion.div>
+                    )}
+                </AnimatePresence>
+                <Button type="submit" className="h-11 w-full text-base" disabled={!full || busy}>
+                    {busy && <Loader2 className="animate-spin" />}
                     Entrar
                 </Button>
             </form>
