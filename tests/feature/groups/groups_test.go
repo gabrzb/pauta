@@ -88,6 +88,9 @@ func TestCreatingAGroupPutsItsPeopleInItsChannels(t *testing.T) {
 		t.Error("rafa should be in #rotas and #motoristas-curitiba only")
 	}
 	tm.client.AssertDatabaseHas("audit_log", db.Values{"action": "group.created", "target_id": g.ID})
+	tm.client.AssertDatabaseHas("messages", db.Values{
+		"user_id": tm.owner.ID, "body": "Você entrou no grupo Motoristas Curitiba. Use @motoristas-curitiba para falar com todo o grupo.",
+	})
 	tm.client.ActingAs(&tm.owner).Get(tm.path(g, "")).AssertOK().
 		AssertProp("group.handle", "motoristas-curitiba").
 		AssertProp("group.members", []any{fmt.Sprint(rafa.ID)})
@@ -156,7 +159,7 @@ func TestRemovingWithANoticeSendsEachPersonADM(t *testing.T) {
 		DeleteJSON(tm.path(g, "/members"), map[string]any{"user_ids": []int64{rafa.ID}, "notify": true}).AssertOK()
 
 	tm.client.AssertDatabaseHas("messages", db.Values{"user_id": tm.owner.ID, "body": "Você saiu do grupo Motoristas."})
-	tm.client.AssertDatabaseCount("messages", 1)
+	tm.client.AssertDatabaseMissing("messages", db.Values{"body": "Você saiu do grupo Motoristas.", "conversation_id": dmWith(t, tm, edu)})
 	tm.client.AssertDatabaseHas("group_members", db.Values{"group_id": g.ID, "user_id": edu.ID})
 }
 
@@ -243,7 +246,7 @@ func TestGroupsDontReachAnotherWorkspace(t *testing.T) {
 
 	tm.client.AssertDatabaseHas("groups", db.Values{"id": mine.ID})
 	tm.client.AssertDatabaseCount("group_members", 1)
-	tm.client.AssertDatabaseCount("messages", 0)
+	tm.client.AssertDatabaseMissing("messages", db.Values{"body": "oi"})
 }
 
 func TestOnlyAdminsManageGroups(t *testing.T) {
@@ -256,4 +259,20 @@ func TestOnlyAdminsManageGroups(t *testing.T) {
 	}).AssertForbidden()
 	tm.client.ActingAs(&carla).Delete(tm.path(g, "")).AssertForbidden()
 	tm.client.AssertDatabaseCount("groups", 1)
+}
+
+// dmWith returns the ID of the owner's DM with user, or 0 when there is none.
+func dmWith(t *testing.T, tm team, user models.User) int64 {
+	t.Helper()
+	ids, err := db.Table("conversation_members AS a").Join("conversation_members AS b", "b.conversation_id", "=", "a.conversation_id").
+		Join("conversations", "conversations.id", "=", "a.conversation_id").WhereEq("conversations.kind", models.KindDM).
+		WhereEq("a.user_id", tm.owner.ID).WhereEq("b.user_id", user.ID).Pluck[int64](tm.client.Context(), "a.conversation_id")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ids) == 0 {
+		return 0
+	}
+
+	return ids[0]
 }

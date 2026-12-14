@@ -3,16 +3,19 @@
 package groups
 
 import (
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"strings"
 
 	"go.laravel.com/inertia"
+	"go.laravel.com/queue"
 	"go.laravel.com/str"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/jobs"
 	"app/models"
 	"app/security"
 	"app/services/groups"
@@ -101,6 +104,14 @@ func Store(r *web.Request) *web.Response {
 	if errors.Is(err, groups.ErrHandleTaken) {
 		return web.Invalid("handle", err.Error())
 	}
+	if err != nil {
+		return web.Fail(err)
+	}
+	actor := security.CurrentActor(r)
+	_, err = queue.Dispatch(r, jobs.DirectMessages{
+		WorkspaceID: actor.WorkspaceID, SenderID: actor.UserID, UserIDs: form.UserIDs,
+		Body: fmt.Sprintf("Você entrou no grupo %s. Use @%s para falar com todo o grupo.", group.Name, group.Handle), Key: rand.Text(),
+	})
 	if err != nil {
 		return web.Fail(err)
 	}
