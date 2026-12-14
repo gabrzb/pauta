@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, router, usePage } from '@inertiajs/react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
@@ -26,7 +26,7 @@ import {
     LogOut,
     ArrowLeftRight,
 } from 'lucide-react';
-import { usePanel, useWorkspace } from '@/lib/workspace';
+import { WorkspaceActionsContext, serverActions, usePanel, useWorkspace } from '@/lib/workspace';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -511,50 +511,54 @@ export default function Shell({ children }: { children: ReactNode }) {
         return () => removeEventListener('keydown', onKey);
     }, [panel, setPanel, s.convs, pathname, ws]);
 
+    const actions = useMemo(() => serverActions(ws, s.messages, s.saved), [ws, s.messages, s.saved]);
+
     return (
-        <div className="flex h-dvh flex-col">
-            <a
-                href="#conteudo"
-                className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:m-2 focus:rounded focus:bg-primary focus:px-3 focus:py-1.5 focus:text-primary-foreground"
-            >
-                Pular para o conteúdo
-            </a>
-            <OfflineBanner />
-            <div className="flex min-h-0 flex-1">
-                <Rail />
-                <aside
-                    className={cn(
-                        'w-full shrink-0 flex-col border-r border-sidebar-border bg-sidebar md:flex md:w-66',
-                        home ? 'flex' : 'hidden',
-                    )}
+        <WorkspaceActionsContext.Provider value={actions}>
+            <div className="flex h-dvh flex-col">
+                <a
+                    href="#conteudo"
+                    className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:m-2 focus:rounded focus:bg-primary focus:px-3 focus:py-1.5 focus:text-primary-foreground"
                 >
-                    <SidebarContent onSearch={() => setSearch(true)} />
-                </aside>
-                <main
-                    id="conteudo"
-                    className={cn('min-w-0 flex-1 flex-col md:flex', home || panel ? 'hidden' : 'flex')}
-                >
-                    {children}
-                </main>
-                <AnimatePresence mode="wait">
-                    {panel && (
-                        <motion.aside
-                            key={panel.split(':')[0]}
-                            initial={{ opacity: 0, x: 16 }}
-                            animate={{ opacity: 1, x: 0 }}
-                            exit={{ opacity: 0, x: 16 }}
-                            transition={fast}
-                            aria-label="Painel lateral"
-                            className="flex w-full shrink-0 flex-col border-l bg-background md:w-80 xl:w-96"
-                        >
-                            <RightPanel spec={panel} onClose={() => setPanel(null)} />
-                        </motion.aside>
-                    )}
-                </AnimatePresence>
+                    Pular para o conteúdo
+                </a>
+                <OfflineBanner />
+                <div className="flex min-h-0 flex-1">
+                    <Rail />
+                    <aside
+                        className={cn(
+                            'w-full shrink-0 flex-col border-r border-sidebar-border bg-sidebar md:flex md:w-66',
+                            home ? 'flex' : 'hidden',
+                        )}
+                    >
+                        <SidebarContent onSearch={() => setSearch(true)} />
+                    </aside>
+                    <main
+                        id="conteudo"
+                        className={cn('min-w-0 flex-1 flex-col md:flex', home || panel ? 'hidden' : 'flex')}
+                    >
+                        {children}
+                    </main>
+                    <AnimatePresence mode="wait">
+                        {panel && (
+                            <motion.aside
+                                key={panel.split(':')[0]}
+                                initial={{ opacity: 0, x: 16 }}
+                                animate={{ opacity: 1, x: 0 }}
+                                exit={{ opacity: 0, x: 16 }}
+                                transition={fast}
+                                aria-label="Painel lateral"
+                                className="flex w-full shrink-0 flex-col border-l bg-background md:w-80 xl:w-96"
+                            >
+                                <RightPanel spec={panel} onClose={() => setPanel(null)} />
+                            </motion.aside>
+                        )}
+                    </AnimatePresence>
+                </div>
+                <BottomNav onSearch={() => setSearch(true)} />
+                <SearchDialog open={search} onOpenChange={setSearch} />
             </div>
-            <BottomNav onSearch={() => setSearch(true)} />
-            <SearchDialog open={search} onOpenChange={setSearch} />
-        </div>
+        </WorkspaceActionsContext.Provider>
     );
 }
 

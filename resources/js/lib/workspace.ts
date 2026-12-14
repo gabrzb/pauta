@@ -1,6 +1,6 @@
 import { router, usePage } from '@inertiajs/react';
 import { createContext, useContext } from 'react';
-import type { Attachment, AuthUser, Conversation, PermKey, Prefs, Role, User, WorkspaceProps } from '@/types';
+import type { Attachment, AuthUser, Conversation, Message, PermKey, Prefs, Role, User, WorkspaceProps } from '@/types';
 
 export const ROLE_LABELS: Record<Role, string> = {
     owner: 'Proprietária',
@@ -111,7 +111,7 @@ export function usePanel() {
 export const openDm = (ws: string, ...userIds: string[]) =>
     router.post(`/w/${ws}/dms`, { user_ids: userIds.map(Number) });
 
-/** Actions that change data. They stay null until the module has a backend; the UI hides what depends on them. */
+/** Actions that change data. */
 export interface WorkspaceActions {
     send: (convId: string, text: string, parentId?: string, attachments?: Attachment[]) => void;
     retry: (id: string) => void;
@@ -125,3 +125,50 @@ export interface WorkspaceActions {
 
 export const WorkspaceActionsContext = createContext<WorkspaceActions | null>(null);
 export const useWorkspaceActions = () => useContext(WorkspaceActionsContext);
+
+const quiet = { preserveScroll: true, preserveState: true } as const;
+const draftTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
+/** The actions, sent to the workspace's server. */
+export function serverActions(ws: string, messages: Message[], saved: string[]): WorkspaceActions {
+    const message = (id: string) => `/w/${ws}/mensagens/${id}`;
+    return {
+        send: (convId, text, parentId) =>
+            router.post(
+                `/w/${ws}/c/${convId}/mensagens`,
+                { body: text, parent_id: parentId ? Number(parentId) : null, client_id: crypto.randomUUID() },
+                quiet,
+            ),
+        // shortcut: nothing fails locally until the offline queue arrives with Task 8.
+        retry: () => {},
+        edit: (id, text) => router.patch(message(id), { body: text }, quiet),
+        remove: (id) => router.delete(message(id), quiet),
+        togglePin: (id) =>
+            messages.find((m) => m.id === id)?.pinned
+                ? router.delete(`${message(id)}/fixada`, quiet)
+                : router.post(`${message(id)}/fixada`, {}, quiet),
+        toggleSave: (id) =>
+            saved.includes(id)
+                ? router.delete(`${message(id)}/salva`, quiet)
+                : router.post(`${message(id)}/salva`, {}, quiet),
+        react: (id, emoji) => router.post(`${message(id)}/reacoes`, { emoji }, quiet),
+        setDraft: (key, text) => {
+            const parent = key.startsWith('thread:') ? key.slice('thread:'.length) : null;
+            const convId = parent ? messages.find((m) => m.id === parent)?.convId : key;
+            if (!convId) return;
+            clearTimeout(draftTimers.get(key));
+            draftTimers.set(
+                key,
+                setTimeout(
+                    () =>
+                        router.post(
+                            `/w/${ws}/rascunhos`,
+                            { conversation_id: Number(convId), parent_id: parent ? Number(parent) : null, body: text },
+                            { ...quiet, only: ['drafts'], async: true },
+                        ),
+                    800,
+                ),
+            );
+        },
+    };
+}

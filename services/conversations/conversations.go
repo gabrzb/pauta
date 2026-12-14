@@ -199,15 +199,11 @@ func browses(actor *models.Actor) bool {
 // memberChannel returns channel id when the actor is in it; anything else is
 // not found.
 func memberChannel(ctx context.Context, actor *models.Actor, id int64) (*models.Conversation, error) {
-	conv, err := Find(ctx, actor, id)
+	conv, err := Member(ctx, actor, id)
 	if err != nil {
 		return nil, err
 	}
-	member, err := membership(ctx, conv.ID, actor.UserID)
-	if err != nil {
-		return nil, err
-	}
-	if member == nil || conv.Kind != models.KindChannel {
+	if conv.Kind != models.KindChannel {
 		return nil, auth.DenyAsNotFound()
 	}
 
@@ -268,4 +264,22 @@ func uniqueIDs(ids []int64) []int64 {
 
 func idString(id int64) string {
 	return strconv.FormatInt(id, 10)
+}
+
+// Member returns conversation id when the actor is in it; anything else is
+// not found.
+func Member(ctx context.Context, actor *models.Actor, id int64) (*models.Conversation, error) {
+	conv, err := Find(ctx, actor, id)
+	if err != nil {
+		return nil, err
+	}
+	member, err := membership(ctx, conv.ID, actor.UserID)
+	if err != nil {
+		return nil, err
+	}
+	if member == nil {
+		return nil, auth.DenyAsNotFound()
+	}
+
+	return conv, nil
 }

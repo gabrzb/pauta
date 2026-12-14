@@ -10,12 +10,14 @@ import type { Conversation } from '@/types';
 interface Props {
     conversation: Conversation | null;
     access: 'member' | 'outside' | 'denied';
+    /** The cursor of the messages before the ones shown; 0 when there are none. */
+    older?: number;
 }
 
 const longDate = (day?: string) =>
     day ? new Date(`${day}T12:00`).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
 
-export default function Show({ conversation: c, access }: Props) {
+export default function Show({ conversation: c, access, older = 0 }: Props) {
     const s = useWorkspace();
     const act = useWorkspaceActions();
     const [, openPanel] = usePanel();
@@ -123,7 +125,23 @@ export default function Show({ conversation: c, access }: Props) {
                 role="log"
                 aria-label={`Mensagens em ${label}`}
             >
-                <div className="mt-auto px-4 pt-8 pb-4">
+                {older > 0 && (
+                    <div className="flex justify-center pt-4">
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() =>
+                                router.reload({
+                                    data: { antes: older },
+                                    only: ['messages', 'older'],
+                                })
+                            }
+                        >
+                            Mensagens anteriores
+                        </Button>
+                    </div>
+                )}
+                <div className={older > 0 ? 'hidden' : 'mt-auto px-4 pt-8 pb-4'}>
                     {other ? <Avatar user={other} size={56} /> : null}
                     <h2 className="mt-2 text-xl font-bold">{label}</h2>
                     <p className="text-muted-foreground">

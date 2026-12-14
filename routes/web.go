@@ -16,14 +16,19 @@ import (
 	"app/handlers/conversationmembers"
 	"app/handlers/conversations"
 	"app/handlers/dms"
+	"app/handlers/drafts"
 	"app/handlers/invites"
 	"app/handlers/memberpasswords"
 	"app/handlers/members"
 	"app/handlers/memberships"
+	"app/handlers/messages"
 	"app/handlers/mutes"
 	"app/handlers/passwords"
+	"app/handlers/pins"
 	"app/handlers/profile"
+	"app/handlers/reactions"
 	"app/handlers/registrations"
+	"app/handlers/savedmessages"
 	"app/handlers/sessions"
 	"app/handlers/sociallogin"
 	"app/handlers/verifications"
@@ -66,6 +71,15 @@ func Web(route *routing.Router, cfg *config.Config) {
 			route.Get("/c/{id}", conversations.Show)
 			route.Put("/c/{id}", conversations.Update)
 			route.Get("/c/{id}/configuracoes", conversations.Edit)
+			route.Post("/c/{id}/mensagens", messages.Store)
+			route.Patch("/mensagens/{message}", messages.Update)
+			route.Delete("/mensagens/{message}", messages.Destroy)
+			route.Post("/mensagens/{message}/reacoes", reactions.Store)
+			route.Post("/mensagens/{message}/fixada", pins.Store)
+			route.Delete("/mensagens/{message}/fixada", pins.Destroy)
+			route.Post("/mensagens/{message}/salva", savedmessages.Store)
+			route.Delete("/mensagens/{message}/salva", savedmessages.Destroy)
+			route.Post("/rascunhos", drafts.Store)
 			route.Post("/c/{id}/membros", conversationmembers.Store)
 			route.Delete("/c/{id}/membros", conversationmembers.Destroy)
 			route.Post("/c/{id}/silencio", mutes.Store)

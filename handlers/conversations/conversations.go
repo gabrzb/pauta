@@ -4,6 +4,7 @@ package conversations
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	"go.laravel.com/auth"
@@ -16,6 +17,7 @@ import (
 	"app/models"
 	"app/security"
 	"app/services/conversations"
+	"app/services/messaging"
 )
 
 type NewChannel struct {
@@ -69,11 +71,24 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if access != conversations.AccessMember {
+		return inertia.Render("Conversations/Show", inertia.Props{"conversation": conv, "access": access, "messages": []any{}})
+	}
 	if err := conversations.MarkRead(r, actor, id); err != nil {
 		return web.Fail(err)
 	}
+	before, _ := strconv.ParseInt(r.URL.Query().Get("antes"), 10, 64)
+	messages, older, err := messaging.Page(r, actor, id, before)
+	if err != nil {
+		return web.Fail(err)
+	}
+	props := inertia.Props{"conversation": conv, "access": access, "messages": messages, "older": older}
+	// "Mensagens anteriores" reloads only the page before and puts it on top of what's shown.
+	if before > 0 {
+		props["messages"] = inertia.Merge(messages).Prepend().MatchOn("id")
+	}
 
-	return inertia.Render("Conversations/Show", inertia.Props{"conversation": conv, "access": access})
+	return inertia.Render("Conversations/Show", props)
 }
 
 func Store(r *web.Request) *web.Response {
