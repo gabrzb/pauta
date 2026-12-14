@@ -11,6 +11,7 @@ import (
 
 	"app/events"
 	"app/models"
+	"app/services/groups"
 )
 
 // changed tells the tabs that have msg's conversation open, but the one that
@@ -39,9 +40,19 @@ func posted(ctx context.Context, actor *models.Actor, conv *models.Conversation,
 		return err
 	}
 
+	var groupIDs []int64
+	for _, m := range list {
+		if m.GroupID != nil {
+			groupIDs = append(groupIDs, *m.GroupID)
+		}
+	}
+	inGroups, err := groups.MemberIDs(ctx, groupIDs)
+	if err != nil {
+		return err
+	}
 	mentioned := []string{}
 	for _, id := range members {
-		if mentions(list, id) {
+		if mentions(list, id) || slices.Contains(inGroups, id) {
 			mentioned = append(mentioned, strconv.FormatInt(id, 10))
 		}
 	}

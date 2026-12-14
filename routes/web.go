@@ -19,6 +19,10 @@ import (
 	"app/handlers/conversations"
 	"app/handlers/dms"
 	"app/handlers/drafts"
+	"app/handlers/groupmembers"
+	"app/handlers/groupmessages"
+	"app/handlers/groupmoves"
+	"app/handlers/groups"
 	"app/handlers/invites"
 	"app/handlers/memberpasswords"
 	"app/handlers/members"
@@ -113,9 +117,15 @@ func Web(route *routing.Router, cfg *config.Config) {
 				route.Delete("/members/{member}", members.Destroy)
 				route.Post("/members/{member}/password", memberpasswords.Store)
 				route.Post("/invites", invites.Store)
-				route.Inertia("/groups", "Groups/Index")
-				route.Inertia("/groups/new", "Groups/Create")
-				route.Inertia("/groups/{gid}", "Groups/Show")
+				route.Get("/groups", groups.Index)
+				route.Get("/groups/new", groups.Create)
+				route.Post("/groups", groups.Store)
+				route.Get("/groups/{gid}", groups.Show)
+				route.Delete("/groups/{gid}", groups.Destroy)
+				route.Post("/groups/{gid}/members", groupmembers.Store)
+				route.Delete("/groups/{gid}/members", groupmembers.Destroy)
+				route.Post("/groups/{gid}/moves", groupmoves.Store)
+				route.Post("/groups/{gid}/messages", groupmessages.Store)
 				route.Inertia("/employees", "People/Employees")
 				route.Get("/roles", accessprofiles.Index)
 				route.Put("/roles/{role}", accessprofiles.Update)

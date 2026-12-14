@@ -236,6 +236,27 @@ func addMember(ctx context.Context, conv *models.Conversation, userID int64) err
 	return err
 }
 
+// Enroll puts userIDs in conv, with what was said before they came in read.
+func Enroll(ctx context.Context, conv *models.Conversation, userIDs []int64) error {
+	for _, id := range uniqueIDs(userIDs) {
+		if err := addMember(ctx, conv, id); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// Unenroll takes userIDs out of conversations convIDs.
+func Unenroll(ctx context.Context, convIDs, userIDs []int64) error {
+	if len(convIDs) == 0 || len(userIDs) == 0 {
+		return nil
+	}
+	_, err := model.Query[models.ConversationMember]().WhereIn("conversation_id", convIDs).WhereIn("user_id", userIDs).Delete(ctx)
+
+	return err
+}
+
 // MarkRead marks what was said in conversation id read for the actor.
 func MarkRead(ctx context.Context, actor *models.Actor, id int64) error {
 	member, err := membership(ctx, id, actor.UserID)
