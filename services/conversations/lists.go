@@ -71,7 +71,7 @@ func ForSidebar(ctx context.Context, actor *models.Actor) (*Sidebar, error) {
 	}
 
 	side := &Sidebar{Conversations: conversations, OtherChannels: []Summary{}}
-	if browses(actor) {
+	if Browses(actor) {
 		others, err := model.Query[models.Conversation]().
 			WhereEq("workspace_id", actor.WorkspaceID).WhereEq("kind", models.KindChannel).
 			WhereEq("private", false).WhereNull("archived_at").

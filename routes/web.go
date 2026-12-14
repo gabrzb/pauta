@@ -40,6 +40,7 @@ import (
 	"app/handlers/reactions"
 	"app/handlers/registrations"
 	"app/handlers/savedmessages"
+	"app/handlers/search"
 	"app/handlers/sessions"
 	"app/handlers/sociallogin"
 	"app/handlers/uploads"
@@ -111,6 +112,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 			route.Get("/files", attachments.Index)
 			route.Get("/files/{id}", attachments.Show)
 			route.Post("/uploads", uploads.Store)
+			route.Get("/search", search.Index)
 			route.Inertia("/people", "People/Index")
 			route.Get("/profile", profile.Edit)
 			route.Patch("/profile", profile.Update)

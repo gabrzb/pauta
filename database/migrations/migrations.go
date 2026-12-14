@@ -23,4 +23,5 @@ var All = []db.Migration{
 	{Name: "2026_12_16_000000_create_attachments_table", Run: createAttachmentsTable},
 	{Name: "2026_12_17_000000_create_groups_tables", Run: createGroupsTables},
 	{Name: "2026_12_18_000000_create_access_codes_table", Run: createAccessCodesTable},
+	{Name: "2026_12_19_000000_add_search_index_to_messages_table", Run: addSearchIndexToMessagesTable},
 }
