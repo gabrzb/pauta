@@ -9,22 +9,26 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/auth/social"
+	"go.laravel.com/db"
 	"go.laravel.com/mail"
 )
 
 type User struct {
-	ID              int64            `json:"id"`
-	Name            string           `json:"name"`
-	Email           string           `json:"email"`
-	EmailVerifiedAt *time.Time       `json:"email_verified_at"`
-	Password        *string          `json:"-"`
-	RememberToken   *string          `json:"-"`
-	Provider        *social.Provider `json:"-"`
-	ProviderID      *string          `json:"-"`
-	SessionEpoch    int64            `json:"-" db:",default"`
-	AvatarPath      *string          `json:"-"`
-	CreatedAt       time.Time        `json:"created_at"`
-	UpdatedAt       time.Time        `json:"updated_at"`
+	ID              int64                 `json:"id"`
+	Name            string                `json:"name"`
+	Email           string                `json:"email"`
+	EmailVerifiedAt *time.Time            `json:"email_verified_at"`
+	Password        *string               `json:"-"`
+	RememberToken   *string               `json:"-"`
+	Provider        *social.Provider      `json:"-"`
+	ProviderID      *string               `json:"-"`
+	SessionEpoch    int64                 `json:"-" db:",default"`
+	AvatarPath      *string               `json:"-"`
+	Preferences     *db.JSON[Preferences] `json:"-"`
+	// DigestedMessageID is the newest mention an e-mail digest already carried.
+	DigestedMessageID *int64    `json:"-"`
+	CreatedAt         time.Time `json:"created_at"`
+	UpdatedAt         time.Time `json:"updated_at"`
 }
 
 func (u User) AuthIdentifier() string {

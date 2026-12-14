@@ -39,6 +39,7 @@ import (
 	"app/handlers/passwords"
 	"app/handlers/people"
 	"app/handlers/pins"
+	"app/handlers/preferences"
 	"app/handlers/profile"
 	"app/handlers/reactions"
 	"app/handlers/registrations"
@@ -125,6 +126,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 			route.Post("/profile/avatar", avatars.Store)
 			route.Get("/people/{user}/avatar", avatars.Show)
 			route.Inertia("/preferences", "Notifications/Preferences")
+			route.Put("/preferences", preferences.Update)
 
 			route.Prefix("/admin").Middleware(security.RequireAdmin{}).Group(func(route *routing.Router) {
 				route.Get("/", members.Index)

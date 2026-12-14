@@ -240,7 +240,7 @@ export function MessageRow({ m, compact, inThread }: { m: Message; compact?: boo
             aria-label={`${author.name}, ${hhmm(m.ts)}`}
             className={cn(
                 'group relative flex gap-2.5 px-4 outline-none hover:bg-accent/60 focus-visible:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset',
-                compact ? 'py-0.5' : 'pt-2 pb-1',
+                compact ? 'py-0.5 comfortable:py-1.5' : 'pt-2 pb-1 comfortable:pt-3.5 comfortable:pb-2',
                 mentionsMe && 'bg-mention/70 shadow-[inset_3px_0_0_var(--primary)] hover:bg-mention',
                 m.pinned && !inThread && 'shadow-[inset_3px_0_0_var(--muted-foreground)]',
             )}
