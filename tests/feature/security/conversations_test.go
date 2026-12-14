@@ -22,13 +22,13 @@ func TestConversationActionsDontReachAnotherWorkspace(t *testing.T) {
 
 	c := fmt.Sprintf("/w/atlas/c/%d", theirs.ID)
 	client.ActingAs(&ana).Get(c).AssertNotFound()
-	client.ActingAs(&ana).Get(c + "/configuracoes").AssertNotFound()
+	client.ActingAs(&ana).Get(c + "/settings").AssertNotFound()
 	client.ActingAs(&ana).PutJSON(c, map[string]any{"name": "tomado"}).AssertNotFound()
-	client.ActingAs(&ana).Post(c+"/membros", nil).AssertNotFound()
-	client.ActingAs(&ana).Delete(c + "/membros").AssertNotFound()
-	client.ActingAs(&ana).Post(c+"/silencio", nil).AssertNotFound()
-	client.ActingAs(&ana).Post(c+"/arquivo", nil).AssertNotFound()
-	client.ActingAs(&ana).Delete(c + "/arquivo").AssertNotFound()
+	client.ActingAs(&ana).Post(c+"/members", nil).AssertNotFound()
+	client.ActingAs(&ana).Delete(c + "/members").AssertNotFound()
+	client.ActingAs(&ana).Post(c+"/mute", nil).AssertNotFound()
+	client.ActingAs(&ana).Post(c+"/archive", nil).AssertNotFound()
+	client.ActingAs(&ana).Delete(c + "/archive").AssertNotFound()
 	client.ActingAs(&ana).PostJSON("/w/atlas/dms", map[string]any{"user_ids": []int64{lumeOwner.ID}}).AssertNotFound()
 
 	client.AssertDatabaseHas("conversations", db.Values{"id": theirs.ID, "name": "produto", "archived_at": nil})
@@ -44,12 +44,12 @@ func TestMessagesOnlyCantReachChannelsThroughTheAPI(t *testing.T) {
 	public := tests.Channel(t, client, ws, "produto", false, &carla)
 	group := tests.Channel(t, client, ws, "motoristas", false, &roberto)
 
-	client.ActingAs(&roberto).Get("/w/atlas/canais").AssertProp("otherChannels", []any{})
-	client.ActingAs(&roberto).PostJSON("/w/atlas/canais", map[string]any{"name": "meu-canal"}).AssertForbidden()
-	client.ActingAs(&roberto).Post(fmt.Sprintf("/w/atlas/c/%d/membros", public.ID), nil).AssertForbidden()
+	client.ActingAs(&roberto).Get("/w/atlas/channels").AssertProp("otherChannels", []any{})
+	client.ActingAs(&roberto).PostJSON("/w/atlas/channels", map[string]any{"name": "meu-canal"}).AssertForbidden()
+	client.ActingAs(&roberto).Post(fmt.Sprintf("/w/atlas/c/%d/members", public.ID), nil).AssertForbidden()
 	client.ActingAs(&roberto).PostJSON("/w/atlas/dms", map[string]any{"user_ids": []int64{carla.ID}}).AssertForbidden()
 	client.ActingAs(&roberto).PutJSON(fmt.Sprintf("/w/atlas/c/%d", group.ID), map[string]any{"name": "outro"}).AssertForbidden()
-	client.ActingAs(&roberto).Post(fmt.Sprintf("/w/atlas/c/%d/arquivo", group.ID), nil).AssertForbidden()
+	client.ActingAs(&roberto).Post(fmt.Sprintf("/w/atlas/c/%d/archive", group.ID), nil).AssertForbidden()
 
 	client.AssertDatabaseMissing("conversations", db.Values{"name": "meu-canal"})
 	client.AssertDatabaseMissing("conversation_members", db.Values{"conversation_id": public.ID, "user_id": roberto.ID})
@@ -63,7 +63,7 @@ func TestChannelFormsIgnoreMassAssignedFields(t *testing.T) {
 	other := client.Create(factories.User)
 	lume := tests.Workspace(t, client, &other, "Lume")
 
-	client.ActingAs(&carla).PostJSON("/w/atlas/canais", map[string]any{
+	client.ActingAs(&carla).PostJSON("/w/atlas/channels", map[string]any{
 		"name": "produto", "workspace_id": lume.ID, "created_by": owner.ID, "archived_at": "2026-01-01T00:00:00Z", "kind": "dm",
 	})
 	conv, err := model.Query[models.Conversation]().WhereEq("name", "produto").First(client.Context())

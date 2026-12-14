@@ -18,15 +18,15 @@ func TestThePasswordAloneDoesntLogIn(t *testing.T) {
 	emails := mailtest.New(client)
 	user := client.Create(factories.User)
 
-	client.WithoutRedirects().Post("/entrar", url.Values{"email": {user.Email}, "password": {"password"}}).AssertRedirect("/verificar").AssertGuest()
+	client.WithoutRedirects().Post("/login", url.Values{"email": {user.Email}, "password": {"password"}}).AssertRedirect("/verify").AssertGuest()
 
-	client.WithoutRedirects().Get("/w/atlas/canais").AssertRedirect("/entrar")
-	client.WithoutRedirects().Get("/onboarding/workspace").AssertRedirect("/entrar")
+	client.WithoutRedirects().Get("/w/atlas/channels").AssertRedirect("/login")
+	client.WithoutRedirects().Get("/onboarding/workspace").AssertRedirect("/login")
 
 	// The code is no use to a browser that didn't start this login.
 	other := client.NewBrowser()
-	other.WithoutRedirects().Post("/verificar", url.Values{"code": {tests.LastCode(t, emails)}}).AssertRedirect("/entrar").AssertGuest()
-	other.WithoutRedirects().Get("/verificar").AssertRedirect("/entrar")
+	other.WithoutRedirects().Post("/verify", url.Values{"code": {tests.LastCode(t, emails)}}).AssertRedirect("/login").AssertGuest()
+	other.WithoutRedirects().Get("/verify").AssertRedirect("/login")
 }
 
 func TestAnUnverifiedAccountNeedsTheEmailCode(t *testing.T) {
@@ -34,17 +34,17 @@ func TestAnUnverifiedAccountNeedsTheEmailCode(t *testing.T) {
 	mailtest.New(client)
 	user := client.Create(factories.User.State(factories.Unverified))
 
-	client.WithoutRedirects().Post("/entrar", url.Values{"email": {user.Email}, "password": {"password"}}).AssertRedirect("/verificar").AssertGuest()
-	client.WithoutRedirects().Get("/onboarding/workspace").AssertRedirect("/entrar")
+	client.WithoutRedirects().Post("/login", url.Values{"email": {user.Email}, "password": {"password"}}).AssertRedirect("/verify").AssertGuest()
+	client.WithoutRedirects().Get("/onboarding/workspace").AssertRedirect("/login")
 }
 
 func TestTheDeviceCodeOnlyWorksOnTheDeviceItWasSentTo(t *testing.T) {
 	client := tests.New(t)
 	emails := mailtest.New(client)
 	user := client.Create(factories.User)
-	client.WithoutRedirects().Post("/entrar", url.Values{"email": {user.Email}, "password": {"password"}}).AssertRedirect("/verificar")
+	client.WithoutRedirects().Post("/login", url.Values{"email": {user.Email}, "password": {"password"}}).AssertRedirect("/verify")
 
-	client.WithCookie("pauta_device", "outro-dispositivo").Post("/verificar", url.Values{"code": {tests.LastCode(t, emails)}}).
+	client.WithCookie("pauta_device", "outro-dispositivo").Post("/verify", url.Values{"code": {tests.LastCode(t, emails)}}).
 		AssertInvalid("code").AssertGuest()
 	client.AssertDatabaseEmpty("trusted_devices")
 }
@@ -53,9 +53,9 @@ func TestTheFinalStepNeedsTheStepsBeforeIt(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
 
-	client.WithoutRedirects().Post("/verificar", url.Values{"code": {"123456"}}).AssertRedirect("/entrar").AssertGuest()
-	client.WithoutRedirects().Post("/verificar/reenviar", nil).AssertRedirect("/entrar")
+	client.WithoutRedirects().Post("/verify", url.Values{"code": {"123456"}}).AssertRedirect("/login").AssertGuest()
+	client.WithoutRedirects().Post("/verify/resend", nil).AssertRedirect("/login")
 	// A forged pending login with another session's data still needs that user's code.
 	client.WithSession(map[string]any{"auth.pending": map[string]any{"user_id": user.ID, "email": user.Email, "purpose": "device"}}).
-		Post("/verificar", url.Values{"code": {"123456"}}).AssertInvalid("code").AssertGuest()
+		Post("/verify", url.Values{"code": {"123456"}}).AssertInvalid("code").AssertGuest()
 }

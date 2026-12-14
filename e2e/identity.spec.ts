@@ -21,13 +21,13 @@ test('a new device asks for a code once', async ({ page, browser }) => {
 
     const laptop = await (await browser.newContext()).newPage();
     await logIn(laptop, address);
-    await expect(laptop).toHaveURL(/\/verificar$/);
+    await expect(laptop).toHaveURL(/\/verify$/);
     await laptop.getByLabel('Dígito 1').fill(await codeFor(address, 'dispositivo novo'));
     await expect(laptop).toHaveURL(/\/w\/frota-sul$/);
 
     await laptop.getByRole('button', { name: 'Conta e configurações' }).click();
     await laptop.getByRole('menuitem', { name: 'Sair' }).click();
-    await expect(laptop).toHaveURL(/\/entrar$/);
+    await expect(laptop).toHaveURL(/\/login$/);
 
     await logIn(laptop, address);
     await expect(laptop).toHaveURL(/\/w\/frota-sul$/);

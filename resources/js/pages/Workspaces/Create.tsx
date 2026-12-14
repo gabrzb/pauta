@@ -99,7 +99,7 @@ export default function Create() {
                                         type="button"
                                         variant="outline"
                                         disabled={code.length < 5}
-                                        onClick={() => router.visit(`/convite/${encodeURIComponent(code)}`)}
+                                        onClick={() => router.visit(`/invite/${encodeURIComponent(code)}`)}
                                     >
                                         Entrar
                                     </Button>

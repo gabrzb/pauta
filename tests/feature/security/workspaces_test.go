@@ -51,9 +51,9 @@ func TestAnEmailInviteWorksOnce(t *testing.T) {
 	ws := tests.Workspace(t, client, &owner, "Atlas", carla.Email)
 	code := tests.LastInvite(t, emails)
 
-	client.ActingAs(&carla).Post("/convite/"+code, nil).AssertOK()
-	client.ActingAs(&carla).WithoutRedirects().Post("/convite/"+code, nil).AssertRedirect("/convite/" + code)
-	client.ActingAs(&carla).Get("/convite/"+code).AssertOK().AssertProp("invite", nil)
+	client.ActingAs(&carla).Post("/invite/"+code, nil).AssertOK()
+	client.ActingAs(&carla).WithoutRedirects().Post("/invite/"+code, nil).AssertRedirect("/invite/" + code)
+	client.ActingAs(&carla).Get("/invite/"+code).AssertOK().AssertProp("invite", nil)
 
 	client.AssertDatabaseCount("workspace_members", 2)
 	client.AssertDatabaseHas("workspace_members", db.Values{"workspace_id": ws.ID, "user_id": carla.ID})
@@ -67,8 +67,8 @@ func TestAnEmailInviteServesOnlyItsEmail(t *testing.T) {
 	tests.Workspace(t, client, &owner, "Atlas", "carla@atlaslog.com.br")
 	code := tests.LastInvite(t, emails)
 
-	client.ActingAs(&intruder).Get("/convite/"+code).AssertOK().AssertProp("invite", nil)
-	client.ActingAs(&intruder).WithoutRedirects().Post("/convite/"+code, nil).AssertRedirect("/convite/" + code)
+	client.ActingAs(&intruder).Get("/invite/"+code).AssertOK().AssertProp("invite", nil)
+	client.ActingAs(&intruder).WithoutRedirects().Post("/invite/"+code, nil).AssertRedirect("/invite/" + code)
 
 	client.AssertDatabaseMissing("workspace_members", db.Values{"user_id": intruder.ID})
 }
@@ -80,7 +80,7 @@ func TestAnInviteGrantsOnlyItsOwnWorkspace(t *testing.T) {
 	atlas := tests.Workspace(t, client, &owner, "Atlas")
 	tests.Workspace(t, client, &owner, "Diretoria")
 
-	client.ActingAs(&carla).Post("/convite/"+tests.LinkCode(t, client, atlas), nil).AssertOK()
+	client.ActingAs(&carla).Post("/invite/"+tests.LinkCode(t, client, atlas), nil).AssertOK()
 
 	client.ActingAs(&carla).Get("/w/atlas").AssertOK()
 	client.ActingAs(&carla).Get("/w/diretoria").AssertNotFound()
@@ -93,9 +93,9 @@ func TestAcceptingAgainChangesNothing(t *testing.T) {
 	carla := client.Create(factories.User)
 	code := tests.LinkCode(t, client, tests.Workspace(t, client, &owner, "Atlas"))
 
-	client.ActingAs(&carla).Post("/convite/"+code, nil).AssertOK()
-	client.ActingAs(&carla).Post("/convite/"+code, nil).AssertOK()
-	client.ActingAs(&owner).Post("/convite/"+code, nil).AssertOK()
+	client.ActingAs(&carla).Post("/invite/"+code, nil).AssertOK()
+	client.ActingAs(&carla).Post("/invite/"+code, nil).AssertOK()
+	client.ActingAs(&owner).Post("/invite/"+code, nil).AssertOK()
 
 	client.AssertDatabaseCount("workspace_members", 2)
 	client.AssertDatabaseHas("workspace_members", db.Values{"user_id": owner.ID, "role": string(models.RoleOwner)})

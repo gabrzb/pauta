@@ -29,6 +29,6 @@ func LastCode(t testing.TB, emails *mailtest.Fake) string {
 // the last response, which sets the remember cookie and redirects.
 func LogIn(t testing.TB, client *laraveltest.Client, emails *mailtest.Fake, user *models.User) *webtest.Response {
 	t.Helper()
-	client.WithoutRedirects().Post("/entrar", url.Values{"email": {user.Email}, "password": {"password"}, "remember": {"1"}}).AssertRedirect("/verificar")
-	return client.WithoutRedirects().Post("/verificar", url.Values{"code": {LastCode(t, emails)}}).AssertAuthenticatedAs(user)
+	client.WithoutRedirects().Post("/login", url.Values{"email": {user.Email}, "password": {"password"}, "remember": {"1"}}).AssertRedirect("/verify")
+	return client.WithoutRedirects().Post("/verify", url.Values{"code": {LastCode(t, emails)}}).AssertAuthenticatedAs(user)
 }

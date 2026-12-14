@@ -11,7 +11,7 @@ export default function Dms() {
     return (
         <>
             <PageHeader title="Mensagens diretas">
-                <Button size="sm" render={<Link href={`/w/${s.ws}/pessoas`} />}>
+                <Button size="sm" render={<Link href={`/w/${s.ws}/people`} />}>
                     <Plus />
                     Nova
                 </Button>

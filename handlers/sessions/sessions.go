@@ -81,7 +81,7 @@ func Store(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 
-		return web.Redirect("/verificar")
+		return web.Redirect("/verify")
 	}
 
 	device, newCookie := security.Device(r)
@@ -94,7 +94,7 @@ func Store(r *web.Request) *web.Response {
 		if err := identity.SendCode(r, user, identity.DeviceCode, device); err != nil && !errors.Is(err, identity.ErrResendTooSoon) {
 			return web.Fail(err)
 		}
-		res := web.Redirect("/verificar")
+		res := web.Redirect("/verify")
 		if newCookie != nil {
 			res.WithCookie(newCookie)
 		}

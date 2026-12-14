@@ -44,7 +44,7 @@ function CreateChannel() {
                     className="space-y-4"
                     onSubmit={(e) => {
                         e.preventDefault();
-                        if (valid) form.post(`/w/${s.ws}/canais`, { onSuccess: () => setOpen(false) });
+                        if (valid) form.post(`/w/${s.ws}/channels`, { onSuccess: () => setOpen(false) });
                     }}
                 >
                     <DialogHeader>
@@ -157,7 +157,7 @@ export default function Browse() {
                                     Abrir
                                 </Button>
                             ) : (
-                                <Button size="sm" onClick={() => router.post(`/w/${s.ws}/c/${c.id}/membros`)}>
+                                <Button size="sm" onClick={() => router.post(`/w/${s.ws}/c/${c.id}/members`)}>
                                     Entrar
                                 </Button>
                             )}

@@ -84,8 +84,8 @@ export default function Settings({ conversation: c }: { conversation: Conversati
                         checked={!!c.muted}
                         onCheckedChange={(v) =>
                             v
-                                ? router.post(`${base}/silencio`, {}, { preserveScroll: true })
-                                : router.delete(`${base}/silencio`, { preserveScroll: true })
+                                ? router.post(`${base}/mute`, {}, { preserveScroll: true })
+                                : router.delete(`${base}/mute`, { preserveScroll: true })
                         }
                     />
                 </label>
@@ -113,7 +113,7 @@ export default function Settings({ conversation: c }: { conversation: Conversati
                                     <AlertDialogCancel>Cancelar</AlertDialogCancel>
                                     <AlertDialogAction
                                         variant="destructive"
-                                        onClick={() => router.delete(`${base}/membros`)}
+                                        onClick={() => router.delete(`${base}/members`)}
                                     >
                                         <LogOut />
                                         Sair
@@ -146,7 +146,7 @@ export default function Settings({ conversation: c }: { conversation: Conversati
                                     <AlertDialogCancel>Cancelar</AlertDialogCancel>
                                     <AlertDialogAction
                                         variant="destructive"
-                                        onClick={() => router.post(`${base}/arquivo`)}
+                                        onClick={() => router.post(`${base}/archive`)}
                                     >
                                         <Trash2 />
                                         Arquivar

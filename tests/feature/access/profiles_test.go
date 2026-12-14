@@ -17,7 +17,7 @@ func TestTheAdminSeesEachProfile(t *testing.T) {
 	tests.Member(t, client, ws, models.RoleMessagesOnly)
 	tests.Member(t, client, ws, models.RoleMessagesOnly)
 
-	client.ActingAs(&owner).Get("/w/atlas/admin/perfis").AssertOK().
+	client.ActingAs(&owner).Get("/w/atlas/admin/roles").AssertOK().
 		AssertInertia("Access/Profiles").
 		AssertProp("profiles.messages_only", matrix[models.RoleMessagesOnly]).
 		AssertProp("profiles.guest", matrix[models.RoleGuest]).
@@ -34,13 +34,13 @@ func TestTheAdminSavesAProfile(t *testing.T) {
 	user, _ := tests.Member(t, client, ws, models.RoleMessagesOnly)
 	want := allowed(models.PermReact, models.PermDirectory)
 
-	client.ActingAs(&owner).From("/w/atlas/admin/perfis").
-		PutJSON("/w/atlas/admin/perfis/messages_only", map[string]any{"permissions": want}).
+	client.ActingAs(&owner).From("/w/atlas/admin/roles").
+		PutJSON("/w/atlas/admin/roles/messages_only", map[string]any{"permissions": want}).
 		AssertOK().AssertFlash("success", "Perfil Só mensagens salvo").
 		AssertProp("profiles.messages_only", want)
 
 	client.AssertDatabaseHas("audit_log", db.Values{"actor_id": owner.ID, "action": "profile.updated"})
-	client.ActingAs(&user).Get("/w/atlas/atividade").AssertProp("can", want)
+	client.ActingAs(&user).Get("/w/atlas/activity").AssertProp("can", want)
 	client.AssertDatabaseHas("role_permissions", db.Values{"role": "member", "permission": "attachments", "allowed": true})
 }
 
@@ -50,7 +50,7 @@ func TestOnlyConfigurableRolesHaveAProfile(t *testing.T) {
 	tests.Workspace(t, client, &owner, "Atlas")
 
 	for _, role := range []string{"owner", "admin", "chefe"} {
-		client.ActingAs(&owner).PutJSON("/w/atlas/admin/perfis/"+role, map[string]any{"permissions": allowed()}).AssertNotFound()
+		client.ActingAs(&owner).PutJSON("/w/atlas/admin/roles/"+role, map[string]any{"permissions": allowed()}).AssertNotFound()
 	}
 	client.AssertDatabaseCount("audit_log", 0)
 }

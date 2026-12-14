@@ -131,11 +131,11 @@ const draftTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
 /** The actions, sent to the workspace's server. */
 export function serverActions(ws: string, messages: Message[], saved: string[]): WorkspaceActions {
-    const message = (id: string) => `/w/${ws}/mensagens/${id}`;
+    const message = (id: string) => `/w/${ws}/messages/${id}`;
     return {
         send: (convId, text, parentId) =>
             router.post(
-                `/w/${ws}/c/${convId}/mensagens`,
+                `/w/${ws}/c/${convId}/messages`,
                 { body: text, parent_id: parentId ? Number(parentId) : null, client_id: crypto.randomUUID() },
                 quiet,
             ),
@@ -145,13 +145,13 @@ export function serverActions(ws: string, messages: Message[], saved: string[]):
         remove: (id) => router.delete(message(id), quiet),
         togglePin: (id) =>
             messages.find((m) => m.id === id)?.pinned
-                ? router.delete(`${message(id)}/fixada`, quiet)
-                : router.post(`${message(id)}/fixada`, {}, quiet),
+                ? router.delete(`${message(id)}/pin`, quiet)
+                : router.post(`${message(id)}/pin`, {}, quiet),
         toggleSave: (id) =>
             saved.includes(id)
-                ? router.delete(`${message(id)}/salva`, quiet)
-                : router.post(`${message(id)}/salva`, {}, quiet),
-        react: (id, emoji) => router.post(`${message(id)}/reacoes`, { emoji }, quiet),
+                ? router.delete(`${message(id)}/save`, quiet)
+                : router.post(`${message(id)}/save`, {}, quiet),
+        react: (id, emoji) => router.post(`${message(id)}/reactions`, { emoji }, quiet),
         setDraft: (key, text) => {
             const parent = key.startsWith('thread:') ? key.slice('thread:'.length) : null;
             const convId = parent ? messages.find((m) => m.id === parent)?.convId : key;
@@ -162,7 +162,7 @@ export function serverActions(ws: string, messages: Message[], saved: string[]):
                 setTimeout(
                     () =>
                         router.post(
-                            `/w/${ws}/rascunhos`,
+                            `/w/${ws}/drafts`,
                             { conversation_id: Number(convId), parent_id: parent ? Number(parent) : null, body: text },
                             { ...quiet, only: ['drafts'], async: true },
                         ),

@@ -19,17 +19,17 @@ import (
 var publicRoutes = []string{
 	"/up",
 	"/",
-	"/entrar",
-	"/entrar/codigo",
-	"/cadastro",
-	"/verificar",          // GET sends guests without a pending login back to /entrar
-	"/verificar/reenviar", // needs the pending login in the session
-	"/recuperar-senha",
-	"/redefinir-senha/{token}",
-	"/redefinir-senha",          // needs a valid reset token
+	"/login",
+	"/login/code",
+	"/signup",
+	"/verify",        // GET sends guests without a pending login back to /login
+	"/verify/resend", // needs the pending login in the session
+	"/forgot-password",
+	"/reset-password/{token}",
+	"/reset-password",           // needs a valid reset token
 	"/auth/{provider}/redirect", // Google login
 	"/auth/{provider}/callback", // validates the OAuth state
-	"/convite/{code}",
+	"/invite/{code}",
 	"/storage/private/local/{path...}", // answers only signed temporary URLs
 	"/{fallback...}",                   // 404 for unknown paths
 }
@@ -75,7 +75,7 @@ func TestEveryNonPublicRouteRequiresASession(t *testing.T) {
 			location, _ := url.Parse(res.Header.Get("Location"))
 			_, may403 := forbiddenForGuests[r.URI]
 			denied := res.Status == http.StatusUnauthorized || (may403 && res.Status == http.StatusForbidden)
-			toLogin := res.Status == http.StatusFound && location.Path == "/entrar"
+			toLogin := res.Status == http.StatusFound && location.Path == "/login"
 			if !denied && !toLogin {
 				t.Errorf("%s %s answered a guest with %d (Location %q)", method, r.URI, res.Status, res.Header.Get("Location"))
 			}
@@ -105,7 +105,7 @@ func TestPostsWithoutACSRFTokenAreRejected(t *testing.T) {
 	}
 
 	// The real logout form still works from the application's own pages.
-	client.ActingAs(&user).Post("/sair", url.Values{}).AssertOK().AssertGuest()
+	client.ActingAs(&user).Post("/logout", url.Values{}).AssertOK().AssertGuest()
 }
 
 func registeredRoutes(t *testing.T) []route {

@@ -58,7 +58,7 @@ export default function Invite() {
                     <Button
                         className="h-10 w-full"
                         disabled={form.processing}
-                        onClick={() => form.post(`/convite/${encodeURIComponent(invite.code)}`)}
+                        onClick={() => form.post(`/invite/${encodeURIComponent(invite.code)}`)}
                     >
                         Aceitar e entrar
                     </Button>
@@ -69,12 +69,12 @@ export default function Invite() {
                 </>
             ) : (
                 <>
-                    <Button className="h-10 w-full" render={<Link href="/entrar" />}>
+                    <Button className="h-10 w-full" render={<Link href="/login" />}>
                         Entrar para aceitar
                     </Button>
                     <p className="text-xs text-muted-foreground">
                         Ainda não tem conta?{' '}
-                        <Link href="/cadastro" className="font-semibold text-foreground underline">
+                        <Link href="/signup" className="font-semibold text-foreground underline">
                             Criar conta
                         </Link>
                     </p>

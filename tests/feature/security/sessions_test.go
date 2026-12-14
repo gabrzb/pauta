@@ -24,7 +24,7 @@ func TestLoggingInGivesTheSessionANewID(t *testing.T) {
 	name := config.From(client.Context()).Session.Cookie
 
 	// An attacker fixes the victim's session ID before the victim logs in.
-	planted := client.Get("/entrar").Cookie(name).Value
+	planted := client.Get("/login").Cookie(name).Value
 	attacker := client.NewBrowser().WithCookie(name, planted)
 
 	tests.LogIn(t, client, emails, &user)
@@ -32,7 +32,7 @@ func TestLoggingInGivesTheSessionANewID(t *testing.T) {
 	if client.Get("/onboarding/workspace").AssertOK().Cookie(name).Value == planted {
 		t.Error("the session kept the ID it had before the login")
 	}
-	attacker.WithoutRedirects().Get("/onboarding/workspace").AssertRedirect("/entrar")
+	attacker.WithoutRedirects().Get("/onboarding/workspace").AssertRedirect("/login")
 }
 
 func TestResettingThePasswordGivesTheSessionANewID(t *testing.T) {
@@ -43,10 +43,10 @@ func TestResettingThePasswordGivesTheSessionANewID(t *testing.T) {
 	tests.LogIn(t, client, emails, &user)
 	before := client.Get("/onboarding/workspace").Cookie(name).Value
 
-	client.From("/recuperar-senha").Post("/recuperar-senha", url.Values{"email": {user.Email}})
+	client.From("/forgot-password").Post("/forgot-password", url.Values{"email": {user.Email}})
 	link, _ := url.Parse(emails.Queued[mails.ResetPassword]()[0].Mailable.Link)
-	res := client.From(link.RequestURI()).Post("/redefinir-senha", url.Values{
-		"token": {strings.TrimPrefix(link.Path, "/redefinir-senha/")}, "email": {user.Email},
+	res := client.From(link.RequestURI()).Post("/reset-password", url.Values{
+		"token": {strings.TrimPrefix(link.Path, "/reset-password/")}, "email": {user.Email},
 		"password": {"nova-senha-1"}, "password_confirmation": {"nova-senha-1"},
 	}).AssertFlash("reset", true)
 
@@ -64,7 +64,7 @@ func TestATamperedRememberCookieIsRejected(t *testing.T) {
 	tests.LogIn(t, client, emails, &user)
 
 	forged, _ := json.Marshal(map[string]string{"id": strconv.FormatInt(user.ID, 10), "token": "adivinhado", "fingerprint": "x"})
-	client.NewBrowser().WithCookie("remember_web", string(forged)).WithoutRedirects().Get("/onboarding/workspace").AssertRedirect("/entrar")
+	client.NewBrowser().WithCookie("remember_web", string(forged)).WithoutRedirects().Get("/onboarding/workspace").AssertRedirect("/login")
 }
 
 func TestInvalidatingSessionsEndsOpenSessionsAndRememberCookies(t *testing.T) {
@@ -80,9 +80,9 @@ func TestInvalidatingSessionsEndsOpenSessionsAndRememberCookies(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	client.WithoutRedirects().Get("/onboarding/workspace").AssertRedirect("/entrar")
-	laptop.WithoutRedirects().Get("/onboarding/workspace").AssertRedirect("/entrar")
-	client.NewBrowser().WithCookie("remember_web", remember).WithoutRedirects().Get("/onboarding/workspace").AssertRedirect("/entrar")
+	client.WithoutRedirects().Get("/onboarding/workspace").AssertRedirect("/login")
+	laptop.WithoutRedirects().Get("/onboarding/workspace").AssertRedirect("/login")
+	client.NewBrowser().WithCookie("remember_web", remember).WithoutRedirects().Get("/onboarding/workspace").AssertRedirect("/login")
 }
 
 func TestARemovedUserLosesTheSessionAndRememberCookie(t *testing.T) {
@@ -95,6 +95,6 @@ func TestARemovedUserLosesTheSessionAndRememberCookie(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	client.WithoutRedirects().Get("/onboarding/workspace").AssertRedirect("/entrar")
-	client.NewBrowser().WithCookie("remember_web", remember).WithoutRedirects().Get("/onboarding/workspace").AssertRedirect("/entrar")
+	client.WithoutRedirects().Get("/onboarding/workspace").AssertRedirect("/login")
+	client.NewBrowser().WithCookie("remember_web", remember).WithoutRedirects().Get("/onboarding/workspace").AssertRedirect("/login")
 }

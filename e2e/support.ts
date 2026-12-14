@@ -38,18 +38,18 @@ export async function codeFor(to: string, subject: string): Promise<string> {
 
 /** Signs up and confirms the e-mail code, leaving the page wherever the app sends a new account. */
 export async function signUp(page: Page, name: string, address: string) {
-    await page.goto('/cadastro');
+    await page.goto('/signup');
     await page.getByLabel('Nome completo').fill(name);
     await page.getByLabel('E-mail de trabalho').fill(address);
     await page.getByLabel('Senha').fill(password);
     await page.getByRole('button', { name: 'Criar conta' }).click();
-    await expect(page).toHaveURL(/\/verificar$/);
+    await expect(page).toHaveURL(/\/verify$/);
     await page.getByLabel('Dígito 1').fill(await codeFor(address, 'código de verificação'));
-    await expect(page).not.toHaveURL(/\/verificar$/);
+    await expect(page).not.toHaveURL(/\/verify$/);
 }
 
 export async function logIn(page: Page, address: string) {
-    await page.goto('/entrar');
+    await page.goto('/login');
     await page.getByLabel('E-mail').fill(address);
     await page.getByLabel('Senha').fill(password);
     await page.getByRole('button', { name: 'Entrar', exact: true }).click();

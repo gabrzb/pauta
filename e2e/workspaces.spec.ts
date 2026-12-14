@@ -7,7 +7,7 @@ test('an invitee accepts by e-mail and switches between two workspaces', async (
     await createWorkspace(page, 'Coletivo Lume', carla);
     await expect(page).toHaveURL(/\/w\/coletivo-lume\/c\/\d+$/);
 
-    const link = (await lastMail(carla, 'convidou você')).match(/https?:\/\/\S+\/convite\/[A-Z0-9-]+/)?.[0];
+    const link = (await lastMail(carla, 'convidou você')).match(/https?:\/\/\S+\/invite\/[A-Z0-9-]+/)?.[0];
     expect(link, 'invite link in the e-mail').toBeTruthy();
 
     const invitee = await (await browser.newContext()).newPage();

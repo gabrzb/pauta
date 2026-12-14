@@ -86,7 +86,7 @@ function Invite({ link }: { link: string }) {
     const bad = list.filter((e) => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e));
     const send = () => {
         form.transform(() => ({ emails: list }));
-        form.post(`/w/${workspace.id}/admin/convites`, {
+        form.post(`/w/${workspace.id}/admin/invites`, {
             preserveScroll: true,
             onSuccess: () => (setEmails(''), setOpen(false)),
         });
@@ -150,7 +150,7 @@ export default function Members({ members, pendingInvites, inviteLink }: Props) 
     const [removing, setRemoving] = useState<Member | null>(null);
     const [typed, setTyped] = useState('');
     const list = members.filter((u) => `${u.name} ${u.email}`.toLowerCase().includes(q.toLowerCase()));
-    const path = (m: Member) => `/w/${s.ws}/admin/membros/${m.id}`;
+    const path = (m: Member) => `/w/${s.ws}/admin/members/${m.id}`;
 
     return (
         <>
@@ -251,7 +251,7 @@ export default function Members({ members, pendingInvites, inviteLink }: Props) 
                                                             <DropdownMenuItem
                                                                 onClick={() =>
                                                                     router.post(
-                                                                        `${path(u)}/senha`,
+                                                                        `${path(u)}/password`,
                                                                         {},
                                                                         { preserveScroll: true },
                                                                     )

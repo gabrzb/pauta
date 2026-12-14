@@ -195,7 +195,7 @@ export function SidebarContent({ onSearch }: { onSearch: () => void }) {
                                 Administração
                             </DropdownMenuItem>
                         )}
-                        <DropdownMenuItem onClick={() => router.visit(`${base}/preferencias`)}>
+                        <DropdownMenuItem onClick={() => router.visit(`${base}/preferences`)}>
                             <Settings />
                             Preferências
                         </DropdownMenuItem>
@@ -226,7 +226,7 @@ export function SidebarContent({ onSearch }: { onSearch: () => void }) {
                                 variant="outline"
                                 size="icon-sm"
                                 aria-label="Nova mensagem"
-                                onClick={() => router.visit(`${base}/pessoas`)}
+                                onClick={() => router.visit(`${base}/people`)}
                             />
                         }
                     >
@@ -249,25 +249,25 @@ export function SidebarContent({ onSearch }: { onSearch: () => void }) {
                     </span>
                     <kbd className="font-mono text-[11px]">Ctrl K</kbd>
                 </button>
-                <Item to={`${base}/atividade`} icon={Bell} label="Atividade" count={mentions} />
+                <Item to={`${base}/activity`} icon={Bell} label="Atividade" count={mentions} />
                 <Item to={`${base}/threads`} icon={MessagesSquare} label="Threads" />
                 <Item
-                    to={`${base}/rascunhos`}
+                    to={`${base}/drafts`}
                     icon={PencilLine}
                     label="Rascunhos"
                     count={0}
                     bold={Object.keys(s.drafts).length > 0}
                 />
-                <Item to={`${base}/salvos`} icon={Bookmark} label="Itens salvos" />
-                <Item to={`${base}/arquivos`} icon={Paperclip} label="Arquivos" />
-                <Item to={`${base}/pessoas`} icon={Users} label="Pessoas" />
+                <Item to={`${base}/saved`} icon={Bookmark} label="Itens salvos" />
+                <Item to={`${base}/files`} icon={Paperclip} label="Arquivos" />
+                <Item to={`${base}/people`} icon={Users} label="Pessoas" />
                 <Section
                     title="Canais"
                     note={s.isRestricted && s.myGroup ? `Definidos pelo grupo ${s.myGroup.name}` : undefined}
                     action={
                         (s.can('browse_channels') || s.can('create_channels')) && (
                             <Link
-                                href={`${base}/canais`}
+                                href={`${base}/channels`}
                                 aria-label="Explorar ou criar canais"
                                 className="rounded p-0.5 hover:bg-accent hover:text-foreground"
                             >
@@ -285,12 +285,12 @@ export function SidebarContent({ onSearch }: { onSearch: () => void }) {
                         count={c.muted ? 0 : s.unread(c.id)}
                     />
                 ))}
-                {s.can('browse_channels') && <Item to={`${base}/canais`} icon={Compass} label="Explorar canais" />}
+                {s.can('browse_channels') && <Item to={`${base}/channels`} icon={Compass} label="Explorar canais" />}
                 <Section
                     title="Mensagens diretas"
                     action={
                         <Link
-                            href={`${base}/pessoas`}
+                            href={`${base}/people`}
                             aria-label="Nova mensagem direta"
                             className="rounded p-0.5 hover:bg-accent hover:text-foreground"
                         >
@@ -321,7 +321,7 @@ export function SidebarContent({ onSearch }: { onSearch: () => void }) {
             </nav>
             <div className="flex h-13 shrink-0 items-center gap-2.5 border-t border-sidebar-border px-3">
                 <Link
-                    href={`${base}/perfil`}
+                    href={`${base}/profile`}
                     className="flex min-w-0 flex-1 items-center gap-2.5 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                     <span className="relative">
@@ -355,16 +355,16 @@ export function SidebarContent({ onSearch }: { onSearch: () => void }) {
                         <Settings />
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="w-52">
-                        <DropdownMenuItem onClick={() => router.visit(`${base}/perfil`)}>
+                        <DropdownMenuItem onClick={() => router.visit(`${base}/profile`)}>
                             <UserIcon />
                             Perfil
                         </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => router.visit(`${base}/preferencias`)}>
+                        <DropdownMenuItem onClick={() => router.visit(`${base}/preferences`)}>
                             <Settings />
                             Preferências
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
-                        <DropdownMenuItem onClick={() => router.post('/sair')}>
+                        <DropdownMenuItem onClick={() => router.post('/logout')}>
                             <LogOut />
                             Sair
                         </DropdownMenuItem>
@@ -399,7 +399,7 @@ function BottomNav({ onSearch }: { onSearch: () => void }) {
             end: true,
         },
         ...(s.isRestricted ? [] : [{ to: `/w/${ws}/dms`, icon: MessageCircle, label: 'DMs', count: dmUnread }]),
-        { to: `/w/${ws}/atividade`, icon: Bell, label: 'Atividade', count: mentions },
+        { to: `/w/${ws}/activity`, icon: Bell, label: 'Atividade', count: mentions },
     ];
     const cls =
         'relative flex flex-1 flex-col items-center gap-0.5 pt-1.5 text-[11px] outline-none focus-visible:ring-2 focus-visible:ring-ring';
@@ -432,11 +432,11 @@ function BottomNav({ onSearch }: { onSearch: () => void }) {
                 Buscar
             </button>
             <Link
-                href={`/w/${ws}/perfil`}
-                aria-current={isCurrent(s.url, `/w/${ws}/perfil`) ? 'page' : undefined}
+                href={`/w/${ws}/profile`}
+                aria-current={isCurrent(s.url, `/w/${ws}/profile`) ? 'page' : undefined}
                 className={cn(
                     cls,
-                    isCurrent(s.url, `/w/${ws}/perfil`) ? 'font-semibold text-primary' : 'text-muted-foreground',
+                    isCurrent(s.url, `/w/${ws}/profile`) ? 'font-semibold text-primary' : 'text-muted-foreground',
                 )}
             >
                 <UserIcon className="size-5" />

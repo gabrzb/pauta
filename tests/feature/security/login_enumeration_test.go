@@ -34,7 +34,7 @@ func TestFailedLoginsDontRevealWhoHasAnAccount(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			client.NewBrowser().WithIP(c.ip).WithoutRedirects().Post("/entrar", url.Values{"email": {c.email}, "password": {"errada123"}}).
+			client.NewBrowser().WithIP(c.ip).WithoutRedirects().Post("/login", url.Values{"email": {c.email}, "password": {"errada123"}}).
 				AssertStatus(302).
 				AssertInvalidMessage("password", "Senha incorreta. Restam 4 tentativas antes do bloqueio por 15 min.").
 				AssertValid("email").
@@ -54,12 +54,12 @@ func TestResendingASignUpCodeDoesntRevealWhoHasAnAccount(t *testing.T) {
 
 	signUp := func(email string) *laraveltest.Client {
 		browser := client.NewBrowser()
-		browser.WithoutRedirects().Post("/cadastro", url.Values{"name": {"Ana Souza"}, "email": {email}, "password": {"segredo-forte1"}}).
-			AssertRedirect("/verificar")
+		browser.WithoutRedirects().Post("/signup", url.Values{"name": {"Ana Souza"}, "email": {email}, "password": {"segredo-forte1"}}).
+			AssertRedirect("/verify")
 		return browser
 	}
 	resend := func(browser *laraveltest.Client) string {
-		errors := browser.From("/verificar").Post("/verificar/reenviar", nil).Prop[map[string]string]("errors")
+		errors := browser.From("/verify").Post("/verify/resend", nil).Prop[map[string]string]("errors")
 		return errors["code"]
 	}
 	taken, free := signUp(owner.Email), signUp("nova@empresa.com.br")

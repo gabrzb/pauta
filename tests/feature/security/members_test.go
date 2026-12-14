@@ -16,14 +16,14 @@ import (
 )
 
 func memberPath(m models.WorkspaceMember) string {
-	return fmt.Sprintf("/w/atlas/admin/membros/%d", m.ID)
+	return fmt.Sprintf("/w/atlas/admin/members/%d", m.ID)
 }
 
 // memberActions sends each of the admin's actions on the member at path.
 func memberActions(client *laraveltest.Client, path string) []*webtest.Response {
 	return []*webtest.Response{
 		client.Patch(path, url.Values{"role": {"guest"}}),
-		client.Post(path+"/senha", nil),
+		client.Post(path+"/password", nil),
 		client.Delete(path),
 	}
 }
@@ -83,8 +83,8 @@ func TestNonAdminsCantCallTheAdminActions(t *testing.T) {
 		for _, res := range memberActions(as, memberPath(target)) {
 			res.AssertForbidden()
 		}
-		as.Post("/w/atlas/admin/convites", url.Values{"emails[]": {"x@fora.com"}}).AssertForbidden()
-		as.PutJSON("/w/atlas/admin/perfis/member", map[string]any{"permissions": map[string]bool{}}).AssertForbidden()
+		as.Post("/w/atlas/admin/invites", url.Values{"emails[]": {"x@fora.com"}}).AssertForbidden()
+		as.PutJSON("/w/atlas/admin/roles/member", map[string]any{"permissions": map[string]bool{}}).AssertForbidden()
 		as.Get("/w/atlas/admin").AssertForbidden().
 			AssertInertia("Error").AssertProp("error.message", "Só administradores acessam esta parte do workspace.")
 	}
@@ -104,8 +104,8 @@ func TestARemovedMemberLosesTheOpenSession(t *testing.T) {
 
 	client.ActingAs(&ana).Delete(memberPath(member)).AssertOK()
 
-	browser.WithoutRedirects().Get("/w/atlas").AssertRedirect("/entrar")
-	client.NewBrowser().WithCookie("remember_web", remember).WithoutRedirects().Get("/w/atlas").AssertRedirect("/entrar")
+	browser.WithoutRedirects().Get("/w/atlas").AssertRedirect("/login")
+	client.NewBrowser().WithCookie("remember_web", remember).WithoutRedirects().Get("/w/atlas").AssertRedirect("/login")
 }
 
 // shortcut: messages arrive in Task 7, which should add one here and check it survives the removal.
@@ -127,14 +127,14 @@ func TestARemovedMemberCantComeBackWithAnOldInvite(t *testing.T) {
 	ana := client.Create(factories.User)
 	ws := tests.Workspace(t, client, &ana, "Atlas")
 	bruno, member := tests.Member(t, client, ws, models.RoleMember)
-	client.ActingAs(&ana).Post("/w/atlas/admin/convites", url.Values{"emails[]": {bruno.Email}}).AssertOK()
+	client.ActingAs(&ana).Post("/w/atlas/admin/invites", url.Values{"emails[]": {bruno.Email}}).AssertOK()
 	before := tests.LastInvite(t, emails)
 
 	client.ActingAs(&ana).Delete(memberPath(member)).AssertOK()
 
 	for _, code := range []string{tests.LinkCode(t, client, ws), before} {
-		client.ActingAs(&bruno).Get("/convite/"+code).AssertProp("invite", nil)
-		client.ActingAs(&bruno).WithoutRedirects().Post("/convite/"+code, nil).AssertRedirect("/convite/" + code)
+		client.ActingAs(&bruno).Get("/invite/"+code).AssertProp("invite", nil)
+		client.ActingAs(&bruno).WithoutRedirects().Post("/invite/"+code, nil).AssertRedirect("/invite/" + code)
 	}
 	client.AssertDatabaseMissing("workspace_members", db.Values{"id": member.ID, "removed_at": nil})
 }

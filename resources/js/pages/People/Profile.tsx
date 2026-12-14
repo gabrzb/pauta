@@ -22,7 +22,7 @@ export default function Profile({ profile }: Props) {
                 className="flex-1 space-y-5 overflow-y-auto p-6 md:max-w-xl"
                 onSubmit={(e) => {
                     e.preventDefault();
-                    form.patch(`/w/${ws}/perfil`, { preserveScroll: true });
+                    form.patch(`/w/${ws}/profile`, { preserveScroll: true });
                 }}
             >
                 {/* shortcut: the photo arrives in Task 9, with the "Trocar foto" button. */}

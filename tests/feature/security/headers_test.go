@@ -14,7 +14,7 @@ import (
 func TestResponsesCarryTheSecurityHeaders(t *testing.T) {
 	client := tests.New(t)
 
-	for _, path := range []string{"/entrar", "/nao-existe"} {
+	for _, path := range []string{"/login", "/does-not-exist"} {
 		res := client.Get(path)
 
 		csp := res.Header.Get("Content-Security-Policy")
@@ -36,8 +36,8 @@ func TestEachPageGetsAFreshNonce(t *testing.T) {
 	client := tests.New(t)
 	nonceOf := regexp.MustCompile(`'nonce-([^']+)'`)
 
-	first := nonceOf.FindStringSubmatch(client.Get("/entrar").Header.Get("Content-Security-Policy"))
-	second := nonceOf.FindStringSubmatch(client.Get("/entrar").Header.Get("Content-Security-Policy"))
+	first := nonceOf.FindStringSubmatch(client.Get("/login").Header.Get("Content-Security-Policy"))
+	second := nonceOf.FindStringSubmatch(client.Get("/login").Header.Get("Content-Security-Policy"))
 
 	if first == nil || second == nil || first[1] == second[1] {
 		t.Fatalf("expected a different nonce per request, got %v and %v", first, second)
@@ -47,7 +47,7 @@ func TestEachPageGetsAFreshNonce(t *testing.T) {
 func TestTheSessionCookieIsHTTPOnlyAndLax(t *testing.T) {
 	client := tests.New(t)
 
-	cookie := client.Get("/entrar").Cookie("pauta_session")
+	cookie := client.Get("/login").Cookie("pauta_session")
 
 	if cookie == nil || !cookie.HttpOnly || cookie.SameSite != http.SameSiteLaxMode || cookie.Secure {
 		t.Fatalf("unexpected session cookie in local: %+v", cookie)
@@ -64,7 +64,7 @@ func TestTheSessionCookieIsSecureInProduction(t *testing.T) {
 		"SESSION_HTTP_ONLY":     "false",
 	}))
 
-	cookie := client.Get("/entrar").AssertOK().Cookie("pauta_session")
+	cookie := client.Get("/login").AssertOK().Cookie("pauta_session")
 
 	if cookie == nil || !cookie.Secure || !cookie.HttpOnly || cookie.SameSite != http.SameSiteLaxMode {
 		t.Fatalf("unexpected session cookie in production: %+v", cookie)

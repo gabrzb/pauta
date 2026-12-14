@@ -212,7 +212,7 @@ export function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChan
                                         key={c.id}
                                         value={`c-${c.id}`}
                                         onSelect={() =>
-                                            go(s.convs.includes(c) ? `/w/${ws}/c/${c.id}` : `/w/${ws}/canais`)
+                                            go(s.convs.includes(c) ? `/w/${ws}/c/${c.id}` : `/w/${ws}/channels`)
                                         }
                                     >
                                         <Hash />

@@ -98,7 +98,7 @@ function Profile({ id, onClose }: { id: string; onClose: () => void }) {
                         </Button>
                     )}
                     {u.id === s.me.id && (
-                        <Button variant="outline" render={<Link href={`/w/${s.ws}/perfil`} />}>
+                        <Button variant="outline" render={<Link href={`/w/${s.ws}/profile`} />}>
                             Editar perfil
                         </Button>
                     )}
@@ -205,7 +205,7 @@ function Details({ id, onClose }: { id: string; onClose: () => void }) {
                     </section>
                 )}
                 {c.kind === 'canal' && !s.isRestricted && (
-                    <Button variant="outline" render={<Link href={`/w/${s.ws}/c/${id}/configuracoes`} />}>
+                    <Button variant="outline" render={<Link href={`/w/${s.ws}/c/${id}/settings`} />}>
                         <Settings />
                         Configurar canal
                     </Button>

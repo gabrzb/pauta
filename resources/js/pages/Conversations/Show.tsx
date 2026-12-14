@@ -41,7 +41,7 @@ export default function Show({ conversation: c, access, older = 0 }: Props) {
                 title={`Você não está em #${c.name}`}
                 action={
                     !c.archived && (
-                        <Button onClick={() => router.post(`/w/${s.ws}/c/${c.id}/membros`)}>Entrar no canal</Button>
+                        <Button onClick={() => router.post(`/w/${s.ws}/c/${c.id}/members`)}>Entrar no canal</Button>
                     )
                 }
             >
@@ -174,7 +174,7 @@ export default function Show({ conversation: c, access, older = 0 }: Props) {
                             <Button
                                 size="sm"
                                 variant="outline"
-                                onClick={() => router.delete(`/w/${s.ws}/c/${id}/arquivo`)}
+                                onClick={() => router.delete(`/w/${s.ws}/c/${id}/archive`)}
                             >
                                 Restaurar
                             </Button>

@@ -33,7 +33,7 @@ var matrix = map[models.Role]map[models.Permission]bool{
 	models.RoleMessagesOnly: allowed(models.PermAttachments, models.PermReact),
 }
 
-var adminPages = []string{"/admin", "/admin/grupos", "/admin/grupos/novo", "/admin/grupos/1", "/admin/funcionarios", "/admin/perfis"}
+var adminPages = []string{"/admin", "/admin/groups", "/admin/groups/new", "/admin/groups/1", "/admin/employees", "/admin/roles"}
 
 func TestEachRoleGetsItsPermissions(t *testing.T) {
 	client := tests.New(t)
@@ -47,7 +47,7 @@ func TestEachRoleGetsItsPermissions(t *testing.T) {
 				user, _ = tests.Member(t, client, ws, role)
 			}
 
-			client.ActingAs(&user).Get("/w/atlas/atividade").AssertOK().
+			client.ActingAs(&user).Get("/w/atlas/activity").AssertOK().
 				AssertProp("role", role).
 				AssertProp("can", want)
 		})
@@ -82,7 +82,7 @@ func TestAProfileChangeAppliesOnTheNextRequest(t *testing.T) {
 	owner := client.Create(factories.User)
 	ws := tests.Workspace(t, client, &owner, "Atlas")
 	user, member := tests.Member(t, client, ws, models.RoleMember)
-	client.ActingAs(&user).Get("/w/atlas/atividade").AssertProp("can.directory", true)
+	client.ActingAs(&user).Get("/w/atlas/activity").AssertProp("can.directory", true)
 
 	_, err := model.Query[models.RolePermission]().
 		WhereEq("workspace_id", ws.ID).WhereEq("role", models.RoleMember).WhereEq("permission", models.PermDirectory).
@@ -90,13 +90,13 @@ func TestAProfileChangeAppliesOnTheNextRequest(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	client.ActingAs(&user).Get("/w/atlas/atividade").AssertProp("can.directory", false)
+	client.ActingAs(&user).Get("/w/atlas/activity").AssertProp("can.directory", false)
 	client.ActingAs(&user).Get("/w/atlas/admin").AssertForbidden()
 
 	if err := model.Update(client.Context(), &member, db.Values{"role": models.RoleAdmin}); err != nil {
 		t.Fatal(err)
 	}
-	client.ActingAs(&user).Get("/w/atlas/atividade").AssertProp("role", models.RoleAdmin).AssertProp("can.directory", true)
+	client.ActingAs(&user).Get("/w/atlas/activity").AssertProp("role", models.RoleAdmin).AssertProp("can.directory", true)
 	client.ActingAs(&user).Get("/w/atlas/admin").AssertOK()
 }
 
@@ -114,7 +114,7 @@ func TestProfilesBelongToTheirWorkspace(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	client.ActingAs(&user).Get("/w/atlas/atividade").AssertProp("can.directory", true)
+	client.ActingAs(&user).Get("/w/atlas/activity").AssertProp("can.directory", true)
 }
 
 func TestAuditRecordsTheActorAndTarget(t *testing.T) {

@@ -34,9 +34,9 @@ export default function Verify({ email }: { email: string; purpose: 'email' | 'd
         setCode(next);
         setErr('');
         refs.current[Math.min(i + Math.max(digits.length, 0), 5)]?.focus();
-        if (next.every(Boolean)) router.post('/verificar', { code: next.join('') });
+        if (next.every(Boolean)) router.post('/verify', { code: next.join('') });
     };
-    const resend = () => router.post('/verificar/reenviar', {}, { preserveScroll: true });
+    const resend = () => router.post('/verify/resend', {}, { preserveScroll: true });
 
     return (
         <AuthLayout
@@ -92,7 +92,7 @@ export default function Verify({ email }: { email: string; purpose: 'email' | 'd
                 </button>
                 .
             </p>
-            <Link href="/cadastro" className="flex items-center gap-1 text-muted-foreground hover:text-foreground">
+            <Link href="/signup" className="flex items-center gap-1 text-muted-foreground hover:text-foreground">
                 <ArrowLeft className="size-4" />
                 Usar outro e-mail
             </Link>

@@ -34,7 +34,7 @@ func newRoom(t *testing.T) room {
 }
 
 func (r room) send(user *models.User, body map[string]any) {
-	r.client.ActingAs(user).From(r.convPath()).PostJSON(r.convPath()+"/mensagens", body).AssertOK()
+	r.client.ActingAs(user).From(r.convPath()).PostJSON(r.convPath()+"/messages", body).AssertOK()
 }
 
 func (r room) convPath() string {
@@ -42,7 +42,7 @@ func (r room) convPath() string {
 }
 
 func msgPath(m models.Message, rest string) string {
-	return fmt.Sprintf("/w/atlas/mensagens/%d%s", m.ID, rest)
+	return fmt.Sprintf("/w/atlas/messages/%d%s", m.ID, rest)
 }
 
 func last(t *testing.T, client *laraveltest.Client) models.Message {
@@ -150,20 +150,20 @@ func TestReactingToggles(t *testing.T) {
 	r := newRoom(t)
 	msg := tests.Message(t, r.client, r.conv, &r.owner, nil)
 
-	r.client.ActingAs(&r.carla).From(r.convPath()).PostJSON(msgPath(msg, "/reacoes"), map[string]any{"emoji": "👍"}).AssertOK()
-	r.client.ActingAs(&r.owner).From(r.convPath()).PostJSON(msgPath(msg, "/reacoes"), map[string]any{"emoji": "👍"}).AssertOK()
+	r.client.ActingAs(&r.carla).From(r.convPath()).PostJSON(msgPath(msg, "/reactions"), map[string]any{"emoji": "👍"}).AssertOK()
+	r.client.ActingAs(&r.owner).From(r.convPath()).PostJSON(msgPath(msg, "/reactions"), map[string]any{"emoji": "👍"}).AssertOK()
 	r.client.ActingAs(&r.carla).Get(r.convPath()).
 		AssertProp("messages.0.reactions.0.emoji", "👍").
 		AssertProp("messages.0.reactions.0.users", []any{fmt.Sprint(r.carla.ID), fmt.Sprint(r.owner.ID)})
 
-	r.client.ActingAs(&r.carla).From(r.convPath()).PostJSON(msgPath(msg, "/reacoes"), map[string]any{"emoji": "👍"}).AssertOK()
+	r.client.ActingAs(&r.carla).From(r.convPath()).PostJSON(msgPath(msg, "/reactions"), map[string]any{"emoji": "👍"}).AssertOK()
 	r.client.AssertDatabaseMissing("reactions", db.Values{"message_id": msg.ID, "user_id": r.carla.ID})
 
 	if _, err := model.Query[models.RolePermission]().WhereEq("workspace_id", r.ws.ID).WhereEq("role", models.RoleMember).
 		WhereEq("permission", models.PermReact).Update(r.client.Context(), db.Values{"allowed": false}); err != nil {
 		t.Fatal(err)
 	}
-	r.client.ActingAs(&r.carla).PostJSON(msgPath(msg, "/reacoes"), map[string]any{"emoji": "🎉"}).AssertForbidden()
+	r.client.ActingAs(&r.carla).PostJSON(msgPath(msg, "/reactions"), map[string]any{"emoji": "🎉"}).AssertForbidden()
 }
 
 func TestPinningTakesPermission(t *testing.T) {
@@ -174,10 +174,10 @@ func TestPinningTakesPermission(t *testing.T) {
 	}
 	msg := tests.Message(t, r.client, r.conv, &r.owner, nil)
 
-	r.client.ActingAs(&roberto).Post(msgPath(msg, "/fixada"), nil).AssertForbidden()
-	r.client.ActingAs(&r.carla).From(r.convPath()).Post(msgPath(msg, "/fixada"), nil).AssertOK()
+	r.client.ActingAs(&roberto).Post(msgPath(msg, "/pin"), nil).AssertForbidden()
+	r.client.ActingAs(&r.carla).From(r.convPath()).Post(msgPath(msg, "/pin"), nil).AssertOK()
 	r.client.ActingAs(&r.carla).Get(r.convPath()).AssertProp("messages.0.pinned", true)
-	r.client.ActingAs(&r.carla).From(r.convPath()).Delete(msgPath(msg, "/fixada")).AssertOK()
+	r.client.ActingAs(&r.carla).From(r.convPath()).Delete(msgPath(msg, "/pin")).AssertOK()
 	r.client.AssertDatabaseHas("messages", db.Values{"id": msg.ID, "pinned_at": nil})
 }
 
@@ -185,9 +185,9 @@ func TestSavingAMessage(t *testing.T) {
 	r := newRoom(t)
 	msg := tests.Message(t, r.client, r.conv, &r.owner, nil)
 
-	r.client.ActingAs(&r.carla).From(r.convPath()).Post(msgPath(msg, "/salva"), nil).AssertOK().
+	r.client.ActingAs(&r.carla).From(r.convPath()).Post(msgPath(msg, "/save"), nil).AssertOK().
 		AssertProp("saved", []any{fmt.Sprint(msg.ID)})
-	r.client.ActingAs(&r.carla).From(r.convPath()).Delete(msgPath(msg, "/salva")).AssertOK().
+	r.client.ActingAs(&r.carla).From(r.convPath()).Delete(msgPath(msg, "/save")).AssertOK().
 		AssertProp("saved", []any{})
 }
 
@@ -220,13 +220,13 @@ func TestDraftsLiveOnTheServer(t *testing.T) {
 	key := fmt.Sprint(r.conv.ID)
 	thread := fmt.Sprintf("thread:%d", root.ID)
 
-	r.client.ActingAs(&r.carla).From(r.convPath()).PostJSON("/w/atlas/rascunhos", map[string]any{"conversation_id": r.conv.ID, "body": "Rascunho"}).AssertOK()
-	r.client.ActingAs(&r.carla).From(r.convPath()).PostJSON("/w/atlas/rascunhos", map[string]any{"conversation_id": r.conv.ID, "body": "Rascunho 2"}).AssertOK()
-	r.client.ActingAs(&r.carla).From(r.convPath()).PostJSON("/w/atlas/rascunhos", map[string]any{"conversation_id": r.conv.ID, "parent_id": root.ID, "body": "Na thread"}).
+	r.client.ActingAs(&r.carla).From(r.convPath()).PostJSON("/w/atlas/drafts", map[string]any{"conversation_id": r.conv.ID, "body": "Rascunho"}).AssertOK()
+	r.client.ActingAs(&r.carla).From(r.convPath()).PostJSON("/w/atlas/drafts", map[string]any{"conversation_id": r.conv.ID, "body": "Rascunho 2"}).AssertOK()
+	r.client.ActingAs(&r.carla).From(r.convPath()).PostJSON("/w/atlas/drafts", map[string]any{"conversation_id": r.conv.ID, "parent_id": root.ID, "body": "Na thread"}).
 		AssertOK().AssertProp("drafts", map[string]any{key: "Rascunho 2", thread: "Na thread"})
 
 	r.send(&r.carla, map[string]any{"body": "Rascunho 2"})
-	r.client.ActingAs(&r.carla).From(r.convPath()).PostJSON("/w/atlas/rascunhos", map[string]any{"conversation_id": r.conv.ID, "parent_id": root.ID, "body": ""}).
+	r.client.ActingAs(&r.carla).From(r.convPath()).PostJSON("/w/atlas/drafts", map[string]any{"conversation_id": r.conv.ID, "parent_id": root.ID, "body": ""}).
 		AssertOK().AssertProp("drafts", map[string]any{})
 }
 
@@ -237,8 +237,8 @@ func TestAnArchivedChannelIsReadOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	r.client.ActingAs(&r.carla).PostJSON(r.convPath()+"/mensagens", map[string]any{"body": "oi"}).AssertForbidden()
+	r.client.ActingAs(&r.carla).PostJSON(r.convPath()+"/messages", map[string]any{"body": "oi"}).AssertForbidden()
 	r.client.ActingAs(&r.carla).PatchJSON(msgPath(msg, ""), map[string]any{"body": "editada"}).AssertForbidden()
-	r.client.ActingAs(&r.carla).PostJSON(msgPath(msg, "/reacoes"), map[string]any{"emoji": "👍"}).AssertForbidden()
+	r.client.ActingAs(&r.carla).PostJSON(msgPath(msg, "/reactions"), map[string]any{"emoji": "👍"}).AssertForbidden()
 	r.client.ActingAs(&r.carla).Get(r.convPath()).AssertProp("messages.0.id", fmt.Sprint(msg.ID))
 }

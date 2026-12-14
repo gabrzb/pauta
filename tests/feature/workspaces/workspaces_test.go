@@ -89,14 +89,14 @@ func TestAnInviteeAcceptsAndLandsInGeneral(t *testing.T) {
 	tests.Workspace(t, client, &ana, "Atlas Logística", carla.Email)
 	code := tests.LastInvite(t, emails)
 
-	client.ActingAs(&carla).Get("/convite/"+code).AssertOK().AssertInertia("Workspaces/Invite").
+	client.ActingAs(&carla).Get("/invite/"+code).AssertOK().AssertInertia("Workspaces/Invite").
 		AssertProp("invite.inviter", "Ana Souza").
 		AssertProp("invite.workspace.name", "Atlas Logística").
 		AssertProp("invite.members", 1).
 		AssertProp("invite.channels", 1).
 		AssertProp("invite.role", "member")
 
-	res := client.ActingAs(&carla).WithoutRedirects().Post("/convite/"+code, nil)
+	res := client.ActingAs(&carla).WithoutRedirects().Post("/invite/"+code, nil)
 	if location := res.Header.Get("Location"); !landsOnGeneral.MatchString(location) {
 		t.Fatalf("landed on %q, want #geral", location)
 	}
@@ -111,7 +111,7 @@ func TestOtherDomainsJoinAsGuests(t *testing.T) {
 	bruno := client.Create(factories.User, func(u *models.User) { u.Email = "bruno@fornecedor.com" })
 	ws := tests.Workspace(t, client, &ana, "Atlas")
 
-	client.ActingAs(&bruno).Post("/convite/"+tests.LinkCode(t, client, ws), nil).AssertOK()
+	client.ActingAs(&bruno).Post("/invite/"+tests.LinkCode(t, client, ws), nil).AssertOK()
 
 	client.AssertDatabaseHas("workspace_members", db.Values{"user_id": bruno.ID, "role": "guest"})
 }
@@ -122,7 +122,7 @@ func TestAFreeMailDomainMakesNobodyAMember(t *testing.T) {
 	bia := client.Create(factories.User, func(u *models.User) { u.Email = "bia@gmail.com" })
 	ws := tests.Workspace(t, client, &ana, "Atlas")
 
-	client.ActingAs(&bia).Post("/convite/"+tests.LinkCode(t, client, ws), nil).AssertOK()
+	client.ActingAs(&bia).Post("/invite/"+tests.LinkCode(t, client, ws), nil).AssertOK()
 
 	client.AssertDatabaseHas("workspaces", db.Values{"id": ws.ID, "domain": ""})
 	client.AssertDatabaseHas("workspace_members", db.Values{"user_id": bia.ID, "role": "guest"})
@@ -135,9 +135,9 @@ func TestAGuestOpeningAnInviteLogsInAndComesBack(t *testing.T) {
 	carla := client.Create(factories.User)
 	code := tests.LinkCode(t, client, tests.Workspace(t, client, &ana, "Atlas"))
 
-	client.Get("/convite/"+code).AssertOK().AssertProp("invite.workspace.name", "Atlas").AssertPropMissing("invite.role")
+	client.Get("/invite/"+code).AssertOK().AssertProp("invite.workspace.name", "Atlas").AssertPropMissing("invite.role")
 
-	tests.LogIn(t, client, emails, &carla).AssertRedirect("/convite/" + code)
+	tests.LogIn(t, client, emails, &carla).AssertRedirect("/invite/" + code)
 }
 
 func TestAnExpiredInviteIsInvalid(t *testing.T) {
@@ -148,8 +148,8 @@ func TestAnExpiredInviteIsInvalid(t *testing.T) {
 
 	client.Travel(workspaces.InviteLifetime + time.Minute)
 
-	client.Get("/convite/"+code).AssertOK().AssertProp("invite", nil)
-	client.ActingAs(&carla).WithoutRedirects().Post("/convite/"+code, nil).AssertRedirect("/convite/" + code)
+	client.Get("/invite/"+code).AssertOK().AssertProp("invite", nil)
+	client.ActingAs(&carla).WithoutRedirects().Post("/invite/"+code, nil).AssertRedirect("/invite/" + code)
 	client.AssertDatabaseMissing("workspace_members", db.Values{"user_id": carla.ID})
 }
 
@@ -172,7 +172,7 @@ func TestTheSwitcherListsEveryWorkspaceOfTheUser(t *testing.T) {
 	tests.Workspace(t, client, &bruno, "Coletivo Lume")
 
 	for _, slug := range []string{"atlas", "feira-viva"} {
-		client.ActingAs(&ana).Get(fmt.Sprintf("/w/%s/atividade", slug)).AssertOK().
+		client.ActingAs(&ana).Get(fmt.Sprintf("/w/%s/activity", slug)).AssertOK().
 			AssertProp("workspace.id", slug).
 			AssertProp("workspaces.0.id", "atlas").
 			AssertProp("workspaces.1.id", "feira-viva").

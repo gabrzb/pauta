@@ -6,9 +6,9 @@ import { cn } from '@/lib/utils';
 
 const ITEMS = [
     { to: '', label: 'Membros', icon: Users },
-    { to: '/grupos', label: 'Grupos', icon: UsersRound },
-    { to: '/funcionarios', label: 'Funcionários', icon: HardHat },
-    { to: '/perfis', label: 'Perfis de acesso', icon: ShieldCheck },
+    { to: '/groups', label: 'Grupos', icon: UsersRound },
+    { to: '/employees', label: 'Funcionários', icon: HardHat },
+    { to: '/roles', label: 'Perfis de acesso', icon: ShieldCheck },
 ];
 
 export default function AdminLayout({ children }: { children: ReactNode }) {
