@@ -31,6 +31,24 @@ function OpenConversation({ id, me }: { id: string; me: string }) {
     return null;
 }
 
+/** Whether the clock (HH:MM) is in the quiet hours; a window like 20:00–08:00 crosses midnight. */
+export const quiet = (clock: string, from: string, to: string) =>
+    from !== to && (from < to ? clock >= from && clock < to : clock >= from || clock < to);
+
+/** A short tone, the mention sound. */
+function beep() {
+    const audio = new AudioContext();
+    const tone = audio.createOscillator();
+    const gain = audio.createGain();
+    tone.frequency.value = 880;
+    gain.gain.setValueAtTime(0.15, audio.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + 0.25);
+    tone.connect(gain).connect(audio.destination);
+    tone.start();
+    tone.stop(audio.currentTime + 0.25);
+    tone.onended = () => void audio.close();
+}
+
 /** Subscribes the shell to its channels. Only rendered when Reverb is configured. */
 export function Realtime() {
     const s = useWorkspace();
@@ -40,13 +58,30 @@ export function Realtime() {
         `users.${s.me.id}`,
         'InboxChanged',
         (e) => {
-            if (e.mentioned.includes(s.me.id)) {
-                const c = s.conv(e.conversationId);
-                toast(c ? `Nova menção em ${c.kind === 'canal' ? `#${c.name}` : c.name}` : 'Nova menção');
-            }
             if (e.conversationId !== openId) router.reload({ only: ['conversations', 'otherChannels', 'members'] });
+            const c = s.conv(e.conversationId);
+            const where = c ? (c.kind === 'canal' ? `#${c.name}` : c.name) : '';
+            const mentioned = e.mentioned.includes(s.me.id);
+            if (mentioned) toast(where ? `Nova menção em ${where}` : 'Nova menção');
+
+            const p = s.prefs;
+            const clock = new Date().toTimeString().slice(0, 5);
+            const wanted = p.notify === 'tudo' || (p.notify === 'mencoes' && (mentioned || c?.kind !== 'canal'));
+            if (!wanted || c?.muted || quiet(clock, p.quietFrom, p.quietTo)) return;
+            if (mentioned && p.sound) beep();
+            if (!document.hidden || !('Notification' in window) || Notification.permission !== 'granted') return;
+            const n = new Notification(
+                mentioned ? `Nova menção${where && ` em ${where}`}` : `Nova mensagem${where && ` em ${where}`}`,
+                {
+                    tag: e.conversationId,
+                },
+            );
+            n.onclick = () => {
+                focus();
+                router.visit(`/w/${s.ws}/c/${e.conversationId}`);
+            };
         },
-        [s.me.id, openId, s.conv],
+        [s.me.id, s.ws, openId, s.conv, s.prefs],
     );
     // The server ended the session already: a reload lands on the login.
     useEcho(`users.${s.me.id}`, 'AccessRevoked', () => location.reload(), [s.me.id]);
