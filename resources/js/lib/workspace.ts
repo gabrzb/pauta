@@ -155,7 +155,7 @@ const draftTimers = new Map<string, ReturnType<typeof setTimeout>>();
 export function serverActions(ws: string, me: string, messages: Message[], saved: string[]): WorkspaceActions {
     const message = (id: string) => `/w/${ws}/messages/${id}`;
     return {
-        send: (convId, text, parentId) => {
+        send: (convId, text, parentId, files) => {
             const clientId = crypto.randomUUID();
             enqueue(
                 ws,
@@ -167,9 +167,15 @@ export function serverActions(ws: string, me: string, messages: Message[], saved
                     ts: new Date().toISOString(),
                     text,
                     reactions: [],
+                    attachments: files,
                 },
                 `/w/${ws}/c/${convId}/messages`,
-                { body: text, parent_id: parentId ? Number(parentId) : null, client_id: clientId },
+                {
+                    body: text,
+                    parent_id: parentId ? Number(parentId) : null,
+                    client_id: clientId,
+                    attachment_ids: (files ?? []).map((f) => Number(f.id)),
+                },
             );
         },
         retry: resend,

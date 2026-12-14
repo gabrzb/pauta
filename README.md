@@ -41,3 +41,57 @@ The app runs at http://127.0.0.1:8000.
 go test ./...
 npm run check
 ```
+
+## Files on AWS S3
+
+Attachments and photos live in a private bucket. The browser uploads straight to it through a signed URL, and every download goes through the app, which checks access and redirects to a 5-minute link. The code doesn't know whether the bucket is MinIO or AWS: only `.env` and the bucket's settings change.
+
+1. **`.env`:** leave `AWS_ENDPOINT` empty and turn path-style off.
+
+   ```ini
+   FILESYSTEM_DISK=s3
+   AWS_ENDPOINT=
+   AWS_USE_PATH_STYLE_ENDPOINT=false
+   AWS_BUCKET=pauta-producao
+   AWS_DEFAULT_REGION=sa-east-1
+   # Leave the keys out on EC2/ECS: the instance role's credentials are found on their own.
+   AWS_ACCESS_KEY_ID=
+   AWS_SECRET_ACCESS_KEY=
+   ```
+
+2. **Bucket:** block all public access and turn versioning on.
+3. **CORS:** the browser's `PUT` comes from the app's origin.
+
+   ```json
+   [
+       {
+           "AllowedOrigins": ["https://pauta.example.com"],
+           "AllowedMethods": ["PUT"],
+           "AllowedHeaders": ["*"],
+           "MaxAgeSeconds": 3000
+       }
+   ]
+   ```
+
+4. **Minimal IAM policy** for the app's role or user (`HeadObject` is covered by `s3:GetObject`):
+
+   ```json
+   {
+       "Version": "2012-10-17",
+       "Statement": [
+           {
+               "Effect": "Allow",
+               "Action": ["s3:PutObject", "s3:GetObject", "s3:DeleteObject"],
+               "Resource": ["arn:aws:s3:::pauta-producao/workspaces/*", "arn:aws:s3:::pauta-producao/avatars/*"]
+           },
+           {
+               "Effect": "Allow",
+               "Action": "s3:ListBucket",
+               "Resource": "arn:aws:s3:::pauta-producao",
+               "Condition": { "StringLike": { "s3:prefix": ["avatars/*"] } }
+           }
+       ]
+   }
+   ```
+
+The scheduler deletes uploads that no message took within 24 hours, so run `schedule:work` (or `schedule:run` every minute) next to the queue worker.

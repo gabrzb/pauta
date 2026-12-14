@@ -28,6 +28,8 @@ export interface User {
     status?: string;
     lastSeen: string;
     lastSeenAt?: string | null;
+    /** Names the person's photo; empty or missing when they have none. */
+    avatar?: string;
 }
 
 export interface Workspace {
@@ -54,8 +56,10 @@ export interface Conversation {
 }
 
 export interface Attachment {
+    id: string;
     name: string;
-    size: string;
+    /** In bytes. */
+    size: number;
     kind: 'pdf' | 'imagem' | 'planilha' | 'texto';
 }
 

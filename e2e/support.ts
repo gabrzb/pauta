@@ -1,4 +1,5 @@
 /// <reference types="node" />
+import { execSync } from 'node:child_process';
 import { expect, type Page } from '@playwright/test';
 
 const mailpit = process.env.MAILPIT_URL ?? 'http://127.0.0.1:8025';
@@ -36,8 +37,20 @@ export async function codeFor(to: string, subject: string): Promise<string> {
     return code!;
 }
 
+/**
+ * Clears the e2e database's rate limits: every flow signs up from the same IP, and the
+ * sign-up limit (5 a minute) would otherwise turn the sixth account of a run away.
+ */
+function resetRateLimits() {
+    execSync(
+        `docker compose exec -T postgres psql -U pauta pauta_e2e -c "delete from cache where key like '%rate_limit:%'"`,
+        { stdio: 'ignore' },
+    );
+}
+
 /** Signs up and confirms the e-mail code, leaving the page wherever the app sends a new account. */
 export async function signUp(page: Page, name: string, address: string) {
+    resetRateLimits();
     await page.goto('/signup');
     await page.getByLabel('Nome completo').fill(name);
     await page.getByLabel('E-mail de trabalho').fill(address);

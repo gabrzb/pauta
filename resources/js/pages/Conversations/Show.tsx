@@ -189,6 +189,7 @@ export default function Show({ conversation: c, access, older = 0 }: Props) {
                     <>
                         <Composer
                             key={id}
+                            convId={id}
                             draftKey={id}
                             placeholder={`Mensagem em ${label}`}
                             onSubmit={(t, f) => act?.send(id, t, undefined, f)}

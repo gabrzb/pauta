@@ -1,5 +1,6 @@
 import { Fragment, useRef, useState, type ReactNode } from 'react';
-import { Link } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
+import { toast } from 'sonner';
 import { AnimatePresence, motion } from 'motion/react';
 import {
     Bold,
@@ -31,6 +32,7 @@ import {
 } from 'lucide-react';
 import { usePanel, useWorkspace, useWorkspaceActions } from '@/lib/workspace';
 import { whisperTyping } from '@/lib/realtime';
+import { MAX_SIZE, formatSize, upload } from '@/lib/uploads';
 import type { Attachment, Message, User } from '@/types';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -56,6 +58,16 @@ import {
 export const fast = { duration: 0.18, ease: [0.2, 0, 0, 1] as const };
 
 export function Avatar({ user, size = 36, className }: { user: User; size?: number; className?: string }) {
+    const ws = usePage().url.match(/^\/w\/([^/?#]+)/)?.[1];
+    if (user.avatar && ws)
+        return (
+            <img
+                alt=""
+                src={`/w/${ws}/people/${user.id}/avatar?v=${user.avatar}`}
+                className={cn('shrink-0 rounded-md object-cover', className)}
+                style={{ width: size, height: size }}
+            />
+        );
     return (
         <span
             aria-hidden
@@ -161,7 +173,9 @@ export function RichText({ text }: { text: string }) {
 }
 
 const fileIcon = { pdf: FileText, imagem: Image, planilha: FileSpreadsheet, texto: FileText };
-export function AttachmentCard({ a }: { a: Attachment }) {
+/** `sending` while the message isn't on the server yet: there's nothing to download. */
+export function AttachmentCard({ a, sending }: { a: Attachment; sending?: boolean }) {
+    const { ws } = useWorkspace();
     const Icon = fileIcon[a.kind];
     return (
         <div className="mt-1.5 flex w-full max-w-sm items-center gap-3 rounded-lg border bg-card p-2.5">
@@ -171,12 +185,20 @@ export function AttachmentCard({ a }: { a: Attachment }) {
             <span className="min-w-0 flex-1">
                 <span className="block truncate font-semibold">{a.name}</span>
                 <span className="text-xs text-muted-foreground">
-                    {a.kind.toUpperCase()} · {a.size}
+                    {a.kind.toUpperCase()} · {formatSize(a.size)}
                 </span>
             </span>
-            <Button variant="ghost" size="icon-sm" aria-label={`Baixar ${a.name}`}>
-                <Download />
-            </Button>
+            {/* A plain link: the server checks access and sends the browser on to the bucket. */}
+            {!sending && (
+                <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={`Baixar ${a.name}`}
+                    render={<a href={`/w/${ws}/files/${a.id}`} target="_blank" rel="noopener" />}
+                >
+                    <Download />
+                </Button>
+            )}
         </div>
     );
 }
@@ -279,7 +301,7 @@ export function MessageRow({ m, compact, inThread }: { m: Message; compact?: boo
                     <RichText text={m.text} />
                 )}
                 {m.attachments?.map((a) => (
-                    <AttachmentCard key={a.name} a={a} />
+                    <AttachmentCard key={a.id} a={a} sending={m.id.startsWith('local:')} />
                 ))}
                 {m.status === 'erro' && act && (
                     <p className="mt-1 flex items-center gap-1.5 text-xs text-destructive" role="alert">
@@ -507,7 +529,20 @@ const wrapWith = (el: HTMLTextAreaElement, a: string, b = a) => {
     const { selectionStart: s, selectionEnd: e, value } = el;
     return { value: value.slice(0, s) + a + value.slice(s, e) + b + value.slice(e), cursor: e + a.length };
 };
+/** A file on its way: the ID arrives once the bucket has it. */
+type Pending = Attachment & { key: string; progress: number };
+
+const kindOf = (f: File): Attachment['kind'] =>
+    f.type.startsWith('image')
+        ? 'imagem'
+        : f.name.endsWith('.pdf')
+          ? 'pdf'
+          : /\.(xlsx?|csv|ods)$/.test(f.name)
+            ? 'planilha'
+            : 'texto';
+
 export function Composer({
+    convId,
     draftKey,
     initial = '',
     placeholder,
@@ -517,6 +552,8 @@ export function Composer({
     autoFocus,
     compact,
 }: {
+    /** Where attachments go; without it the composer takes none (as when editing). */
+    convId?: string;
     draftKey?: string;
     initial?: string;
     placeholder: string;
@@ -531,7 +568,26 @@ export function Composer({
     const ref = useRef<HTMLTextAreaElement>(null);
     const fileRef = useRef<HTMLInputElement>(null);
     const [text, setText] = useState(draftKey ? (s.drafts[draftKey] ?? initial) : initial);
-    const [files, setFiles] = useState<Attachment[]>([]);
+    const [files, setFiles] = useState<Pending[]>([]);
+    const uploading = files.some((f) => !f.id);
+    const add = (list: File[]) => {
+        for (const f of list) {
+            if (f.size > MAX_SIZE) {
+                toast.error(`${f.name}: o arquivo passa do limite de 25 MB.`);
+                continue;
+            }
+            const key = crypto.randomUUID();
+            const patch = (change: Partial<Pending>) =>
+                setFiles((x) => x.map((y) => (y.key === key ? { ...y, ...change } : y)));
+            setFiles((x) => [...x, { key, id: '', name: f.name, size: f.size, kind: kindOf(f), progress: 0 }]);
+            upload(s.ws, convId!, f, (progress) => patch({ progress }))
+                .then((id) => patch({ id, progress: 100 }))
+                .catch((e: Error) => {
+                    toast.error(`${f.name}: ${e.message}`);
+                    setFiles((x) => x.filter((y) => y.key !== key));
+                });
+        }
+    };
     const [mention, setMention] = useState<string | null>(null);
     const matches =
         mention !== null
@@ -561,8 +617,11 @@ export function Composer({
         el.focus();
     };
     const submit = () => {
-        if (!text.trim() && !files.length) return;
-        onSubmit(text.trim(), files.length ? files : undefined);
+        if ((!text.trim() && !files.length) || uploading) return;
+        onSubmit(
+            text.trim(),
+            files.length ? files.map(({ id, name, size, kind }) => ({ id, name, size, kind })) : undefined,
+        );
         setText('');
         setFiles([]);
     };
@@ -658,14 +717,17 @@ export function Composer({
                     <div className="flex flex-wrap gap-2 px-3 pb-2">
                         {files.map((f) => (
                             <span
-                                key={f.name}
+                                key={f.key}
                                 className="flex items-center gap-1.5 rounded-md border bg-muted px-2 py-1 text-xs"
                             >
                                 <Paperclip className="size-3" />
                                 {f.name}
+                                <span className="text-muted-foreground" aria-live="polite">
+                                    {f.id ? formatSize(f.size) : `enviando ${f.progress}%`}
+                                </span>
                                 <button
                                     aria-label={`Remover ${f.name}`}
-                                    onClick={() => setFiles((x) => x.filter((y) => y !== f))}
+                                    onClick={() => setFiles((x) => x.filter((y) => y.key !== f.key))}
                                 >
                                     <X className="size-3" />
                                 </button>
@@ -675,7 +737,7 @@ export function Composer({
                 )}
                 <div className="flex items-center justify-between px-1.5 pb-1.5">
                     <div className="flex gap-0.5">
-                        {s.can('attachments') && (
+                        {convId && s.can('attachments') && (
                             <IconAction label="Anexar arquivo" onClick={() => fileRef.current?.click()}>
                                 <Paperclip />
                             </IconAction>
@@ -688,21 +750,10 @@ export function Composer({
                             type="file"
                             multiple
                             hidden
-                            onChange={(e) =>
-                                setFiles(
-                                    [...e.target.files!].map((f) => ({
-                                        name: f.name,
-                                        size: `${Math.max(1, Math.round(f.size / 1024))} KB`,
-                                        kind: f.type.startsWith('image')
-                                            ? 'imagem'
-                                            : f.name.endsWith('.pdf')
-                                              ? 'pdf'
-                                              : f.name.match(/xlsx?|csv$/)
-                                                ? 'planilha'
-                                                : 'texto',
-                                    })),
-                                )
-                            }
+                            onChange={(e) => {
+                                add([...(e.target.files ?? [])]);
+                                e.target.value = '';
+                            }}
                         />
                     </div>
                     <div className="flex gap-1.5">
@@ -711,7 +762,7 @@ export function Composer({
                                 Cancelar
                             </Button>
                         )}
-                        <Button size="sm" onClick={submit} disabled={!text.trim() && !files.length}>
+                        <Button size="sm" onClick={submit} disabled={(!text.trim() && !files.length) || uploading}>
                             {submitLabel === 'Enviar' && <SendHorizontal />}
                             {submitLabel}
                         </Button>

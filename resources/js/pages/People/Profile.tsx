@@ -1,4 +1,6 @@
-import { useForm } from '@inertiajs/react';
+import { useRef } from 'react';
+import { router, useForm } from '@inertiajs/react';
+import { toast } from 'sonner';
 import { Avatar, PageHeader } from '@/components/chat';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -6,13 +8,14 @@ import { Label } from '@/components/ui/label';
 import { initials, useWorkspace } from '@/lib/workspace';
 
 interface Props {
-    profile: { name: string; email: string; title: string; status: string };
+    profile: { name: string; email: string; title: string; status: string; avatar: string };
 }
 
 const SHORTCUTS = ['Em reunião', 'Foco até 15h', 'Almoçando', 'De férias'];
 
 export default function Profile({ profile }: Props) {
-    const { ws, workspace } = useWorkspace();
+    const { ws, workspace, me } = useWorkspace();
+    const photo = useRef<HTMLInputElement>(null);
     const form = useForm({ name: profile.name, title: profile.title, status: profile.status });
     const { name, title, status } = form.data;
     return (
@@ -25,21 +28,43 @@ export default function Profile({ profile }: Props) {
                     form.patch(`/w/${ws}/profile`, { preserveScroll: true });
                 }}
             >
-                {/* shortcut: the photo arrives in Task 9, with the "Trocar foto" button. */}
-                <Avatar
-                    user={{
-                        id: '',
-                        name,
-                        initials: initials(name),
-                        color: '#78716C',
-                        title,
-                        email: profile.email,
-                        presence: 'online',
-                        lastSeen: '',
-                    }}
-                    size={72}
-                    className="text-2xl"
-                />
+                <div className="flex items-center gap-4">
+                    <Avatar
+                        user={{
+                            id: me.id,
+                            avatar: profile.avatar,
+                            name,
+                            initials: initials(name),
+                            color: '#78716C',
+                            title,
+                            email: profile.email,
+                            presence: 'online',
+                            lastSeen: '',
+                        }}
+                        size={72}
+                        className="text-2xl"
+                    />
+                    <Button type="button" variant="outline" size="sm" onClick={() => photo.current?.click()}>
+                        Trocar foto
+                    </Button>
+                    <input
+                        ref={photo}
+                        type="file"
+                        accept="image/jpeg,image/png,image/gif"
+                        hidden
+                        aria-label="Foto de perfil"
+                        onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            e.target.value = '';
+                            if (file)
+                                router.post(
+                                    `/w/${ws}/profile/avatar`,
+                                    { avatar: file },
+                                    { preserveScroll: true, onError: (e) => toast.error(e.avatar) },
+                                );
+                        }}
+                    />
+                </div>
                 <div className="space-y-1.5">
                     <Label htmlFor="pn">Nome completo</Label>
                     <Input
