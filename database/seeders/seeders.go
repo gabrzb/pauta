@@ -7,6 +7,8 @@ import (
 
 	"app/database/factories"
 	"app/models"
+	"app/services/access"
+	"app/services/people"
 	"app/services/workspaces"
 )
 
@@ -23,7 +25,31 @@ func database(ctx context.Context) error {
 		return err
 	}
 
-	_, err = workspaces.Create(ctx, &user, "Atlas Logística", []string{"projetos", "random"}, nil)
+	ws, err := workspaces.Create(ctx, &user, "Atlas Logística", []string{"projetos", "random"}, nil)
+	if err != nil {
+		return err
+	}
+
+	return employees(ctx, ws, &user)
+}
+
+// employees adds the prototype's field team; their codes go nowhere, so an
+// admin generates a new one to try the code login.
+func employees(ctx context.Context, ws *models.Workspace, owner *models.User) error {
+	_, member, err := workspaces.Membership(ctx, ws.Slug, owner.ID)
+	if err != nil {
+		return err
+	}
+	actor, err := access.LoadActor(ctx, member)
+	if err != nil {
+		return err
+	}
+	_, _, err = people.AddEmployees(ctx, actor, 0, []people.NewEmployee{
+		{Name: "Roberto Nunes", EmployeeNumber: "20431"},
+		{Name: "Aline Costa", EmployeeNumber: "20311"},
+		{Name: "Diego Martins", EmployeeNumber: "19554"},
+		{Name: "Lucas Araújo", EmployeeNumber: "20902", Email: "lucas.araujo@example.com"},
+	})
 
 	return err
 }

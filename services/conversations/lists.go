@@ -202,7 +202,8 @@ func peopleByID(ctx context.Context, workspaceID int64, ids []int64) ([]Person, 
 		Join("users", "users.id", "=", "workspace_members.user_id").
 		WhereEq("workspace_members.workspace_id", workspaceID).WhereNull("workspace_members.removed_at").
 		WhereIn("workspace_members.user_id", uniqueIDs(ids)).
-		Select("users.id", "users.name", "users.email", "workspace_members.title", "workspace_members.status", "workspace_members.role",
+		SelectRaw(models.MemberEmail).
+		Select("users.id", "users.name", "workspace_members.title", "workspace_members.status", "workspace_members.role",
 			"workspace_members.last_seen_at", "users.avatar_path").
 		OrderBy("users.name").
 		Get[Person](ctx)

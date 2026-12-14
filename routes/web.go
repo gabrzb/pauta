@@ -14,11 +14,16 @@ import (
 	"app/handlers/archives"
 	"app/handlers/attachments"
 	"app/handlers/avatars"
+	"app/handlers/codelogins"
+	"app/handlers/codepreviews"
 	"app/handlers/codes"
 	"app/handlers/conversationmembers"
 	"app/handlers/conversations"
 	"app/handlers/dms"
 	"app/handlers/drafts"
+	"app/handlers/employeeblocks"
+	"app/handlers/employeecodes"
+	"app/handlers/employees"
 	"app/handlers/groupmembers"
 	"app/handlers/groupmessages"
 	"app/handlers/groupmoves"
@@ -49,7 +54,9 @@ func Web(route *routing.Router, cfg *config.Config) {
 	route.Middleware(auth.RedirectIfAuthenticated{}).Group(func(route *routing.Router) {
 		route.Get("/login", sessions.Create).Name("login").WithHead(head.Head{Title: "Entrar no seu workspace"})
 		route.Post("/login", sessions.Store)
-		route.Inertia("/login/code", "Auth/CodeLogin").WithHead(head.Head{Title: "Entrar com código de acesso"})
+		route.Get("/login/code", codelogins.Create).WithHead(head.Head{Title: "Entrar com código de acesso"})
+		route.Post("/login/code", codelogins.Store)
+		route.Post("/login/code/preview", codepreviews.Store)
 		route.Inertia("/signup", "Auth/Signup").WithHead(head.Head{Title: "Criar sua conta"})
 		route.Post("/signup", registrations.Store).Middleware(middleware.ThrottlePerMinute(5).WithBucket("signup"))
 		route.Get("/verify", verifications.Show).WithHead(head.Head{Title: "Confira seu e-mail"})
@@ -126,7 +133,11 @@ func Web(route *routing.Router, cfg *config.Config) {
 				route.Delete("/groups/{gid}/members", groupmembers.Destroy)
 				route.Post("/groups/{gid}/moves", groupmoves.Store)
 				route.Post("/groups/{gid}/messages", groupmessages.Store)
-				route.Inertia("/employees", "People/Employees")
+				route.Get("/employees", employees.Index)
+				route.Post("/employees", employees.Store)
+				route.Post("/employees/{member}/codes", employeecodes.Store)
+				route.Post("/employees/{member}/block", employeeblocks.Store)
+				route.Delete("/employees/{member}/block", employeeblocks.Destroy)
 				route.Get("/roles", accessprofiles.Index)
 				route.Put("/roles/{role}", accessprofiles.Update)
 			})

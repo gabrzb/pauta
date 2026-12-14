@@ -21,6 +21,7 @@ var publicRoutes = []string{
 	"/",
 	"/login",
 	"/login/code",
+	"/login/code/preview", // reveals only the workspace of a valid code, throttled by IP
 	"/signup",
 	"/verify",        // GET sends guests without a pending login back to /login
 	"/verify/resend", // needs the pending login in the session

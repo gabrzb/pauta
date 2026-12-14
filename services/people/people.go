@@ -53,7 +53,8 @@ func List(ctx context.Context, actor *models.Actor) ([]Member, error) {
 		Join("users", "users.id", "=", "workspace_members.user_id").
 		WhereEq("workspace_members.workspace_id", actor.WorkspaceID).
 		WhereNull("workspace_members.removed_at").
-		Select("workspace_members.id", "workspace_members.user_id", "users.name", "users.email",
+		SelectRaw(models.MemberEmail).
+		Select("workspace_members.id", "workspace_members.user_id", "users.name",
 			"workspace_members.role", "workspace_members.title", "workspace_members.last_seen_at").
 		OrderBy("users.name").
 		Get[Member](ctx)
@@ -150,7 +151,8 @@ func ProfileOf(ctx context.Context, actor *models.Actor) (Profile, error) {
 		Join("users", "users.id", "=", "workspace_members.user_id").
 		WhereEq("workspace_members.workspace_id", actor.WorkspaceID).
 		WhereEq("workspace_members.user_id", actor.UserID).
-		Select("users.name", "users.email", "workspace_members.title", "workspace_members.status", "users.avatar_path").
+		SelectRaw(models.MemberEmail).
+		Select("users.name", "workspace_members.title", "workspace_members.status", "users.avatar_path").
 		First[Profile](ctx)
 	profile.Avatar = models.AvatarVersion(profile.AvatarPath)
 

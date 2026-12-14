@@ -11,6 +11,7 @@ import (
 	"app/database/factories"
 	"app/mails"
 	"app/models"
+	"app/services/people"
 	"app/services/workspaces"
 )
 
@@ -87,4 +88,14 @@ func Message(t testing.TB, client *laraveltest.Client, conv models.Conversation,
 	}
 
 	return msg
+}
+
+// Employees adds lines as employees of the workspace slug through the
+// Funcionários form, acting as admin, and returns the codes the page showed.
+func Employees(t testing.TB, client *laraveltest.Client, admin *models.User, slug string, groupID int64, lines ...people.NewEmployee) []people.IssuedCode {
+	t.Helper()
+	page := "/w/" + slug + "/admin/employees"
+
+	return client.ActingAs(admin).From(page).PostJSON(page, map[string]any{"group_id": groupID, "lines": lines}).
+		AssertOK().Flash[[]people.IssuedCode]("codes")
 }

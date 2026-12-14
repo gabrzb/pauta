@@ -81,3 +81,10 @@ func manage(actor *models.Actor, target *models.WorkspaceMember) error {
 
 	return nil
 }
+
+// ManageAccess allows blocking target, unblocking them and giving them a code.
+func ManageAccess(target *models.WorkspaceMember) auth.Ability[models.Actor] {
+	return func(_ context.Context, actor *models.Actor) error {
+		return manage(actor, target)
+	}
+}
