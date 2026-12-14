@@ -15,10 +15,19 @@ import (
 )
 
 // EffectiveRole is the broadest of the member's own role and the profiles of
-// their groups.
+// their groups, read afresh: leaving a group takes its profile away at once.
 func EffectiveRole(ctx context.Context, member *models.WorkspaceMember) (models.Role, error) {
-	// shortcut: groups arrive in Task 10; until then the member's own role is the whole answer.
-	return member.Role, nil
+	profiles, err := db.Table("groups").Join("group_members", "group_members.group_id", "=", "groups.id").
+		WhereEq("groups.workspace_id", member.WorkspaceID).WhereEq("group_members.user_id", member.UserID).
+		Pluck[models.Role](ctx, "groups.profile")
+	role := member.Role
+	for _, p := range profiles {
+		if p.Broader(role) {
+			role = p
+		}
+	}
+
+	return role, err
 }
 
 // LoadActor builds the actor for member, reading its permissions fresh, so a

@@ -33,7 +33,7 @@ var matrix = map[models.Role]map[models.Permission]bool{
 	models.RoleMessagesOnly: allowed(models.PermAttachments, models.PermReact),
 }
 
-var adminPages = []string{"/admin", "/admin/groups", "/admin/groups/new", "/admin/groups/1", "/admin/employees", "/admin/roles"}
+var adminPages = []string{"/admin", "/admin/groups", "/admin/groups/new", "/admin/employees", "/admin/roles"}
 
 func TestEachRoleGetsItsPermissions(t *testing.T) {
 	client := tests.New(t)

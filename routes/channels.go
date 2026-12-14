@@ -32,7 +32,7 @@ func conversation(r *web.Request, user *models.User) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	member, err := models.ActiveMembers().WhereEq("workspace_id", conv.WorkspaceID).WhereEq("user_id", user.ID).First(r)
+	member, err := models.UnblockedMembers().WhereEq("workspace_id", conv.WorkspaceID).WhereEq("user_id", user.ID).First(r)
 	if err != nil {
 		return false, err
 	}

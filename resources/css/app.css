@@ -164,3 +164,10 @@
         @apply text-sm;
     }
 }
+
+/* Printing access codes: only the codes' page (#print-codes) goes to paper. */
+@media print {
+    body > :not(#print-codes) {
+        display: none !important;
+    }
+}

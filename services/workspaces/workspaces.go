@@ -80,14 +80,14 @@ func ForUser(ctx context.Context, userID int64) ([]models.Workspace, error) {
 }
 
 // Membership finds the workspace slug names, and userID's membership in it.
-// It fails with a not-found error when either is missing, so a stranger
-// can't tell a workspace exists.
+// It fails with a not-found error when either is missing, or the member is
+// removed or blocked, so a stranger can't tell a workspace exists.
 func Membership(ctx context.Context, slug string, userID int64) (*models.Workspace, *models.WorkspaceMember, error) {
 	ws, err := model.Query[models.Workspace]().WhereEq("slug", slug).First(ctx)
 	if err != nil {
 		return nil, nil, err
 	}
-	member, err := models.ActiveMembers().WhereEq("workspace_id", ws.ID).WhereEq("user_id", userID).First(ctx)
+	member, err := models.UnblockedMembers().WhereEq("workspace_id", ws.ID).WhereEq("user_id", userID).First(ctx)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -181,4 +181,27 @@ func Touch(ctx context.Context, member *models.WorkspaceMember) error {
 	}
 
 	return model.Update(ctx, member, db.Values{"last_seen_at": now})
+}
+
+// CodePreview is what the AT-XXXXX login shows before "Entrar": where the code leads.
+type CodePreview struct {
+	Workspace string `json:"workspace"`
+	Initials  string `json:"initials"`
+	Group     string `json:"group"`
+}
+
+// PreviewCode describes the workspace and first group of the code's member.
+func PreviewCode(ctx context.Context, code *models.AccessCode) (CodePreview, error) {
+	ws, err := model.Query[models.Workspace]().Find(ctx, code.WorkspaceID)
+	if err != nil {
+		return CodePreview{}, err
+	}
+	group, err := db.Table("groups").Join("group_members", "group_members.group_id", "=", "groups.id").
+		WhereEq("groups.workspace_id", ws.ID).WhereEq("group_members.user_id", code.UserID).
+		OrderBy("groups.name").Value[string](ctx, "groups.name")
+	if err != nil && !db.IsNotFound(err) {
+		return CodePreview{}, err
+	}
+
+	return CodePreview{Workspace: ws.Name, Initials: ws.Initials(), Group: group}, nil
 }
