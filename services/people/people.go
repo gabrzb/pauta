@@ -35,10 +35,12 @@ type Member struct {
 
 // Profile is what a person shows the workspace about themselves.
 type Profile struct {
-	Name   string `json:"name"`
-	Email  string `json:"email"`
-	Title  string `json:"title"`
-	Status string `json:"status"`
+	Name       string  `json:"name"`
+	Email      string  `json:"email"`
+	Title      string  `json:"title"`
+	Status     string  `json:"status"`
+	AvatarPath *string `json:"-"`
+	Avatar     string  `json:"avatar"`
 }
 
 // List returns the workspace's members, by name.
@@ -144,12 +146,15 @@ func Remove(ctx context.Context, actor *models.Actor, id int64) (*models.User, e
 
 // ProfileOf returns the actor's own profile in their workspace.
 func ProfileOf(ctx context.Context, actor *models.Actor) (Profile, error) {
-	return db.Table("workspace_members").
+	profile, err := db.Table("workspace_members").
 		Join("users", "users.id", "=", "workspace_members.user_id").
 		WhereEq("workspace_members.workspace_id", actor.WorkspaceID).
 		WhereEq("workspace_members.user_id", actor.UserID).
-		Select("users.name", "users.email", "workspace_members.title", "workspace_members.status").
+		Select("users.name", "users.email", "workspace_members.title", "workspace_members.status", "users.avatar_path").
 		First[Profile](ctx)
+	profile.Avatar = models.AvatarVersion(profile.AvatarPath)
+
+	return profile, err
 }
 
 // UpdateProfile saves the actor's name, and their title and status in the

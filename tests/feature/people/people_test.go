@@ -145,13 +145,13 @@ func TestAPersonEditsTheirProfile(t *testing.T) {
 	bruno, member := tests.Member(t, client, ws, models.RoleMember)
 
 	client.ActingAs(&bruno).Get("/w/atlas/profile").AssertOK().AssertInertia("People/Profile").
-		AssertProp("profile", map[string]any{"name": bruno.Name, "email": bruno.Email, "title": "", "status": ""})
+		AssertProp("profile", map[string]any{"name": bruno.Name, "email": bruno.Email, "title": "", "status": "", "avatar": ""})
 
 	client.ActingAs(&bruno).From("/w/atlas/profile").Patch("/w/atlas/profile", url.Values{
 		"name": {"  Bruno   Lima "}, "title": {"Analista de frota"}, "status": {"Em reunião"},
 		"email": {"outro@fora.com"}, "role": {"admin"}, "workspace_id": {"99"}, "user_id": {"1"},
 	}).AssertOK().AssertFlash("success", "Perfil salvo").
-		AssertProp("profile", map[string]any{"name": "Bruno Lima", "email": bruno.Email, "title": "Analista de frota", "status": "Em reunião"})
+		AssertProp("profile", map[string]any{"name": "Bruno Lima", "email": bruno.Email, "title": "Analista de frota", "status": "Em reunião", "avatar": ""})
 
 	client.AssertDatabaseHas("users", db.Values{"id": bruno.ID, "name": "Bruno Lima", "email": bruno.Email})
 	client.AssertDatabaseHas("workspace_members", db.Values{"id": member.ID, "role": "member", "workspace_id": ws.ID})

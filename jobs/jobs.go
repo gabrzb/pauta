@@ -1,3 +1,9 @@
 package jobs
 
-var All = []any{}
+import "app/services/files"
+
+var All = []any{
+	files.DeleteAttachments{},
+	files.PurgeStaleUploads{},
+	files.ResizeAvatar{},
+}

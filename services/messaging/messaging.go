@@ -14,6 +14,7 @@ import (
 	"app/models"
 	"app/policies"
 	"app/services/conversations"
+	"app/services/files"
 )
 
 // Post is a message as its author writes it.
@@ -22,6 +23,8 @@ type Post struct {
 	ParentID *int64
 	// ClientID makes sending idempotent: the same one twice is one message.
 	ClientID *string
+	// AttachmentIDs are the actor's uploads in the conversation the message takes.
+	AttachmentIDs []int64
 }
 
 // Send posts in conversation convID, or in the thread of p.ParentID.
@@ -42,10 +45,16 @@ func Send(ctx context.Context, actor *models.Actor, convID int64, p Post) (*mode
 	if sent, err := sentBefore(ctx, actor, p.ClientID); sent != nil || err != nil {
 		return sent, err
 	}
+	if err := files.Check(ctx, actor, conv.ID, p.AttachmentIDs); err != nil {
+		return nil, err
+	}
 
 	msg := models.Message{ConversationID: conv.ID, UserID: actor.UserID, ParentID: p.ParentID, Body: p.Body, ClientID: p.ClientID}
 	err = db.Transaction(ctx, func(ctx context.Context) error {
 		if err := model.Create(ctx, &msg); err != nil {
+			return err
+		}
+		if err := files.Attach(ctx, actor, &msg, p.AttachmentIDs); err != nil {
 			return err
 		}
 		mentions, err := mention(ctx, actor, conv, &msg)
@@ -101,6 +110,9 @@ func Delete(ctx context.Context, actor *models.Actor, id int64) error {
 		}).
 		Update(ctx, db.Values{"deleted_at": date.Now(ctx)})
 	if err != nil {
+		return err
+	}
+	if err := files.Forget(ctx, msg.ID); err != nil {
 		return err
 	}
 

@@ -12,6 +12,8 @@ import (
 
 	"app/handlers/accessprofiles"
 	"app/handlers/archives"
+	"app/handlers/attachments"
+	"app/handlers/avatars"
 	"app/handlers/codes"
 	"app/handlers/conversationmembers"
 	"app/handlers/conversations"
@@ -31,6 +33,7 @@ import (
 	"app/handlers/savedmessages"
 	"app/handlers/sessions"
 	"app/handlers/sociallogin"
+	"app/handlers/uploads"
 	"app/handlers/verifications"
 	"app/handlers/workspaces"
 	"app/security"
@@ -94,10 +97,14 @@ func Web(route *routing.Router, cfg *config.Config) {
 			route.Inertia("/threads", "Messaging/Threads")
 			route.Inertia("/saved", "Messaging/Saved")
 			route.Inertia("/drafts", "Messaging/Drafts")
-			route.Inertia("/files", "Files/Index")
+			route.Get("/files", attachments.Index)
+			route.Get("/files/{id}", attachments.Show)
+			route.Post("/uploads", uploads.Store)
 			route.Inertia("/people", "People/Index")
 			route.Get("/profile", profile.Edit)
 			route.Patch("/profile", profile.Update)
+			route.Post("/profile/avatar", avatars.Store)
+			route.Get("/people/{user}/avatar", avatars.Show)
 			route.Inertia("/preferences", "Notifications/Preferences")
 
 			route.Prefix("/admin").Middleware(security.RequireAdmin{}).Group(func(route *routing.Router) {
