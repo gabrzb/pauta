@@ -5,11 +5,13 @@ package access
 import (
 	"context"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
 	"app/models"
+	"app/policies"
 )
 
 // EffectiveRole is the broadest of the member's own role and the profiles of
@@ -58,5 +60,55 @@ func Audit(ctx context.Context, actor *models.Actor, action, targetType string, 
 		TargetID:    targetID,
 		Data:        db.JSON[map[string]any]{V: data},
 		CreatedAt:   date.Now(ctx),
+	})
+}
+
+// Profiles returns the permissions the workspace gives each configurable role.
+func Profiles(ctx context.Context, actor *models.Actor) (map[models.Role]map[models.Permission]bool, error) {
+	if err := auth.AuthorizeFor(ctx, actor, policies.Administer()); err != nil {
+		return nil, err
+	}
+	rows, err := model.Query[models.RolePermission]().WhereEq("workspace_id", actor.WorkspaceID).Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	profiles := map[models.Role]map[models.Permission]bool{}
+	for _, role := range models.ConfigurableRoles {
+		profiles[role] = map[models.Permission]bool{}
+	}
+	for _, row := range rows {
+		profiles[row.Role][row.Permission] = row.Allowed
+	}
+
+	return profiles, nil
+}
+
+// SaveProfile sets the permissions of role to allowed, where a permission
+// left out is denied. Members with the role get them on their next request.
+func SaveProfile(ctx context.Context, actor *models.Actor, role models.Role, allowed map[models.Permission]bool) error {
+	if err := auth.AuthorizeFor(ctx, actor, policies.EditProfile(role)); err != nil {
+		return err
+	}
+
+	return db.Transaction(ctx, func(ctx context.Context) error {
+		changes := map[string]any{}
+		for _, perm := range models.Permissions {
+			n, err := model.Query[models.RolePermission]().
+				WhereEq("workspace_id", actor.WorkspaceID).WhereEq("role", role).WhereEq("permission", perm).
+				WhereNe("allowed", allowed[perm]).
+				Update(ctx, db.Values{"allowed": allowed[perm]})
+			if err != nil {
+				return err
+			}
+			if n > 0 {
+				changes[string(perm)] = allowed[perm]
+			}
+		}
+		if len(changes) == 0 {
+			return nil
+		}
+
+		return Audit(ctx, actor, "profile.updated", "role", 0, map[string]any{"role": role, "changes": changes})
 	})
 }

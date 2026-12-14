@@ -4,6 +4,7 @@ package policies
 
 import (
 	"context"
+	"slices"
 
 	"go.laravel.com/auth"
 
@@ -20,7 +21,23 @@ func Use(perm models.Permission) auth.Ability[models.Actor] {
 // Administer allows the admin area: members, groups, employees and profiles.
 func Administer() auth.Ability[models.Actor] {
 	return func(_ context.Context, actor *models.Actor) error {
-		return auth.Allow(actor.Role.Administers())
+		if !actor.Role.Administers() {
+			return auth.Deny("Só administradores acessam esta parte do workspace.")
+		}
+
+		return nil
+	}
+}
+
+// EditProfile allows setting the permissions of role. Only the configurable
+// roles have a profile to edit.
+func EditProfile(role models.Role) auth.Ability[models.Actor] {
+	return func(ctx context.Context, actor *models.Actor) error {
+		if !slices.Contains(models.ConfigurableRoles, role) {
+			return auth.DenyAsNotFound()
+		}
+
+		return Administer()(ctx, actor)
 	}
 }
 
@@ -38,6 +55,13 @@ func ChangeRole(target *models.WorkspaceMember, to models.Role) auth.Ability[mod
 
 // RemoveMember allows taking target out of the workspace.
 func RemoveMember(target *models.WorkspaceMember) auth.Ability[models.Actor] {
+	return func(_ context.Context, actor *models.Actor) error {
+		return manage(actor, target)
+	}
+}
+
+// ResetPassword allows e-mailing target a link to choose a new password.
+func ResetPassword(target *models.WorkspaceMember) auth.Ability[models.Actor] {
 	return func(_ context.Context, actor *models.Actor) error {
 		return manage(actor, target)
 	}

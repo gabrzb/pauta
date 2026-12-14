@@ -10,10 +10,14 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	"app/handlers/accessprofiles"
 	"app/handlers/codes"
 	"app/handlers/invites"
+	"app/handlers/memberpasswords"
+	"app/handlers/members"
 	"app/handlers/memberships"
 	"app/handlers/passwords"
+	"app/handlers/profile"
 	"app/handlers/registrations"
 	"app/handlers/sessions"
 	"app/handlers/sociallogin"
@@ -64,16 +68,22 @@ func Web(route *routing.Router, cfg *config.Config) {
 			route.Inertia("/rascunhos", "Messaging/Drafts")
 			route.Inertia("/arquivos", "Files/Index")
 			route.Inertia("/pessoas", "People/Index")
-			route.Inertia("/perfil", "People/Profile")
+			route.Get("/perfil", profile.Edit)
+			route.Patch("/perfil", profile.Update)
 			route.Inertia("/preferencias", "Notifications/Preferences")
 
 			route.Prefix("/admin").Middleware(security.RequireAdmin{}).Group(func(route *routing.Router) {
-				route.Inertia("/", "People/Members")
+				route.Get("/", members.Index)
+				route.Patch("/membros/{member}", members.Update)
+				route.Delete("/membros/{member}", members.Destroy)
+				route.Post("/membros/{member}/senha", memberpasswords.Store)
+				route.Post("/convites", invites.Store)
 				route.Inertia("/grupos", "Groups/Index")
 				route.Inertia("/grupos/novo", "Groups/Create")
 				route.Inertia("/grupos/{gid}", "Groups/Show")
 				route.Inertia("/funcionarios", "People/Employees")
-				route.Inertia("/perfis", "Access/Profiles")
+				route.Get("/perfis", accessprofiles.Index)
+				route.Put("/perfis/{role}", accessprofiles.Update)
 			})
 		})
 	})
