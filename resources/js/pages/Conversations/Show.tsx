@@ -26,7 +26,10 @@ export default function Show({ conversation: c, access, older = 0 }: Props) {
     const list = s.messages.filter((m) => m.convId === id && !m.parentId);
     const pinned = list.filter((m) => m.pinned);
 
-    useEffect(() => end.current?.scrollIntoView({ block: 'end' }), [list.length, id]);
+    // scrollIntoView returns a Promise in recent Chromium; React would call it as the effect's cleanup.
+    useEffect(() => {
+        end.current?.scrollIntoView({ block: 'end' });
+    }, [list.length, id]);
 
     if (access === 'denied' || !c)
         return (
