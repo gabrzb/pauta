@@ -2,7 +2,9 @@ package models
 
 import (
 	"context"
+	"path"
 	"strconv"
+	"strings"
 	"time"
 
 	"go.laravel.com/auth"
@@ -20,6 +22,7 @@ type User struct {
 	Provider        *social.Provider `json:"-"`
 	ProviderID      *string          `json:"-"`
 	SessionEpoch    int64            `json:"-" db:",default"`
+	AvatarPath      *string          `json:"-"`
 	CreatedAt       time.Time        `json:"created_at"`
 	UpdatedAt       time.Time        `json:"updated_at"`
 }
@@ -50,4 +53,14 @@ func (u User) MailAddress() mail.Address {
 
 func CurrentUser(ctx context.Context) *User {
 	return auth.User[User](ctx)
+}
+
+// AvatarVersion names the photo at avatarPath, so the URL of a new photo
+// changes and no browser shows the old one from its cache: empty without one.
+func AvatarVersion(avatarPath *string) string {
+	if avatarPath == nil {
+		return ""
+	}
+
+	return strings.TrimSuffix(path.Base(*avatarPath), path.Ext(*avatarPath))
 }

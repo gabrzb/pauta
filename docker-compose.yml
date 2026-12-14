@@ -50,7 +50,14 @@ services:
     minio-cors:
         image: cgr.dev/chainguard/minio-client:latest
         command:
-            ['admin', 'config', 'set', 'local', 'api', 'cors_allow_origin=http://localhost:8000,http://127.0.0.1:8000']
+            [
+                'admin',
+                'config',
+                'set',
+                'local',
+                'api',
+                'cors_allow_origin=http://localhost:8000,http://127.0.0.1:8000,http://127.0.0.1:8001',
+            ]
         environment:
             MC_HOST_local: http://pauta:pauta-secret@minio:9000
         depends_on:

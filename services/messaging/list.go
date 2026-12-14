@@ -10,6 +10,7 @@ import (
 
 	"app/models"
 	"app/services/conversations"
+	"app/services/files"
 )
 
 // PageSize is how many messages a conversation shows at a time.
@@ -18,16 +19,16 @@ const PageSize = 50
 // Item is a message as the frontend shows it. The body goes out raw, never
 // as HTML: the frontend renders the restricted Markdown itself.
 type Item struct {
-	ID          string     `json:"id"`
-	ConvID      string     `json:"convId"`
-	UserID      string     `json:"userId"`
-	ParentID    string     `json:"parentId,omitempty"`
-	TS          time.Time  `json:"ts"`
-	Text        string     `json:"text"`
-	Edited      bool       `json:"edited"`
-	Pinned      bool       `json:"pinned"`
-	Reactions   []Reaction `json:"reactions"`
-	Attachments []any      `json:"attachments"`
+	ID          string       `json:"id"`
+	ConvID      string       `json:"convId"`
+	UserID      string       `json:"userId"`
+	ParentID    string       `json:"parentId,omitempty"`
+	TS          time.Time    `json:"ts"`
+	Text        string       `json:"text"`
+	Edited      bool         `json:"edited"`
+	Pinned      bool         `json:"pinned"`
+	Reactions   []Reaction   `json:"reactions"`
+	Attachments []files.File `json:"attachments"`
 }
 
 type Reaction struct {
@@ -108,6 +109,10 @@ func describe(ctx context.Context, messages []models.Message) ([]Item, error) {
 	if err != nil {
 		return nil, err
 	}
+	attachments, err := files.ForMessages(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
 	reactions := map[int64][]Reaction{}
 	for _, r := range rows {
 		list := reactions[r.MessageID]
@@ -126,10 +131,13 @@ func describe(ctx context.Context, messages []models.Message) ([]Item, error) {
 		items[i] = Item{
 			ID: strconv.FormatInt(m.ID, 10), ConvID: strconv.FormatInt(m.ConversationID, 10), UserID: strconv.FormatInt(m.UserID, 10),
 			TS: m.CreatedAt, Text: m.Body, Edited: m.EditedAt != nil, Pinned: m.PinnedAt != nil,
-			Reactions: reactions[m.ID], Attachments: []any{},
+			Reactions: reactions[m.ID], Attachments: attachments[m.ID],
 		}
 		if items[i].Reactions == nil {
 			items[i].Reactions = []Reaction{}
+		}
+		if items[i].Attachments == nil {
+			items[i].Attachments = []files.File{}
 		}
 		if m.ParentID != nil {
 			items[i].ParentID = strconv.FormatInt(*m.ParentID, 10)

@@ -42,6 +42,9 @@ type Person struct {
 	Presence   string      `json:"presence"`
 	LastSeenAt *time.Time  `json:"lastSeenAt"`
 	Role       models.Role `json:"role"`
+	AvatarPath *string     `json:"-"`
+	// Avatar names the person's photo, empty when they have none.
+	Avatar string `json:"avatar"`
 }
 
 // Sidebar is what every workspace page lists: the actor's conversations, the
@@ -200,13 +203,14 @@ func peopleByID(ctx context.Context, workspaceID int64, ids []int64) ([]Person, 
 		WhereEq("workspace_members.workspace_id", workspaceID).WhereNull("workspace_members.removed_at").
 		WhereIn("workspace_members.user_id", uniqueIDs(ids)).
 		Select("users.id", "users.name", "users.email", "workspace_members.title", "workspace_members.status", "workspace_members.role",
-			"workspace_members.last_seen_at").
+			"workspace_members.last_seen_at", "users.avatar_path").
 		OrderBy("users.name").
 		Get[Person](ctx)
 	for i := range people {
 		people[i].Initials = models.Initials(people[i].Name)
 		people[i].Color = "#78716C"
 		people[i].Presence = "offline"
+		people[i].Avatar = models.AvatarVersion(people[i].AvatarPath)
 	}
 
 	return people, err

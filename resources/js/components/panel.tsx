@@ -57,11 +57,13 @@ function Thread({ id, onClose }: { id: string; onClose: () => void }) {
                 <div className="space-y-2 p-3">
                     <Composer
                         compact
+                        convId={root.convId}
                         draftKey={`thread:${id}`}
                         placeholder="Responder…"
+                        // The files go with the reply only: an upload belongs to one message.
                         onSubmit={(t, f) => (
                             act.send(root.convId, t, id, f),
-                            alsoSend && act.send(root.convId, t, undefined, f)
+                            alsoSend && t && act.send(root.convId, t, undefined)
                         )}
                     />
                     <label className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -200,7 +202,7 @@ function Details({ id, onClose }: { id: string; onClose: () => void }) {
                     <section>
                         <h3 className="mb-1 text-xs font-semibold text-muted-foreground">Arquivos · {files.length}</h3>
                         {files.map((f) => (
-                            <AttachmentCard key={f.name} a={f} />
+                            <AttachmentCard key={f.id} a={f} />
                         ))}
                     </section>
                 )}

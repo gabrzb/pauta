@@ -2,6 +2,7 @@
 package messages
 
 import (
+	"errors"
 	"strings"
 
 	"go.laravel.com/validation"
@@ -9,19 +10,22 @@ import (
 	"go.laravel.com/web"
 
 	"app/security"
+	"app/services/files"
 	"app/services/messaging"
 )
 
 type NewMessage struct {
-	Body     string  `json:"body"`
-	ParentID *int64  `json:"parent_id"`
-	ClientID *string `json:"client_id"`
+	Body          string  `json:"body"`
+	ParentID      *int64  `json:"parent_id"`
+	ClientID      *string `json:"client_id"`
+	AttachmentIDs []int64 `json:"attachment_ids"`
 }
 
 func (f *NewMessage) Rules() validation.Rules {
 	return validation.For(f,
-		rule.Field(&f.Body, rule.Required, rule.Max(4000)),
+		rule.Field(&f.Body, rule.When(len(f.AttachmentIDs) == 0, rule.Required), rule.Max(4000)),
 		rule.Field(&f.ClientID, rule.Max(64)),
+		rule.Field(&f.AttachmentIDs, rule.Max(10)),
 	)
 }
 
@@ -43,9 +47,12 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	_, err = messaging.Send(r, security.CurrentActor(r), id, messaging.Post{
-		Body: strings.TrimSpace(form.Body), ParentID: form.ParentID, ClientID: form.ClientID,
+		Body: strings.TrimSpace(form.Body), ParentID: form.ParentID, ClientID: form.ClientID, AttachmentIDs: form.AttachmentIDs,
 	})
-	if err != nil {
+	switch {
+	case errors.Is(err, files.ErrTooLarge), errors.Is(err, files.ErrForbidden), errors.Is(err, files.ErrRejected):
+		return web.Invalid("attachment_ids", err.Error())
+	case err != nil:
 		return web.Fail(err)
 	}
 

@@ -3,6 +3,7 @@ package security
 
 import (
 	"crypto/rand"
+	"net/url"
 	"strings"
 
 	"go.laravel.com/config"
@@ -20,7 +21,7 @@ func (Headers) Handle(r *web.Request, next web.Next) *web.Response {
 	res := next(r.WithContext(vite.WithCSPNonce(r.Context(), nonce)))
 
 	cfg := config.From(r)
-	res.Header.Set("Content-Security-Policy", policy(nonce, cfg.App.Env == config.Local, websocket(cfg)))
+	res.Header.Set("Content-Security-Policy", policy(nonce, cfg.App.Env == config.Local, websocket(cfg), bucket(cfg)))
 	res.Header.Set("X-Content-Type-Options", "nosniff")
 	res.Header.Set("X-Frame-Options", "DENY")
 	res.Header.Set("Referrer-Policy", "strict-origin-when-cross-origin")
@@ -38,7 +39,28 @@ func websocket(cfg *config.Config) string {
 	return " " + strings.Replace(conn.URL, "http", "ws", 1)
 }
 
-func policy(nonce string, local bool, websocket string) string {
+// bucket is the origin of the S3 bucket the browser uploads attachments to
+// and loads photos from, when the default disk is one.
+func bucket(cfg *config.Config) string {
+	disk, ok := cfg.Filesystems.Disks[cfg.Filesystems.Default].(config.S3Disk)
+	switch {
+	case !ok:
+		return ""
+	case disk.Endpoint == "":
+		return " https://*.amazonaws.com"
+	}
+	endpoint, err := url.Parse(disk.Endpoint)
+	if err != nil {
+		return ""
+	}
+	if !disk.PathStyle {
+		endpoint.Host = disk.Bucket + "." + endpoint.Host
+	}
+
+	return " " + endpoint.Scheme + "://" + endpoint.Host
+}
+
+func policy(nonce string, local bool, websocket, bucket string) string {
 	// In local development Vite serves scripts, styles, and fonts from its own port and pushes updates over a websocket...
 	dev := ""
 	if local {
@@ -49,9 +71,9 @@ func policy(nonce string, local bool, websocket string) string {
 		"default-src 'self'",
 		"script-src 'nonce-" + nonce + "' 'strict-dynamic'",
 		"style-src 'self' 'unsafe-inline'" + dev,
-		"img-src 'self' data: blob:" + dev,
+		"img-src 'self' data: blob:" + bucket + dev,
 		"font-src 'self' data:" + dev,
-		"connect-src 'self'" + websocket + dev,
+		"connect-src 'self'" + websocket + bucket + dev,
 		"object-src 'none'",
 		"base-uri 'none'",
 		"form-action 'self'",
