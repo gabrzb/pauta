@@ -3,6 +3,8 @@
 package employees
 
 import (
+	"fmt"
+
 	"go.laravel.com/inertia"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
@@ -36,20 +38,26 @@ func Index(r *web.Request) *web.Response {
 	return inertia.Render("People/Employees", inertia.Props{"employees": list, "groups": all})
 }
 
-// Store adds the lines it can and reports the others; the codes reach the
-// page once, as flash, and are never readable again. The page's codes sheet
-// is the confirmation, so no toast covers it.
+// Store adds the lines it can and reports the others. The codes go only to
+// each person's e-mail: whoever reads a code can take the account.
 func Store(r *web.Request) *web.Response {
 	form, err := r.Validate[NewEmployees]()
 	if err != nil {
 		return web.Fail(err)
 	}
-	issued, failed, err := people.AddEmployees(r, security.CurrentActor(r), form.GroupID, form.Lines)
+	added, failed, err := people.AddEmployees(r, security.CurrentActor(r), form.GroupID, form.Lines)
 	if err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "codes", issued)
+	inertia.Flash(r, "added", added)
 	inertia.Flash(r, "lineErrors", failed)
+	switch len(added) {
+	case 0:
+	case 1:
+		inertia.Flash(r, "success", "Código de acesso enviado para "+added[0])
+	default:
+		inertia.Flash(r, "success", fmt.Sprintf("%d códigos de acesso enviados por e-mail", len(added)))
+	}
 
 	return web.Back()
 }

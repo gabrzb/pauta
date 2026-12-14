@@ -34,9 +34,8 @@ var (
 )
 
 // IssueAccessCode gives the member a new AT-XXXXX code, voiding the one they
-// had, and returns it: this is the only time it exists in clear. via is
-// "email" or "impresso".
-func IssueAccessCode(ctx context.Context, workspaceID, userID int64, via string) (string, error) {
+// had, and returns it, to be e-mailed: this is the only time it exists in clear.
+func IssueAccessCode(ctx context.Context, workspaceID, userID int64) (string, error) {
 	return db.TransactionValue(ctx, func(ctx context.Context) (string, error) {
 		now := date.Now(ctx)
 		if err := VoidAccessCodes(ctx, workspaceID, userID); err != nil {
@@ -55,7 +54,7 @@ func IssueAccessCode(ctx context.Context, workspaceID, userID int64, via string)
 			if taken {
 				continue
 			}
-			row := models.AccessCode{WorkspaceID: workspaceID, UserID: userID, CodeHash: hashed, SentVia: via, ExpiresAt: now.Add(AccessCodeLifetime), CreatedAt: now}
+			row := models.AccessCode{WorkspaceID: workspaceID, UserID: userID, CodeHash: hashed, ExpiresAt: now.Add(AccessCodeLifetime), CreatedAt: now}
 
 			return code, model.Create(ctx, &row)
 		}
@@ -79,8 +78,9 @@ func FindAccessCode(ctx context.Context, raw string) (*models.AccessCode, error)
 	return findAccessCode(ctx, raw, false)
 }
 
-// RedeemAccessCode spends the code raw names, as FindAccessCode finds it, and
-// marks its member as having come in.
+// RedeemAccessCode spends the code raw names, as FindAccessCode finds it,
+// admits its member to the workspace and marks their e-mail verified: the code
+// reached them there.
 func RedeemAccessCode(ctx context.Context, raw string) (*models.AccessCode, error) {
 	return db.TransactionValue(ctx, func(ctx context.Context) (*models.AccessCode, error) {
 		row, err := findAccessCode(ctx, raw, true)
@@ -90,9 +90,13 @@ func RedeemAccessCode(ctx context.Context, raw string) (*models.AccessCode, erro
 		if err := model.Update(ctx, row, db.Values{"used_at": date.Now(ctx)}); err != nil {
 			return nil, err
 		}
-		_, err = models.UnblockedMembers().
+		if _, err := models.ActiveMembers().
 			WhereEq("workspace_id", row.WorkspaceID).WhereEq("user_id", row.UserID).WhereEq("access_state", models.AccessWaiting).
-			Update(ctx, db.Values{"access_state": models.AccessActive})
+			Update(ctx, db.Values{"access_state": models.AccessActive}); err != nil {
+			return nil, err
+		}
+		_, err = model.Query[models.User]().WhereEq("id", row.UserID).WhereNull("email_verified_at").
+			Update(ctx, db.Values{"email_verified_at": date.Now(ctx)})
 
 		return row, err
 	})
@@ -118,7 +122,7 @@ func findAccessCode(ctx context.Context, raw string, lock bool) (*models.AccessC
 	if err != nil {
 		return nil, err
 	}
-	usable, err := models.UnblockedMembers().WhereEq("workspace_id", row.WorkspaceID).WhereEq("user_id", row.UserID).Exists(ctx)
+	usable, err := models.ActiveMembers().WhereNe("access_state", models.AccessBlocked).WhereEq("workspace_id", row.WorkspaceID).WhereEq("user_id", row.UserID).Exists(ctx)
 	if err != nil {
 		return nil, err
 	}

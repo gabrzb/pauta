@@ -16,6 +16,7 @@ import (
 	"app/handlers/attachments"
 	"app/handlers/avatars"
 	"app/handlers/codelogins"
+	"app/handlers/codepasswords"
 	"app/handlers/codepreviews"
 	"app/handlers/codes"
 	"app/handlers/conversationmembers"
@@ -61,6 +62,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/login/code", codelogins.Create).WithHead(head.Head{Title: "Entrar com código de acesso"})
 		route.Post("/login/code", codelogins.Store)
 		route.Post("/login/code/preview", codepreviews.Store)
+		route.Get("/login/code/password", codepasswords.Create).WithHead(head.Head{Title: "Crie sua senha"})
+		route.Post("/login/code/password", codepasswords.Store)
 		route.Inertia("/signup", "Auth/Signup").WithHead(head.Head{Title: "Criar sua conta"})
 		route.Post("/signup", registrations.Store).Middleware(middleware.ThrottlePerMinute(5).WithBucket("signup"))
 		route.Get("/verify", verifications.Show).WithHead(head.Head{Title: "Confira seu e-mail"})

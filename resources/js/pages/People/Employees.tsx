@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { router, usePage } from '@inertiajs/react';
 import {
     Ban,
@@ -7,12 +6,10 @@ import {
     CircleAlert,
     Clock4,
     ClockAlert,
-    Copy,
     HardHat,
     KeyRound,
     MoreHorizontal,
     Plus,
-    Printer,
     RefreshCw,
     Search,
     Trash2,
@@ -20,7 +17,6 @@ import {
     User as UserIcon,
     UserPlus,
 } from 'lucide-react';
-import { toast } from 'sonner';
 import { Avatar, EmptyState } from '@/components/chat';
 import type { Group } from '@/components/groups';
 import { Button } from '@/components/ui/button';
@@ -55,19 +51,13 @@ interface Employee {
     user_id: number;
     name: string;
     employee_number: string | null;
-    contact_email: string | null;
+    email: string;
     access_state: Access;
     blocked_at: string | null;
     group_id: number | null;
     group_name: string | null;
     code_sent_at: string | null;
     code_expires_at: string | null;
-}
-
-interface Code {
-    name: string;
-    code: string;
-    emailed: boolean;
 }
 
 interface LineError {
@@ -130,7 +120,12 @@ function AddEmployees({
         [paste],
     );
     const list = mode === 'um' ? rows.filter((r) => r.name.trim()) : parsed;
-    const bad = list.filter((r) => r.name.trim().split(/\s+/).length < 2 || !/^\d{4,6}$/.test(r.employee_number));
+    const bad = list.filter(
+        (r) =>
+            r.name.trim().split(/\s+/).length < 2 ||
+            !/^\d{4,6}$/.test(r.employee_number) ||
+            !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(r.email.trim()),
+    );
     const reset = () => (setRows([blank()]), setPaste(''));
     const setRow = (i: number, p: Partial<Line>) => setRows(rows.map((r, k) => (k === i ? { ...r, ...p } : r)));
     const submit = () =>
@@ -142,7 +137,9 @@ function AddEmployees({
                 onStart: () => setBusy(true),
                 onFinish: () => setBusy(false),
                 onSuccess: (page) => {
-                    if (!(page.flash.lineErrors as LineError[] | undefined)?.length) reset();
+                    if ((page.flash.lineErrors as LineError[] | undefined)?.length) return;
+                    reset();
+                    onOpenChange(false);
                 },
             },
         );
@@ -152,7 +149,10 @@ function AddEmployees({
             <SheetContent className="w-full gap-0 p-0 sm:max-w-md">
                 <SheetHeader className="border-b p-5">
                     <SheetTitle>Adicionar funcionários</SheetTitle>
-                    <SheetDescription>Entram com perfil Só mensagens. Não precisam de e-mail.</SheetDescription>
+                    <SheetDescription>
+                        Entram com perfil Só mensagens. Cada pessoa recebe um código no próprio e-mail e cria a senha no
+                        primeiro acesso.
+                    </SheetDescription>
                 </SheetHeader>
                 <div className="flex-1 space-y-4 overflow-y-auto p-5">
                     <div role="tablist" className="grid grid-cols-2 rounded-lg bg-muted p-0.5">
@@ -217,7 +217,7 @@ function AddEmployees({
                                     </div>
                                     <div className="space-y-1">
                                         <Label htmlFor={`e${i}`} className="text-xs">
-                                            E-mail para receber o código
+                                            E-mail da pessoa
                                         </Label>
                                         <Input
                                             id={`e${i}`}
@@ -226,11 +226,10 @@ function AddEmployees({
                                             value={r.email}
                                             onChange={(e) => setRow(i, { email: e.target.value })}
                                         />
-                                        {!r.email && (
-                                            <p className="text-[11px] text-muted-foreground">
-                                                Sem e-mail? Deixe vazio e entregue o código impresso.
-                                            </p>
-                                        )}
+                                        <p className="text-[11px] text-muted-foreground">
+                                            O código chega aqui. Depois a pessoa entra com este e-mail e a senha que
+                                            criar.
+                                        </p>
                                     </div>
                                 </fieldset>
                             ))}
@@ -249,7 +248,9 @@ function AddEmployees({
                                 id="cola"
                                 rows={7}
                                 className="font-mono text-xs"
-                                placeholder={'Roberto Nunes; 20431; roberto@email.com\nAline Costa; 20311;'}
+                                placeholder={
+                                    'Roberto Nunes; 20431; roberto@email.com\nAline Costa; 20311; aline@email.com'
+                                }
                                 value={paste}
                                 onChange={(e) => setPaste(e.target.value)}
                             />
@@ -276,8 +277,8 @@ function AddEmployees({
                     {bad.length > 0 && list.length > 0 && (
                         <p role="alert" className="flex gap-1.5 text-xs text-destructive">
                             <CircleAlert className="mt-px size-3.5 shrink-0" />
-                            Confira {bad.map((b) => b.name || 'linha sem nome').join(', ')}: precisa de nome e sobrenome
-                            e matrícula de 4 a 6 dígitos.
+                            Confira {bad.map((b) => b.name || 'linha sem nome').join(', ')}: precisa de nome e
+                            sobrenome, matrícula de 4 a 6 dígitos e e-mail.
                         </p>
                     )}
                     {errors.lines && (
@@ -304,7 +305,7 @@ function AddEmployees({
                     </Button>
                     <Button disabled={!list.length || bad.length > 0 || busy} onClick={submit}>
                         <KeyRound />
-                        Gerar {list.length || ''} {list.length === 1 ? 'código' : 'códigos'} de acesso
+                        Enviar {list.length || ''} {list.length === 1 ? 'código' : 'códigos'} por e-mail
                     </Button>
                 </SheetFooter>
             </SheetContent>
@@ -312,102 +313,14 @@ function AddEmployees({
     );
 }
 
-function Codes({ codes, skipped, onClose }: { codes: Code[] | null; skipped: LineError[]; onClose: () => void }) {
-    const { workspace } = useWorkspace();
-    const login = `${location.origin}/login/code`;
-    return (
-        <>
-            <Sheet open={!!codes} onOpenChange={(v) => !v && onClose()}>
-                <SheetContent className="w-full gap-0 p-0 sm:max-w-md">
-                    <SheetHeader className="border-b p-5">
-                        <SheetTitle>Códigos de acesso gerados</SheetTitle>
-                        <SheetDescription>
-                            Envie por e-mail ou imprima e entregue. Cada código vale por 7 dias e só funciona uma vez.
-                            Ele não aparece de novo depois que você fechar.
-                        </SheetDescription>
-                    </SheetHeader>
-                    <ul className="flex-1 space-y-2 overflow-y-auto p-5">
-                        {skipped.length > 0 && (
-                            <li role="alert" className="space-y-1 rounded-md border border-destructive/40 p-3 text-xs">
-                                <p className="font-semibold text-destructive">Estas linhas não foram adicionadas:</p>
-                                {skipped.map((e) => (
-                                    <p key={e.line}>
-                                        Linha {e.line} ({e.name || 'sem nome'}): {e.message}
-                                    </p>
-                                ))}
-                            </li>
-                        )}
-                        {codes?.map((c) => (
-                            <li key={c.code} className="flex items-center gap-3 rounded-lg border bg-card p-3">
-                                <span className="flex-1">
-                                    <span className="block font-semibold">{c.name}</span>
-                                    {c.emailed && (
-                                        <span className="text-xs text-muted-foreground">Enviado por e-mail</span>
-                                    )}
-                                </span>
-                                <code className="rounded bg-muted px-2 py-1 font-mono text-sm font-bold tracking-wider">
-                                    {c.code}
-                                </code>
-                                <Button
-                                    variant="ghost"
-                                    size="icon-sm"
-                                    aria-label={`Copiar código de ${c.name}`}
-                                    onClick={() => (navigator.clipboard?.writeText(c.code), toast('Código copiado'))}
-                                >
-                                    <Copy />
-                                </Button>
-                            </li>
-                        ))}
-                    </ul>
-                    <SheetFooter className="flex-row justify-end gap-2 border-t p-4">
-                        <Button variant="outline" onClick={() => print()}>
-                            <Printer />
-                            Imprimir
-                        </Button>
-                        <Button onClick={onClose}>Concluir</Button>
-                    </SheetFooter>
-                </SheetContent>
-            </Sheet>
-            {codes &&
-                createPortal(
-                    <div id="print-codes" className="hidden text-black print:block">
-                        {codes.map((c) => (
-                            <section key={c.code} className="break-inside-avoid border-b border-dashed py-6">
-                                <p className="text-lg font-bold">{c.name}</p>
-                                <p>Seu código de acesso à {workspace.name} na Pauta:</p>
-                                <p className="my-2 font-mono text-3xl font-bold tracking-widest">{c.code}</p>
-                                <p>
-                                    Entre em <strong>{login}</strong> e digite o código. Ele vale por 7 dias e só
-                                    funciona uma vez.
-                                </p>
-                            </section>
-                        ))}
-                    </div>,
-                    document.body,
-                )}
-        </>
-    );
-}
-
 export default function Employees({ employees, groups }: { employees: Employee[]; groups: Group[] }) {
     const { ws } = useWorkspace();
-    const { flash } = usePage();
     const [open, setOpen] = useState(false);
     const [sheet, setSheet] = useState(false);
-    const [codes, setCodes] = useState<Code[] | null>(null);
-    const [skipped, setSkipped] = useState<LineError[]>([]);
     const [q, setQ] = useState('');
     const [status, setStatus] = useState<'todos' | Access>('todos');
     const [group, setGroup] = useState('todos');
     const [blocking, setBlocking] = useState<Employee | null>(null);
-
-    useEffect(() => {
-        const fresh = flash.codes as Code[] | undefined;
-        if (!fresh?.length) return;
-        setCodes(fresh);
-        setSkipped((flash.lineErrors as LineError[] | undefined) ?? []);
-        setOpen(false);
-    }, [flash]);
 
     const list = employees.filter(
         (u) =>
@@ -417,7 +330,7 @@ export default function Employees({ employees, groups }: { employees: Employee[]
     );
     const count = (k: Access) => employees.filter((u) => u.access_state === k).length;
     const path = (u: Employee) => `/w/${ws}/admin/employees/${u.id}`;
-    const newCode = (u: Employee, send: boolean) => router.post(`${path(u)}/codes`, { send }, { preserveScroll: true });
+    const newCode = (u: Employee) => router.post(`${path(u)}/codes`, {}, { preserveScroll: true });
     const add = (planilha: boolean) => (setSheet(planilha), setOpen(true));
 
     return (
@@ -528,7 +441,7 @@ export default function Employees({ employees, groups }: { employees: Employee[]
                                                     initials: initials(u.name),
                                                     color: '#78716C',
                                                     title: 'Funcionário',
-                                                    email: u.contact_email ?? '',
+                                                    email: u.email,
                                                     presence: 'offline',
                                                     lastSeen: '',
                                                 }}
@@ -554,7 +467,7 @@ export default function Employees({ employees, groups }: { employees: Employee[]
                                     <td className="pr-3 text-right">
                                         <span className="inline-flex items-center gap-1">
                                             {(u.access_state === 'aguardando' || u.access_state === 'expirado') && (
-                                                <Button size="xs" variant="outline" onClick={() => newCode(u, true)}>
+                                                <Button size="xs" variant="outline" onClick={() => newCode(u)}>
                                                     <RefreshCw />
                                                     Reenviar código
                                                 </Button>
@@ -583,12 +496,6 @@ export default function Employees({ employees, groups }: { employees: Employee[]
                                                     <MoreHorizontal />
                                                 </DropdownMenuTrigger>
                                                 <DropdownMenuContent align="end" className="w-52">
-                                                    {u.access_state !== 'bloqueado' && (
-                                                        <DropdownMenuItem onClick={() => newCode(u, false)}>
-                                                            <KeyRound />
-                                                            Gerar novo código
-                                                        </DropdownMenuItem>
-                                                    )}
                                                     <DropdownMenuItem
                                                         onClick={() =>
                                                             router.patch(
@@ -634,7 +541,7 @@ export default function Employees({ employees, groups }: { employees: Employee[]
                 )}
             </div>
             <AddEmployees open={open} onOpenChange={setOpen} sheet={sheet} groups={groups} />
-            <Codes codes={codes} skipped={skipped} onClose={() => setCodes(null)} />
+
             <AlertDialog open={!!blocking} onOpenChange={(o) => !o && setBlocking(null)}>
                 <AlertDialogContent>
                     <AlertDialogHeader>

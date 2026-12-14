@@ -75,19 +75,20 @@ func ForUser(ctx context.Context, userID int64) ([]models.Workspace, error) {
 		Join("workspace_members", "workspace_members.workspace_id", "=", "id").
 		WhereEq("workspace_members.user_id", userID).
 		WhereNull("workspace_members.removed_at").
+		WhereEq("workspace_members.access_state", models.AccessActive).
 		OrderBy("workspace_members.id").
 		Get(ctx)
 }
 
 // Membership finds the workspace slug names, and userID's membership in it.
 // It fails with a not-found error when either is missing, or the member is
-// removed or blocked, so a stranger can't tell a workspace exists.
+// removed, blocked or hasn't redeemed their access code yet, so a stranger can't tell a workspace exists.
 func Membership(ctx context.Context, slug string, userID int64) (*models.Workspace, *models.WorkspaceMember, error) {
 	ws, err := model.Query[models.Workspace]().WhereEq("slug", slug).First(ctx)
 	if err != nil {
 		return nil, nil, err
 	}
-	member, err := models.UnblockedMembers().WhereEq("workspace_id", ws.ID).WhereEq("user_id", userID).First(ctx)
+	member, err := models.AdmittedMembers().WhereEq("workspace_id", ws.ID).WhereEq("user_id", userID).First(ctx)
 	if err != nil {
 		return nil, nil, err
 	}

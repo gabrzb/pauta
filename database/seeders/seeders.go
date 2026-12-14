@@ -33,8 +33,8 @@ func database(ctx context.Context) error {
 	return employees(ctx, ws, &user)
 }
 
-// employees adds the prototype's field team; their codes go nowhere, so an
-// admin generates a new one to try the code login.
+// employees adds the prototype's field team. Their codes land in Mailpit:
+// open one to try the first access.
 func employees(ctx context.Context, ws *models.Workspace, owner *models.User) error {
 	_, member, err := workspaces.Membership(ctx, ws.Slug, owner.ID)
 	if err != nil {
@@ -45,9 +45,9 @@ func employees(ctx context.Context, ws *models.Workspace, owner *models.User) er
 		return err
 	}
 	_, _, err = people.AddEmployees(ctx, actor, 0, []people.NewEmployee{
-		{Name: "Roberto Nunes", EmployeeNumber: "20431"},
-		{Name: "Aline Costa", EmployeeNumber: "20311"},
-		{Name: "Diego Martins", EmployeeNumber: "19554"},
+		{Name: "Roberto Nunes", EmployeeNumber: "20431", Email: "roberto.nunes@example.com"},
+		{Name: "Aline Costa", EmployeeNumber: "20311", Email: "aline.costa@example.com"},
+		{Name: "Diego Martins", EmployeeNumber: "19554", Email: "diego.martins@example.com"},
 		{Name: "Lucas Araújo", EmployeeNumber: "20902", Email: "lucas.araujo@example.com"},
 	})
 

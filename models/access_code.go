@@ -8,7 +8,6 @@ type AccessCode struct {
 	WorkspaceID int64      `json:"workspace_id"`
 	UserID      int64      `json:"user_id"`
 	CodeHash    string     `json:"-"`
-	SentVia     string     `json:"sent_via"`
 	ExpiresAt   time.Time  `json:"expires_at"`
 	UsedAt      *time.Time `json:"used_at"`
 	CreatedAt   time.Time  `json:"created_at"`

@@ -1,4 +1,4 @@
-// Package employeecodes gives an employee a new AT-XXXXX code.
+// Package employeecodes e-mails an employee a new AT-XXXXX code.
 package employeecodes
 
 import (
@@ -9,29 +9,16 @@ import (
 	"app/services/people"
 )
 
-type NewCode struct {
-	// Send e-mails the code ("Reenviar código"); otherwise the admin sees it ("Gerar novo código").
-	Send bool `json:"send"`
-}
-
 func Store(r *web.Request) *web.Response {
 	id, err := r.PathInt("member")
 	if err != nil {
 		return web.Fail(err)
 	}
-	form, err := r.Validate[NewCode]()
+	user, err := people.NewCode(r, security.CurrentActor(r), id)
 	if err != nil {
 		return web.Fail(err)
 	}
-	code, err := people.NewCode(r, security.CurrentActor(r), id, form.Send)
-	if err != nil {
-		return web.Fail(err)
-	}
-	if code.Emailed {
-		inertia.Flash(r, "toast", "Novo código enviado para "+code.Name)
-	} else {
-		inertia.Flash(r, "codes", []people.IssuedCode{code})
-	}
+	inertia.Flash(r, "toast", "Novo código enviado para "+user.Name)
 
 	return web.Back()
 }
