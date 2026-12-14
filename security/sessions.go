@@ -19,6 +19,7 @@ import (
 const (
 	epochKey     = "auth.epoch"
 	pendingKey   = "auth.pending"
+	setupKey     = "auth.setup"
 	rememberKey  = "auth.remember" // the checkbox, kept across the OAuth round-trip
 	intendedKey  = "url.intended"  // where auth.Authenticate keeps the page a guest asked for
 	deviceCookie = "pauta_device"
@@ -63,7 +64,7 @@ func LogIn(r *web.Request, user *models.User, remember bool) error {
 	if err := auth.Login(r, user, remember); err != nil {
 		return err
 	}
-	r.Session().Forget(pendingKey)
+	r.Session().Forget(pendingKey, setupKey)
 	StoreSessionEpoch(r, user.SessionEpoch)
 
 	return nil
@@ -105,6 +106,25 @@ func PendingLogin(r *web.Request) (Pending, bool) {
 	pending, ok := r.Session().Value[Pending](pendingKey)
 
 	return pending, ok && pending.Email != ""
+}
+
+// PasswordSetup is a code login whose account has no password yet: the
+// person chooses one before getting in. It lives only in this session.
+type PasswordSetup struct {
+	UserID    int64  `json:"user_id"`
+	Workspace string `json:"workspace"`
+}
+
+// StartPasswordSetup begins the password step after a spent access code.
+func StartPasswordSetup(r *web.Request, setup PasswordSetup) {
+	r.Session().Regenerate()
+	r.Session().Put(setupKey, setup)
+}
+
+func PendingPasswordSetup(r *web.Request) (PasswordSetup, bool) {
+	setup, ok := r.Session().Value[PasswordSetup](setupKey)
+
+	return setup, ok && setup.UserID != 0
 }
 
 // RememberThroughRedirect keeps the login form's checkbox while the browser

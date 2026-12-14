@@ -91,11 +91,17 @@ func Message(t testing.TB, client *laraveltest.Client, conv models.Conversation,
 }
 
 // Employees adds lines as employees of the workspace slug through the
-// Funcionários form, acting as admin, and returns the codes the page showed.
-func Employees(t testing.TB, client *laraveltest.Client, admin *models.User, slug string, groupID int64, lines ...people.NewEmployee) []people.IssuedCode {
+// Funcionários form, acting as admin, and returns the codes e-mailed to them,
+// in order.
+func Employees(t testing.TB, client *laraveltest.Client, emails *mailtest.Fake, admin *models.User, slug string, groupID int64, lines ...people.NewEmployee) []string {
 	t.Helper()
 	page := "/w/" + slug + "/admin/employees"
+	before := len(emails.Queued[mails.AccessCode]())
+	client.ActingAs(admin).From(page).PostJSON(page, map[string]any{"group_id": groupID, "lines": lines}).AssertOK()
+	codes := []string{}
+	for _, m := range emails.Queued[mails.AccessCode]()[before:] {
+		codes = append(codes, m.Mailable.Code)
+	}
 
-	return client.ActingAs(admin).From(page).PostJSON(page, map[string]any{"group_id": groupID, "lines": lines}).
-		AssertOK().Flash[[]people.IssuedCode]("codes")
+	return codes
 }

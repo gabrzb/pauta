@@ -6,6 +6,7 @@ import (
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+	"go.laravel.com/mailtest"
 	"go.laravel.com/model"
 
 	"app/database/factories"
@@ -19,7 +20,7 @@ func TestAccessCodesCantBeGuessedOverAndOver(t *testing.T) {
 	client := tests.New(t)
 	ana := client.Create(factories.User)
 	tests.Workspace(t, client, &ana, "Atlas")
-	code := tests.Employees(t, client, &ana, "atlas", 0, people.NewEmployee{Name: "Roberto Nunes", EmployeeNumber: "20431"})[0].Code
+	code := tests.Employees(t, client, mailtest.New(client), &ana, "atlas", 0, people.NewEmployee{Name: "Roberto Nunes", EmployeeNumber: "20431", Email: "roberto@gmail.com"})[0]
 	guesser := client.NewBrowser().From("/login/code")
 
 	for i := range 10 {
@@ -39,9 +40,9 @@ func TestABlockedOrRemovedEmployeesCodeLetsNobodyIn(t *testing.T) {
 	client := tests.New(t)
 	ana := client.Create(factories.User)
 	ws := tests.Workspace(t, client, &ana, "Atlas")
-	codes := tests.Employees(t, client, &ana, "atlas", 0,
-		people.NewEmployee{Name: "Diego Martins", EmployeeNumber: "19554"},
-		people.NewEmployee{Name: "Sandro Reis", EmployeeNumber: "20120"})
+	codes := tests.Employees(t, client, mailtest.New(client), &ana, "atlas", 0,
+		people.NewEmployee{Name: "Diego Martins", EmployeeNumber: "19554", Email: "diego@gmail.com"},
+		people.NewEmployee{Name: "Sandro Reis", EmployeeNumber: "20120", Email: "sandro@gmail.com"})
 	// Set straight in the table, so the codes stay pending: the login itself has to check.
 	if _, err := model.Query[models.WorkspaceMember]().WhereEq("workspace_id", ws.ID).WhereEq("employee_number", "19554").
 		Update(client.Context(), db.Values{"access_state": models.AccessBlocked}); err != nil {
@@ -54,8 +55,8 @@ func TestABlockedOrRemovedEmployeesCodeLetsNobodyIn(t *testing.T) {
 
 	for _, c := range codes {
 		browser := client.NewBrowser().From("/login/code")
-		browser.PostJSON("/login/code/preview", map[string]string{"code": c.Code}).AssertInvalidMessage("code", codelogins.InvalidMessage)
-		browser.PostJSON("/login/code", map[string]string{"code": c.Code}).AssertInvalidMessage("code", codelogins.InvalidMessage).AssertGuest()
+		browser.PostJSON("/login/code/preview", map[string]string{"code": c}).AssertInvalidMessage("code", codelogins.InvalidMessage)
+		browser.PostJSON("/login/code", map[string]string{"code": c}).AssertInvalidMessage("code", codelogins.InvalidMessage).AssertGuest()
 	}
 }
 
@@ -63,7 +64,8 @@ func TestABlockedEmployeeLosesTheirChannelsAtOnce(t *testing.T) {
 	client := tests.New(t, withReverb)
 	ana := client.Create(factories.User)
 	ws := tests.Workspace(t, client, &ana, "Atlas")
-	tests.Employees(t, client, &ana, "atlas", 0, people.NewEmployee{Name: "Diego Martins", EmployeeNumber: "19554"})
+	code := tests.Employees(t, client, mailtest.New(client), &ana, "atlas", 0, people.NewEmployee{Name: "Diego Martins", EmployeeNumber: "19554", Email: "diego@gmail.com"})[0]
+	client.NewBrowser().PostJSON("/login/code", map[string]string{"code": code})
 	member, err := model.Query[models.WorkspaceMember]().WhereEq("employee_number", "19554").First(client.Context())
 	if err != nil {
 		t.Fatal(err)
@@ -90,12 +92,13 @@ func TestEmployeeActionsStayInTheAdminsWorkspace(t *testing.T) {
 	carla, carlaMember := tests.Member(t, client, ws, models.RoleMember)
 	bruno := client.Create(factories.User)
 	tests.Workspace(t, client, &bruno, "Feira")
-	tests.Employees(t, client, &bruno, "feira", 0, people.NewEmployee{Name: "Lucas Araújo", EmployeeNumber: "20902"})
+	emails := mailtest.New(client)
+	tests.Employees(t, client, emails, &bruno, "feira", 0, people.NewEmployee{Name: "Lucas Araújo", EmployeeNumber: "20902", Email: "lucas@gmail.com"})
 	other, err := model.Query[models.WorkspaceMember]().WhereEq("employee_number", "20902").First(client.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
-	tests.Employees(t, client, &ana, "atlas", 0, people.NewEmployee{Name: "Aline Costa", EmployeeNumber: "20311"})
+	tests.Employees(t, client, emails, &ana, "atlas", 0, people.NewEmployee{Name: "Aline Costa", EmployeeNumber: "20311", Email: "aline@gmail.com"})
 	mine, err := model.Query[models.WorkspaceMember]().WhereEq("employee_number", "20311").First(client.Context())
 	if err != nil {
 		t.Fatal(err)
@@ -117,13 +120,13 @@ func TestEmployeeActionsStayInTheAdminsWorkspace(t *testing.T) {
 	if err := model.Create(client.Context(), &group); err != nil {
 		t.Fatal(err)
 	}
-	admin.PostJSON("/w/atlas/admin/employees", map[string]any{"group_id": group.ID, "lines": []people.NewEmployee{{Name: "Paulo Souza", EmployeeNumber: "30001"}}}).AssertNotFound()
+	admin.PostJSON("/w/atlas/admin/employees", map[string]any{"group_id": group.ID, "lines": []people.NewEmployee{{Name: "Paulo Souza", EmployeeNumber: "30001", Email: "paulo@gmail.com"}}}).AssertNotFound()
 	client.AssertDatabaseMissing("workspace_members", db.Values{"employee_number": "30001"})
 
 	member := client.ActingAs(&carla).From("/w/atlas")
 	path := fmt.Sprintf("/w/atlas/admin/employees/%d", mine.ID)
 	member.Get("/w/atlas/admin/employees").AssertForbidden()
-	member.PostJSON("/w/atlas/admin/employees", map[string]any{"lines": []people.NewEmployee{{Name: "Paulo Souza", EmployeeNumber: "30001"}}}).AssertForbidden()
+	member.PostJSON("/w/atlas/admin/employees", map[string]any{"lines": []people.NewEmployee{{Name: "Paulo Souza", EmployeeNumber: "30001", Email: "paulo@gmail.com"}}}).AssertForbidden()
 	member.PostJSON(path+"/codes", map[string]bool{}).AssertForbidden()
 	member.Post(path+"/block", nil).AssertForbidden()
 }

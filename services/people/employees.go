@@ -2,7 +2,6 @@ package people
 
 import (
 	"context"
-	"crypto/rand"
 	"fmt"
 	"regexp"
 	"strings"
@@ -31,7 +30,7 @@ type Employee struct {
 	UserID         int64              `json:"user_id"`
 	Name           string             `json:"name"`
 	EmployeeNumber *string            `json:"employee_number"`
-	ContactEmail   *string            `json:"contact_email"`
+	Email          string             `json:"email"`
 	AccessState    models.AccessState `json:"access_state"`
 	BlockedAt      *time.Time         `json:"blocked_at"`
 	GroupID        *int64             `json:"group_id"`
@@ -41,18 +40,12 @@ type Employee struct {
 	CodeExpiresAt *time.Time `json:"code_expires_at"`
 }
 
-// NewEmployee is one line of "Adicionar funcionários": the e-mail is optional.
+// NewEmployee is one line of "Adicionar funcionários". The e-mail is the
+// person's own: their code goes there, and it is how they log in afterwards.
 type NewEmployee struct {
 	Name           string `json:"name"`
 	EmployeeNumber string `json:"employee_number"`
 	Email          string `json:"email"`
-}
-
-// IssuedCode is a code as the admin sees it, once.
-type IssuedCode struct {
-	Name    string `json:"name"`
-	Code    string `json:"code"`
-	Emailed bool   `json:"emailed"`
 }
 
 // LineError is a line of the list that wasn't added, and why.
@@ -84,7 +77,7 @@ func Employees(ctx context.Context, actor *models.Actor) ([]Employee, error) {
 		WhereNull("workspace_members.removed_at").
 		WhereEq("workspace_members.role", models.RoleMessagesOnly).
 		Select("workspace_members.id", "workspace_members.user_id", "users.name", "workspace_members.employee_number",
-			"workspace_members.contact_email", "workspace_members.access_state", "workspace_members.blocked_at").
+			"users.email", "workspace_members.access_state", "workspace_members.blocked_at").
 		SelectRaw(fmt.Sprintf(firstGroup, "groups.id", "group_id")).
 		SelectRaw(fmt.Sprintf(firstGroup, "groups.name", "group_name")).
 		SelectRaw(fmt.Sprintf(codes, "max", "created_at", "", "code_sent_at")).
@@ -105,10 +98,11 @@ func Employees(ctx context.Context, actor *models.Actor) ([]Employee, error) {
 }
 
 // AddEmployees adds each valid line as a Só mensagens member waiting for
-// their first access, puts them in groupID (0 for none) and gives each a
-// code, e-mailed to whoever has an e-mail. Invalid lines are reported, not
-// added, and don't stop the others.
-func AddEmployees(ctx context.Context, actor *models.Actor, groupID int64, lines []NewEmployee) ([]IssuedCode, []LineError, error) {
+// their first access, puts them in groupID (0 for none) and e-mails each a
+// code. An e-mail that already has an account brings that account in; it sees
+// the workspace only once its owner uses the code. Invalid lines are
+// reported, not added, and don't stop the others. It returns who was added.
+func AddEmployees(ctx context.Context, actor *models.Actor, groupID int64, lines []NewEmployee) ([]string, []LineError, error) {
 	if err := auth.AuthorizeFor(ctx, actor, policies.Administer()); err != nil {
 		return nil, nil, err
 	}
@@ -126,26 +120,26 @@ func AddEmployees(ctx context.Context, actor *models.Actor, groupID int64, lines
 		return nil, nil, err
 	}
 
-	issued, err := db.TransactionValue(ctx, func(ctx context.Context) ([]IssuedCode, error) {
-		issued := make([]IssuedCode, 0, len(valid))
+	added, err := db.TransactionValue(ctx, func(ctx context.Context) ([]string, error) {
+		names := make([]string, 0, len(valid))
 		ids := make([]int64, 0, len(valid))
 		for _, line := range valid {
-			user := models.User{Name: line.Name, Email: strings.ToLower(rand.Text()) + "@" + models.EmployeeEmailDomain}
-			if err := model.Create(ctx, &user); err != nil {
-				return nil, err
+			user, err := model.Query[models.User]().WhereEq("email", line.Email).First(ctx)
+			if db.IsNotFound(err) {
+				user = models.User{Name: line.Name, Email: line.Email}
+				err = model.Create(ctx, &user)
 			}
-			member := models.WorkspaceMember{
-				WorkspaceID: actor.WorkspaceID, UserID: user.ID, Role: models.RoleMessagesOnly, Title: "Funcionário",
-				EmployeeNumber: &line.EmployeeNumber, ContactEmail: optional(line.Email), AccessState: models.AccessWaiting,
-			}
-			if err := model.Create(ctx, &member); err != nil {
-				return nil, err
-			}
-			code, err := issue(ctx, &ws, &member, user.Name, true)
 			if err != nil {
 				return nil, err
 			}
-			issued = append(issued, code)
+			member, err := enroll(ctx, actor.WorkspaceID, user.ID, line.EmployeeNumber)
+			if err != nil {
+				return nil, err
+			}
+			if err := issue(ctx, &ws, member, &user); err != nil {
+				return nil, err
+			}
+			names = append(names, user.Name)
 			ids = append(ids, user.ID)
 		}
 		if groupID != 0 && len(ids) > 0 {
@@ -154,33 +148,52 @@ func AddEmployees(ctx context.Context, actor *models.Actor, groupID int64, lines
 			}
 		}
 
-		return issued, access.Audit(ctx, actor, "employees.added", "workspace", actor.WorkspaceID, map[string]any{"count": len(ids)})
+		return names, access.Audit(ctx, actor, "employees.added", "workspace", actor.WorkspaceID, map[string]any{"count": len(ids)})
 	})
 
-	return issued, failed, err
+	return added, failed, err
 }
 
-// NewCode gives employee id a new code, voiding the last one, and e-mails it
-// when send is set and they have an e-mail. A blocked employee gets none.
-func NewCode(ctx context.Context, actor *models.Actor, id int64, send bool) (IssuedCode, error) {
-	return db.TransactionValue(ctx, func(ctx context.Context) (IssuedCode, error) {
+// enroll makes userID a waiting employee of the workspace: a new membership,
+// or the one they had before an admin removed them.
+func enroll(ctx context.Context, workspaceID, userID int64, number string) (*models.WorkspaceMember, error) {
+	values := db.Values{
+		"role": models.RoleMessagesOnly, "title": "Funcionário", "employee_number": number,
+		"access_state": models.AccessWaiting, "blocked_at": nil, "removed_at": nil,
+	}
+	member, err := model.Query[models.WorkspaceMember]().WhereEq("workspace_id", workspaceID).WhereEq("user_id", userID).First(ctx)
+	if db.IsNotFound(err) {
+		member = models.WorkspaceMember{WorkspaceID: workspaceID, UserID: userID, Role: models.RoleMessagesOnly}
+		if err := model.Create(ctx, &member); err != nil {
+			return nil, err
+		}
+	} else if err != nil {
+		return nil, err
+	}
+
+	return &member, model.Update(ctx, &member, values)
+}
+
+// NewCode e-mails employee id a new code, voiding the last one. A blocked
+// employee gets none.
+func NewCode(ctx context.Context, actor *models.Actor, id int64) (*models.User, error) {
+	return db.TransactionValue(ctx, func(ctx context.Context) (*models.User, error) {
 		member, user, err := findEmployee(ctx, actor, id)
 		if err != nil {
-			return IssuedCode{}, err
+			return nil, err
 		}
 		if member.AccessState == models.AccessBlocked {
-			return IssuedCode{}, auth.Deny("Desbloqueie o acesso antes de gerar um código.")
+			return nil, auth.Deny("Desbloqueie o acesso antes de enviar um código.")
 		}
 		ws, err := model.Query[models.Workspace]().Find(ctx, actor.WorkspaceID)
 		if err != nil {
-			return IssuedCode{}, err
+			return nil, err
 		}
-		code, err := issue(ctx, &ws, member, user.Name, send)
-		if err != nil {
-			return IssuedCode{}, err
+		if err := issue(ctx, &ws, member, user); err != nil {
+			return nil, err
 		}
 
-		return code, access.Audit(ctx, actor, "access_code.issued", "workspace_member", member.ID, map[string]any{"emailed": code.Emailed})
+		return user, access.Audit(ctx, actor, "access_code.issued", "workspace_member", member.ID, nil)
 	})
 }
 
@@ -242,24 +255,13 @@ func findEmployee(ctx context.Context, actor *models.Actor, id int64) (*models.W
 	return member, user, auth.AuthorizeFor(ctx, actor, policies.ManageAccess(member))
 }
 
-func issue(ctx context.Context, ws *models.Workspace, member *models.WorkspaceMember, name string, send bool) (IssuedCode, error) {
-	emailed := send && member.ContactEmail != nil
-	via := "impresso"
-	if emailed {
-		via = "email"
-	}
-	code, err := identity.IssueAccessCode(ctx, ws.ID, member.UserID, via)
+func issue(ctx context.Context, ws *models.Workspace, member *models.WorkspaceMember, user *models.User) error {
+	code, err := identity.IssueAccessCode(ctx, ws.ID, member.UserID)
 	if err != nil {
-		return IssuedCode{}, err
-	}
-	if emailed {
-		msg := mails.AccessCode{Code: code, Workspace: ws.Name, Link: urls.To(ctx, "/login/code")}
-		if err := mail.To(mail.Addr(*member.ContactEmail, name)).Queue(ctx, msg); err != nil {
-			return IssuedCode{}, err
-		}
+		return err
 	}
 
-	return IssuedCode{Name: name, Code: code, Emailed: emailed}, nil
+	return mail.To(user).Queue(ctx, mails.AccessCode{Code: code, Workspace: ws.Name, Link: urls.To(ctx, "/login/code")})
 }
 
 // checkLines splits lines into the ones to add and the errors of the rest,
@@ -267,11 +269,13 @@ func issue(ctx context.Context, ws *models.Workspace, member *models.WorkspaceMe
 // only text.
 func checkLines(ctx context.Context, workspaceID int64, lines []NewEmployee) ([]NewEmployee, []LineError, error) {
 	numbers := make([]string, 0, len(lines))
+	emails := make([]string, 0, len(lines))
 	for i, line := range lines {
 		line = NewEmployee{Name: neutralize(line.Name), EmployeeNumber: neutralize(line.EmployeeNumber), Email: strings.ToLower(neutralize(line.Email))}
 		line.Name = strings.Join(strings.Fields(line.Name), " ")
 		lines[i] = line
 		numbers = append(numbers, line.EmployeeNumber)
+		emails = append(emails, line.Email)
 	}
 	// A removed member keeps their number: the unique index counts them.
 	taken, err := model.Query[models.WorkspaceMember]().WhereEq("workspace_id", workspaceID).WhereIn("employee_number", numbers).
@@ -283,6 +287,17 @@ func checkLines(ctx context.Context, workspaceID int64, lines []NewEmployee) ([]
 	for _, n := range taken {
 		seen[n] = true
 	}
+	// An e-mail already in the workspace (not removed) is someone already here.
+	here, err := db.Table("users").Join("workspace_members", "workspace_members.user_id", "=", "users.id").
+		WhereEq("workspace_members.workspace_id", workspaceID).WhereNull("workspace_members.removed_at").
+		WhereIn("users.email", emails).Pluck[string](ctx, "users.email")
+	if err != nil {
+		return nil, nil, err
+	}
+	present := map[string]bool{}
+	for _, e := range here {
+		present[e] = true
+	}
 
 	var valid []NewEmployee
 	var failed []LineError
@@ -293,16 +308,21 @@ func checkLines(ctx context.Context, workspaceID int64, lines []NewEmployee) ([]
 			message = "Precisa de nome e sobrenome."
 		case !employeeNumberForm.MatchString(line.EmployeeNumber):
 			message = "A matrícula tem de 4 a 6 dígitos."
-		case line.Email != "" && (len(line.Email) > 255 || !emailForm.MatchString(line.Email)):
+		case line.Email == "":
+			message = "Informe o e-mail da pessoa: o código vai para lá."
+		case len(line.Email) > 255 || !emailForm.MatchString(line.Email):
 			message = "E-mail inválido."
 		case seen[line.EmployeeNumber]:
 			message = "Matrícula já cadastrada."
+		case present[line.Email]:
+			message = "Já faz parte do workspace."
 		}
 		if message != "" {
 			failed = append(failed, LineError{Line: i + 1, Name: line.Name, Message: message})
 			continue
 		}
 		seen[line.EmployeeNumber] = true
+		present[line.Email] = true
 		valid = append(valid, line)
 	}
 
@@ -311,12 +331,4 @@ func checkLines(ctx context.Context, workspaceID int64, lines []NewEmployee) ([]
 
 func neutralize(cell string) string {
 	return strings.TrimSpace(strings.TrimLeft(strings.TrimSpace(cell), "=+-@\t\r"))
-}
-
-func optional(s string) *string {
-	if s == "" {
-		return nil
-	}
-
-	return &s
 }

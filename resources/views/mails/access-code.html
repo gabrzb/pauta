@@ -2,7 +2,7 @@
 
 {{define "content"}}
 <h1>Seu código de acesso</h1>
-<p>Você foi adicionado a {{.Workspace}} na Pauta. Para entrar, abra <a href="{{.Link}}">{{.Link}}</a> e digite o código abaixo.</p>
+<p>Você foi adicionado a {{.Workspace}} na Pauta. Para entrar, abra <a href="{{.Link}}">{{.Link}}</a> e digite o código abaixo. No primeiro acesso você cria a sua senha; depois, é só entrar com este e-mail e ela.</p>
 {{template "mail::panel" (render "code" .)}}
 <p>O código vale por 7 dias e só funciona uma vez. Se não esperava este e-mail, ignore-o.</p>
 {{end}}

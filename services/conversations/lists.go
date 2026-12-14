@@ -202,8 +202,7 @@ func peopleByID(ctx context.Context, workspaceID int64, ids []int64) ([]Person, 
 		Join("users", "users.id", "=", "workspace_members.user_id").
 		WhereEq("workspace_members.workspace_id", workspaceID).WhereNull("workspace_members.removed_at").
 		WhereIn("workspace_members.user_id", uniqueIDs(ids)).
-		SelectRaw(models.MemberEmail).
-		Select("users.id", "users.name", "workspace_members.title", "workspace_members.status", "workspace_members.role",
+		Select("users.id", "users.name", "users.email", "workspace_members.title", "workspace_members.status", "workspace_members.role",
 			"workspace_members.last_seen_at", "users.avatar_path").
 		OrderBy("users.name").
 		Get[Person](ctx)
@@ -224,7 +223,7 @@ func Directory(ctx context.Context, actor *models.Actor) ([]Person, error) {
 	var ids []int64
 	var err error
 	if actor.Can(models.PermDirectory) {
-		ids, err = models.UnblockedMembers().WhereEq("workspace_id", actor.WorkspaceID).Pluck[int64](ctx, "user_id")
+		ids, err = models.AdmittedMembers().WhereEq("workspace_id", actor.WorkspaceID).Pluck[int64](ctx, "user_id")
 	} else {
 		ids, err = db.Table("conversation_members").
 			WhereIn("conversation_id", db.Table("conversation_members").Select("conversation_members.conversation_id").

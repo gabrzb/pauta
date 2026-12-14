@@ -46,9 +46,9 @@ func newDepot(t *testing.T) depot {
 	return depot{client, emails, ws, owner, group, rota}
 }
 
-func (d depot) add(t *testing.T, lines ...people.NewEmployee) []people.IssuedCode {
+func (d depot) add(t *testing.T, lines ...people.NewEmployee) []string {
 	t.Helper()
-	return tests.Employees(t, d.client, &d.owner, "atlas", d.group.ID, lines...)
+	return tests.Employees(t, d.client, d.emails, &d.owner, "atlas", d.group.ID, lines...)
 }
 
 func (d depot) member(t *testing.T, number string) models.WorkspaceMember {
@@ -65,21 +65,31 @@ func (d depot) path(m models.WorkspaceMember, rest string) string {
 	return "/w/atlas/admin/employees/" + itoa(m.ID) + rest
 }
 
-func TestAddingEmployeesGivesEachACodeAndEmailsWhoHasAnEmail(t *testing.T) {
+// firstAccess spends code in a new browser and chooses a password, as an
+// employee without an account does, and returns that browser, logged in.
+func firstAccess(t *testing.T, client *laraveltest.Client, code string) *laraveltest.Client {
+	t.Helper()
+	phone := client.NewBrowser()
+	phone.WithoutRedirects().PostJSON("/login/code", map[string]string{"code": code}).AssertRedirect("/login/code/password")
+	phone.Get("/login/code/password").AssertOK()
+	phone.WithoutRedirects().PostJSON("/login/code/password", map[string]string{"password": "senha-forte-1", "password_confirmation": "senha-forte-1"}).
+		AssertRedirect("/w/atlas")
+
+	return phone
+}
+
+func TestAddingEmployeesEmailsEachTheirCode(t *testing.T) {
 	d := newDepot(t)
 
 	codes := d.add(t,
-		people.NewEmployee{Name: "Roberto Nunes", EmployeeNumber: "20431", Email: "roberto@gmail.com"},
-		people.NewEmployee{Name: "Aline Costa", EmployeeNumber: "20311"},
+		people.NewEmployee{Name: "Roberto Nunes", EmployeeNumber: "20431", Email: "Roberto@Gmail.com"},
+		people.NewEmployee{Name: "Aline Costa", EmployeeNumber: "20311", Email: "aline@hotmail.com"},
 	)
 
-	if len(codes) != 2 || !codes[0].Emailed || codes[1].Emailed {
-		t.Fatalf("codes = %+v, want two, only the first e-mailed", codes)
+	if len(codes) != 2 {
+		t.Fatalf("codes = %v, want one e-mail each", codes)
 	}
 	sent := d.emails.Queued[mails.AccessCode]()
-	if len(sent) != 1 || sent[0].Mailable.Code != codes[0].Code {
-		t.Fatalf("e-mailed %+v, want Roberto's code only", sent)
-	}
 	if sent[0].Mailable.Workspace != "Atlas" || !strings.HasSuffix(sent[0].Mailable.Link, "/login/code") {
 		t.Errorf("the e-mail says %+v", sent[0].Mailable)
 	}
@@ -88,42 +98,44 @@ func TestAddingEmployeesGivesEachACodeAndEmailsWhoHasAnEmail(t *testing.T) {
 	if roberto.Role != models.RoleMessagesOnly || roberto.AccessState != models.AccessWaiting {
 		t.Errorf("Roberto is %s/%s, want messages_only/aguardando", roberto.Role, roberto.AccessState)
 	}
+	d.client.AssertDatabaseHas("users", db.Values{"id": roberto.UserID, "email": "roberto@gmail.com", "password": nil})
 	d.client.AssertDatabaseHas("group_members", db.Values{"group_id": d.group.ID, "user_id": roberto.UserID})
 	d.client.AssertDatabaseHas("conversation_members", db.Values{"conversation_id": d.rota.ID, "user_id": roberto.UserID})
-	d.client.AssertDatabaseHas("access_codes", db.Values{"user_id": roberto.UserID, "sent_via": "email"})
-	d.client.AssertDatabaseMissing("access_codes", db.Values{"code_hash": codes[0].Code})
+	d.client.AssertDatabaseMissing("access_codes", db.Values{"code_hash": codes[0]})
+
+	// The admin never sees a code: whoever reads it could take the account.
+	d.client.ActingAs(&d.owner).From("/w/atlas/admin/employees").PostJSON("/w/atlas/admin/employees", map[string]any{
+		"lines": []people.NewEmployee{{Name: "Sandro Reis", EmployeeNumber: "20120", Email: "sandro@gmail.com"}},
+	}).AssertFlash("success", "Código de acesso enviado para Sandro Reis").AssertFlashMissing("codes")
 
 	d.client.ActingAs(&d.owner).Get("/w/atlas/admin/employees").AssertOK().
 		AssertProp("employees.0.name", "Aline Costa").
 		AssertProp("employees.0.access_state", "aguardando").
 		AssertProp("employees.0.group_name", "Motoristas Curitiba").
-		AssertProp("employees.1.contact_email", "roberto@gmail.com")
-	// The admin's member list shows the contact e-mail, never the placeholder.
-	for _, m := range d.client.ActingAs(&d.owner).Get("/w/atlas/admin").AssertOK().Prop[[]people.Member]("members") {
-		if m.Name == "Roberto Nunes" && m.Email != "roberto@gmail.com" || m.Name == "Aline Costa" && m.Email != "" {
-			t.Errorf("%s shows e-mail %q", m.Name, m.Email)
-		}
-	}
+		AssertProp("employees.1.email", "roberto@gmail.com")
 }
 
 func TestInvalidLinesAreReportedWithoutStoppingTheRest(t *testing.T) {
 	d := newDepot(t)
-	d.add(t, people.NewEmployee{Name: "Sandro Reis", EmployeeNumber: "20120"})
+	d.add(t, people.NewEmployee{Name: "Sandro Reis", EmployeeNumber: "20120", Email: "sandro@gmail.com"})
 
 	res := d.client.ActingAs(&d.owner).From("/w/atlas/admin/employees").PostJSON("/w/atlas/admin/employees", map[string]any{
 		"group_id": d.group.ID,
 		"lines": []people.NewEmployee{
-			{Name: "Wellington Silva", EmployeeNumber: "20877"},
-			{Name: "Diego", EmployeeNumber: "19554"},
-			{Name: "Lucas Araújo", EmployeeNumber: "12"},
+			{Name: "Wellington Silva", EmployeeNumber: "20877", Email: "wellington@gmail.com"},
+			{Name: "Diego", EmployeeNumber: "19554", Email: "diego@gmail.com"},
+			{Name: "Lucas Araújo", EmployeeNumber: "12", Email: "lucas@gmail.com"},
 			{Name: "Thiago Santos", EmployeeNumber: "21003", Email: "não-é-email"},
-			{Name: "Outro Sandro", EmployeeNumber: "20120"},
-			{Name: "Fernanda Rocha", EmployeeNumber: "20877"},
+			{Name: "Outro Sandro", EmployeeNumber: "20120", Email: "outro@gmail.com"},
+			{Name: "Fernanda Rocha", EmployeeNumber: "20877", Email: "fernanda@gmail.com"},
+			{Name: "Patrícia Gomes", EmployeeNumber: "20955"},
+			{Name: "Sandro Reis", EmployeeNumber: "20121", Email: "sandro@gmail.com"},
+			{Name: "Márcia Freitas", EmployeeNumber: "21017", Email: "wellington@gmail.com"},
 		},
 	})
 
-	if codes := res.Flash[[]people.IssuedCode]("codes"); len(codes) != 1 || codes[0].Name != "Wellington Silva" {
-		t.Errorf("codes = %+v, want only Wellington's", codes)
+	if added := res.Flash[[]string]("added"); len(added) != 1 || added[0] != "Wellington Silva" {
+		t.Errorf("added = %v, want only Wellington", added)
 	}
 	want := []people.LineError{
 		{Line: 2, Name: "Diego", Message: "Precisa de nome e sobrenome."},
@@ -131,6 +143,9 @@ func TestInvalidLinesAreReportedWithoutStoppingTheRest(t *testing.T) {
 		{Line: 4, Name: "Thiago Santos", Message: "E-mail inválido."},
 		{Line: 5, Name: "Outro Sandro", Message: "Matrícula já cadastrada."},
 		{Line: 6, Name: "Fernanda Rocha", Message: "Matrícula já cadastrada."},
+		{Line: 7, Name: "Patrícia Gomes", Message: "Informe o e-mail da pessoa: o código vai para lá."},
+		{Line: 8, Name: "Sandro Reis", Message: "Já faz parte do workspace."},
+		{Line: 9, Name: "Márcia Freitas", Message: "Já faz parte do workspace."},
 	}
 	got := res.Flash[[]people.LineError]("lineErrors")
 	if len(got) != len(want) {
@@ -146,40 +161,83 @@ func TestInvalidLinesAreReportedWithoutStoppingTheRest(t *testing.T) {
 func TestAPastedFormulaIsOnlyText(t *testing.T) {
 	d := newDepot(t)
 
-	codes := d.add(t, people.NewEmployee{Name: `=HYPERLINK("http://x.io","Ana Lima")`, EmployeeNumber: "+20999"},
+	codes := d.add(t, people.NewEmployee{Name: `=HYPERLINK("http://x.io","Ana Lima")`, EmployeeNumber: "+20999", Email: "ana@x.com"},
 		people.NewEmployee{Name: "@Bruno Dias", EmployeeNumber: "20998", Email: "-bruno@x.com"})
 
 	if len(codes) != 2 {
-		t.Fatalf("codes = %+v, want both lines added", codes)
+		t.Fatalf("codes = %v, want both lines added", codes)
 	}
 	d.client.AssertDatabaseHas("users", db.Values{"name": `HYPERLINK("http://x.io","Ana Lima")`})
-	d.client.AssertDatabaseHas("users", db.Values{"name": "Bruno Dias"})
+	d.client.AssertDatabaseHas("users", db.Values{"name": "Bruno Dias", "email": "bruno@x.com"})
 	d.client.AssertDatabaseHas("workspace_members", db.Values{"employee_number": "20999"})
-	d.client.AssertDatabaseHas("workspace_members", db.Values{"contact_email": "bruno@x.com"})
 }
 
-func TestAnEmployeeLogsInWithTheCodeOnce(t *testing.T) {
+func TestTheFirstAccessSetsAPasswordAndThenTheEmployeeLogsInWithIt(t *testing.T) {
 	d := newDepot(t)
-	code := d.add(t, people.NewEmployee{Name: "Roberto Nunes", EmployeeNumber: "20431"})[0].Code
+	code := d.add(t, people.NewEmployee{Name: "Roberto Nunes", EmployeeNumber: "20431", Email: "roberto@gmail.com"})[0]
 	roberto := d.member(t, "20431")
-	phone := d.client.NewBrowser()
 
-	phone.From("/login/code").PostJSON("/login/code/preview", map[string]string{"code": code[3:]}).
+	// Waiting for the code, the account doesn't reach the workspace.
+	user, err := model.Find[models.User](d.client.Context(), roberto.UserID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.client.ActingAs(&user).Get("/w/atlas").AssertNotFound()
+
+	d.client.NewBrowser().From("/login/code").PostJSON("/login/code/preview", map[string]string{"code": code[3:]}).
 		AssertFlash("preview.workspace", "Atlas").AssertFlash("preview.group", "Motoristas Curitiba")
-	phone.WithoutRedirects().PostJSON("/login/code", map[string]string{"code": code}).AssertRedirect("/w/atlas")
+	phone := d.client.NewBrowser()
+	phone.WithoutRedirects().PostJSON("/login/code", map[string]string{"code": code}).AssertRedirect("/login/code/password").AssertGuest()
+	// Without a password nobody is in yet.
+	phone.WithoutRedirects().Get("/w/atlas").AssertRedirect("/login")
+	phone.From("/login/code/password").PostJSON("/login/code/password", map[string]string{"password": "curta", "password_confirmation": "curta"}).
+		AssertInvalidMessage("password", "Use pelo menos 8 caracteres.")
+	phone.WithoutRedirects().PostJSON("/login/code/password", map[string]string{"password": "senha-forte-1", "password_confirmation": "senha-forte-1"}).
+		AssertRedirect("/w/atlas")
 	phone.Get("/w/atlas/c/"+itoa(d.rota.ID)).AssertOK().AssertProp("role", "messages_only")
 
 	if d.member(t, "20431").AccessState != models.AccessActive {
-		t.Error("the first use didn't mark the employee active")
+		t.Error("the first access didn't make the employee active")
 	}
-	d.client.AssertDatabaseMissing("access_codes", db.Values{"user_id": roberto.UserID, "used_at": nil})
+	d.client.AssertDatabaseMissing("users", db.Values{"id": roberto.UserID, "email_verified_at": nil})
+
+	// From now on: e-mail and password, and the device that set it is trusted.
+	phone.From("/w/atlas").Post("/logout", nil)
+	phone.WithoutRedirects().Post("/login", url.Values{"email": {"roberto@gmail.com"}, "password": {"senha-forte-1"}}).AssertRedirect("/w/atlas")
+	// The code is spent.
 	d.client.NewBrowser().From("/login/code").PostJSON("/login/code", map[string]string{"code": code}).
 		AssertInvalidMessage("code", codelogins.InvalidMessage).AssertGuest()
 }
 
+func TestThePasswordStepNeedsACodeSpentInThisSession(t *testing.T) {
+	d := newDepot(t)
+	code := d.add(t, people.NewEmployee{Name: "Roberto Nunes", EmployeeNumber: "20431", Email: "roberto@gmail.com"})[0]
+	stranger := d.client.NewBrowser()
+	stranger.WithoutRedirects().Get("/login/code/password").AssertRedirect("/login/code")
+	stranger.WithoutRedirects().PostJSON("/login/code/password", map[string]string{"password": "senha-forte-1", "password_confirmation": "senha-forte-1"}).
+		AssertRedirect("/login/code")
+
+	firstAccess(t, d.client, code)
+	d.client.AssertDatabaseMissing("users", db.Values{"email": "roberto@gmail.com", "password": nil})
+}
+
+func TestAnExistingAccountJoinsWithItsOwnPassword(t *testing.T) {
+	d := newDepot(t)
+	carla := d.client.Create(factories.User)
+
+	code := d.add(t, people.NewEmployee{Name: "Outro Nome", EmployeeNumber: "20500", Email: carla.Email})[0]
+
+	d.client.AssertDatabaseHas("users", db.Values{"id": carla.ID, "name": carla.Name})
+	// Until Carla uses the code, the workspace isn't hers to see.
+	d.client.ActingAs(&carla).Get("/w/atlas").AssertNotFound()
+	phone := d.client.NewBrowser()
+	phone.WithoutRedirects().PostJSON("/login/code", map[string]string{"code": code}).AssertRedirect("/w/atlas")
+	phone.Get("/w/atlas").AssertOK().AssertAuthenticatedAs(&carla)
+}
+
 func TestACodeExpiresAfterSevenDays(t *testing.T) {
 	d := newDepot(t)
-	code := d.add(t, people.NewEmployee{Name: "Thiago Santos", EmployeeNumber: "21003"})[0].Code
+	code := d.add(t, people.NewEmployee{Name: "Thiago Santos", EmployeeNumber: "21003", Email: "thiago@gmail.com"})[0]
 
 	d.client.Travel(7*24*time.Hour + time.Minute)
 
@@ -190,50 +248,43 @@ func TestACodeExpiresAfterSevenDays(t *testing.T) {
 
 func TestANewCodeReplacesTheOldOne(t *testing.T) {
 	d := newDepot(t)
-	old := d.add(t, people.NewEmployee{Name: "Lucas Araújo", EmployeeNumber: "20902", Email: "lucas@gmail.com"})[0].Code
+	old := d.add(t, people.NewEmployee{Name: "Lucas Araújo", EmployeeNumber: "20902", Email: "lucas@gmail.com"})[0]
 	lucas := d.member(t, "20902")
 
-	d.client.ActingAs(&d.owner).From("/w/atlas/admin/employees").PostJSON(d.path(lucas, "/codes"), map[string]bool{"send": true}).
-		AssertFlash("toast", "Novo código enviado para Lucas Araújo")
+	d.client.ActingAs(&d.owner).From("/w/atlas/admin/employees").Post(d.path(lucas, "/codes"), nil).
+		AssertFlash("toast", "Novo código enviado para Lucas Araújo").AssertFlashMissing("codes")
 	sent := d.emails.Queued[mails.AccessCode]()
 	fresh := sent[len(sent)-1].Mailable.Code
 
 	d.client.NewBrowser().From("/login/code").PostJSON("/login/code", map[string]string{"code": old}).
 		AssertInvalidMessage("code", codelogins.InvalidMessage)
-	d.client.NewBrowser().WithoutRedirects().PostJSON("/login/code", map[string]string{"code": fresh}).AssertRedirect("/w/atlas")
-
-	// "Gerar novo código" shows it instead of e-mailing it.
-	res := d.client.ActingAs(&d.owner).From("/w/atlas/admin/employees").PostJSON(d.path(lucas, "/codes"), map[string]bool{})
-	if codes := res.Flash[[]people.IssuedCode]("codes"); len(codes) != 1 || codes[0].Emailed {
-		t.Errorf("codes = %+v, want one shown, not e-mailed", codes)
-	}
+	firstAccess(t, d.client, fresh)
 }
 
 func TestBlockingEndsTheSessionAtOnceAndUnblockingLetsTheEmployeeBack(t *testing.T) {
 	d := newDepot(t)
-	code := d.add(t, people.NewEmployee{Name: "Diego Martins", EmployeeNumber: "19554"})[0].Code
+	code := d.add(t, people.NewEmployee{Name: "Diego Martins", EmployeeNumber: "19554", Email: "diego@gmail.com"})[0]
 	diego := d.member(t, "19554")
-	phone := d.client.NewBrowser()
-	phone.WithoutRedirects().PostJSON("/login/code", map[string]string{"code": code}).AssertRedirect("/w/atlas")
+	phone := firstAccess(t, d.client, code)
 	phone.Get("/w/atlas").AssertOK()
 
 	d.client.ActingAs(&d.owner).From("/w/atlas/admin/employees").Post(d.path(diego, "/block"), nil).AssertFlash("toast", "Diego Martins bloqueado")
 
 	phone.WithoutRedirects().Get("/w/atlas").AssertRedirect("/login")
+	// The password still works, but the workspace is closed to him.
+	phone.Post("/login", url.Values{"email": {"diego@gmail.com"}, "password": {"senha-forte-1"}})
+	phone.Get("/w/atlas").AssertNotFound()
 	d.client.ActingAs(&d.owner).Get("/w/atlas/admin/employees").AssertProp("employees.0.access_state", "bloqueado")
 	d.client.AssertDatabaseHas("audit_log", db.Values{"action": "member.blocked", "target_id": diego.ID})
-	// A blocked employee gets no code.
-	d.client.ActingAs(&d.owner).From("/w/atlas/admin/employees").PostJSON(d.path(diego, "/codes"), map[string]bool{}).AssertForbidden()
+	d.client.ActingAs(&d.owner).From("/w/atlas/admin/employees").Post(d.path(diego, "/codes"), nil).AssertForbidden()
 
 	d.client.ActingAs(&d.owner).From("/w/atlas/admin/employees").Delete(d.path(diego, "/block")).AssertFlash("toast", "Diego Martins desbloqueado")
-	res := d.client.ActingAs(&d.owner).From("/w/atlas/admin/employees").PostJSON(d.path(diego, "/codes"), map[string]bool{})
-	fresh := res.Flash[[]people.IssuedCode]("codes")[0].Code
-	d.client.NewBrowser().WithoutRedirects().PostJSON("/login/code", map[string]string{"code": fresh}).AssertRedirect("/w/atlas")
+	phone.Get("/w/atlas").AssertOK()
 }
 
 func TestPromotingAnEmployeeTakesThemOffTheList(t *testing.T) {
 	d := newDepot(t)
-	d.add(t, people.NewEmployee{Name: "Jéssica Lopes", EmployeeNumber: "20990"})
+	d.add(t, people.NewEmployee{Name: "Jéssica Lopes", EmployeeNumber: "20990", Email: "jessica@gmail.com"})
 	jessica := d.member(t, "20990")
 
 	d.client.ActingAs(&d.owner).From("/w/atlas/admin/employees").PatchJSON("/w/atlas/admin/members/"+itoa(jessica.ID), map[string]string{"role": "member"}).

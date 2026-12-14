@@ -31,8 +31,8 @@ func Create(r *web.Request) *web.Response {
 	return inertia.Render("Auth/CodeLogin", nil)
 }
 
-// Store spends the code and starts a remembered session: an employee has no
-// password to come back with.
+// Store spends the code. An account without a password chooses one first
+// (codepasswords); one with a password gets straight in.
 func Store(r *web.Request) *web.Response {
 	form, err := r.Validate[CodeLogin]()
 	if err != nil {
@@ -56,7 +56,12 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := security.LogIn(r, &user, true); err != nil {
+	if user.Password == nil {
+		security.StartPasswordSetup(r, security.PasswordSetup{UserID: user.ID, Workspace: ws.Slug})
+
+		return web.Redirect("/login/code/password")
+	}
+	if err := security.LogIn(r, &user, false); err != nil {
 		return web.Fail(err)
 	}
 

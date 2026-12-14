@@ -225,7 +225,7 @@ func people(ctx context.Context, actor *models.Actor, term string) ([]Person, er
 	}
 	q := db.Table("workspace_members").Join("users", "users.id", "=", "workspace_members.user_id").
 		WhereEq("workspace_members.workspace_id", actor.WorkspaceID).WhereNull("workspace_members.removed_at").
-		WhereNe("workspace_members.access_state", models.AccessBlocked)
+		WhereEq("workspace_members.access_state", models.AccessActive)
 	if !actor.Can(models.PermDirectory) {
 		q = q.WhereIn("workspace_members.user_id", db.Table("conversation_members").Select("user_id").
 			WhereIn("conversation_id", readable(actor)))

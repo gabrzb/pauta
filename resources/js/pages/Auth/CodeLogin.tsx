@@ -54,10 +54,7 @@ export default function CodeLogin() {
         );
     };
     return (
-        <AuthLayout
-            title="Entrar com código de acesso"
-            sub="Digite o código que chegou por e-mail ou que o seu responsável entregou."
-        >
+        <AuthLayout title="Entrar com código de acesso" sub="Digite o código que chegou no seu e-mail.">
             <form onSubmit={submit} className="space-y-4" noValidate>
                 <fieldset className="space-y-2">
                     <legend className="sr-only">Código de acesso</legend>
