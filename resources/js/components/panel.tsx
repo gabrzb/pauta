@@ -1,5 +1,6 @@
-import { Link } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import { useState, type ReactNode } from 'react';
+import type { Message } from '@/types';
 import { Check, Clock, Mail, MessageCircle, MessageSquareLock, Minus, Pin, Settings, Users } from 'lucide-react';
 import { ROLE_LABELS, openDm, useWorkspace, useWorkspaceActions } from '@/lib/workspace';
 import { Button } from '@/components/ui/button';
@@ -147,7 +148,9 @@ function Details({ id, onClose }: { id: string; onClose: () => void }) {
                 <p className="p-4 text-muted-foreground">Conversa não encontrada.</p>
             </>
         );
-    const pinned = s.messages.filter((m) => m.convId === id && m.pinned);
+    // The page sends every pinned message, not only those among the loaded ones.
+    const sent = usePage<{ pinned?: Message[] }>().props.pinned;
+    const pinned = sent ?? s.messages.filter((m) => m.convId === id && m.pinned);
     const files = s.messages.filter((m) => m.convId === id && m.attachments).flatMap((m) => m.attachments!);
     return (
         <>
