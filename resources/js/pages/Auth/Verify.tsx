@@ -1,12 +1,28 @@
-import { useRef, useState } from 'react';
-import { Link, usePage } from '@inertiajs/react';
-import { ArrowLeft, MailCheck } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Link, router, usePage } from '@inertiajs/react';
+import { ArrowLeft, CircleAlert, MailCheck } from 'lucide-react';
 import { AuthLayout } from '@/layouts/auth-layout';
+import { cn } from '@/lib/utils';
 
-export default function Verify() {
-    const email = new URL(usePage().url, 'http://localhost').searchParams.get('email') ?? '';
+export default function Verify({ email }: { email: string; purpose: 'email' | 'device' }) {
+    const page = usePage();
+    const { errors } = page.props;
     const [code, setCode] = useState(['', '', '', '', '', '']);
+    const [err, setErr] = useState('');
+    const [sent, setSent] = useState(false);
     const refs = useRef<(HTMLInputElement | null)[]>([]);
+
+    useEffect(() => setErr(errors.code ?? ''), [errors]);
+    useEffect(() => {
+        if (page.flash.resent === true) setSent(true);
+    }, [page.flash]);
+    // The server accepts one resend every 60 s.
+    useEffect(() => {
+        if (!sent) return;
+        const t = setTimeout(() => setSent(false), 60_000);
+        return () => clearTimeout(t);
+    }, [sent]);
+
     const set = (i: number, v: string) => {
         const digits = v.replace(/\D/g, '');
         const next = [...code];
@@ -16,9 +32,12 @@ export default function Verify() {
             .forEach((d, k) => (next[i + k] = d));
         if (!digits) next[i] = '';
         setCode(next);
+        setErr('');
         refs.current[Math.min(i + Math.max(digits.length, 0), 5)]?.focus();
-        // shortcut: a conferência do código e o reenvio entram na Tarefa 2
+        if (next.every(Boolean)) router.post('/verificar', { code: next.join('') });
     };
+    const resend = () => router.post('/verificar/reenviar', {}, { preserveScroll: true });
+
     return (
         <AuthLayout
             title="Confira seu e-mail"
@@ -42,16 +61,37 @@ export default function Verify() {
                             inputMode="numeric"
                             autoComplete={i === 0 ? 'one-time-code' : 'off'}
                             aria-label={`Dígito ${i + 1}`}
+                            aria-invalid={!!err}
                             value={c}
                             autoFocus={i === 0}
                             onChange={(e) => set(i, e.target.value)}
                             onKeyDown={(e) => e.key === 'Backspace' && !c && refs.current[i - 1]?.focus()}
-                            className="h-12 w-full rounded-md border bg-card text-center font-mono text-xl outline-none focus:border-ring focus:ring-2 focus:ring-ring/30"
+                            className={cn(
+                                'h-12 w-full rounded-md border bg-card text-center font-mono text-xl outline-none focus:border-ring focus:ring-2 focus:ring-ring/30',
+                                err && 'border-destructive',
+                            )}
                         />
                     ))}
                 </div>
+                {err && (
+                    <p role="alert" className="flex items-center gap-1.5 text-xs text-destructive">
+                        <CircleAlert className="size-3.5" />
+                        {err}
+                    </p>
+                )}
             </fieldset>
-            <p className="text-muted-foreground">Não chegou? Veja o spam.</p>
+            <p className="text-muted-foreground">
+                Não chegou? Veja o spam ou{' '}
+                <button
+                    type="button"
+                    className="font-semibold text-primary hover:underline disabled:text-muted-foreground disabled:no-underline"
+                    disabled={sent}
+                    onClick={resend}
+                >
+                    {sent ? 'reenviado, aguarde 60 s' : 'reenviar código'}
+                </button>
+                .
+            </p>
             <Link href="/cadastro" className="flex items-center gap-1 text-muted-foreground hover:text-foreground">
                 <ArrowLeft className="size-4" />
                 Usar outro e-mail

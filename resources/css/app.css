@@ -59,7 +59,7 @@
     --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-/* Paleta: vinho #BE123C só em ações principais, seleção, menções e links; o resto em cinzas quentes (stone). */
+/* Palette: wine #BE123C only for primary actions, selection, mentions and links; the rest in warm grays (stone). */
 :root {
     --background: #fafaf9;
     --foreground: #1c1917;

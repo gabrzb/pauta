@@ -4,5 +4,5 @@ import (
 	"go.laravel.com/routing"
 )
 
-// Channels authorizes the Reverb channels. The conversation, user and workspace channels arrive with real time (Tarefa 8).
+// Channels authorizes the Reverb channels. The conversation, user and workspace channels arrive with real time (Task 8).
 func Channels(channel *routing.Channels) {}

@@ -98,7 +98,7 @@ export function dayLabel(ts: string) {
 }
 export const when = (ts: string) => `${dayLabel(ts).toLowerCase()} ${hhmm(ts)}`;
 
-/* Formatação leve: **negrito**, _itálico_, ~riscado~, `código`, ```bloco```, @Nome, links. */
+/* Light formatting: **bold**, _italic_, ~strike~, `code`, ```block```, @Name, links. */
 function inline(text: string, users: User[], meName: string): ReactNode[] {
     const names = users.map((u) => u.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
     const re = new RegExp(`(\\*\\*[^*]+\\*\\*|_[^_]+_|~[^~]+~|\`[^\`]+\`|@(?:${names}|canal)|https?://\\S+)`, 'g');
@@ -466,7 +466,7 @@ export function MessageRow({ m, compact, inThread }: { m: Message; compact?: boo
     );
 }
 
-/** Lista com divisores de dia e agrupamento de mensagens seguidas do mesmo autor (até 5 min). */
+/** List with day dividers, grouping consecutive messages by the same author (up to 5 min). */
 export function MessageList({ list, inThread }: { list: Message[]; inThread?: boolean }) {
     return (
         <AnimatePresence initial={false}>
@@ -501,7 +501,7 @@ export function MessageList({ list, inThread }: { list: Message[]; inThread?: bo
     );
 }
 
-/* Composer com barra de formatação, menções e anexo. */
+/* Composer with a formatting bar, mentions and attachments. */
 const wrapWith = (el: HTMLTextAreaElement, a: string, b = a) => {
     const { selectionStart: s, selectionEnd: e, value } = el;
     return { value: value.slice(0, s) + a + value.slice(s, e) + b + value.slice(e), cursor: e + a.length };

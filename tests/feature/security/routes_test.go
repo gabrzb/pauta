@@ -22,8 +22,13 @@ var publicRoutes = []string{
 	"/entrar",
 	"/entrar/codigo",
 	"/cadastro",
-	"/verificar",
+	"/verificar",          // GET sends guests without a pending login back to /entrar
+	"/verificar/reenviar", // needs the pending login in the session
 	"/recuperar-senha",
+	"/redefinir-senha/{token}",
+	"/redefinir-senha",          // needs a valid reset token
+	"/auth/{provider}/redirect", // Google login
+	"/auth/{provider}/callback", // validates the OAuth state
 	"/convite/{code}",
 	"/storage/private/local/{path...}", // answers only signed temporary URLs
 	"/{fallback...}",                   // 404 for unknown paths
@@ -32,7 +37,7 @@ var publicRoutes = []string{
 // forbiddenForGuests lists the routes allowed to turn guests away with a 403
 // instead of 401 or the login redirect. Each entry needs its reason.
 var forbiddenForGuests = map[string]string{
-	"/broadcasting/auth": "sem canais até a Tarefa 8: recusa qualquer canal, com ou sem sessão",
+	"/broadcasting/auth": "no channels until Task 8: it refuses every channel, with or without a session",
 }
 
 type route struct {

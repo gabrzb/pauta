@@ -17,6 +17,7 @@ import (
 	"app/database/seeders"
 	"app/jobs"
 	"app/listeners"
+	"app/mails"
 	"app/models"
 	"app/resources"
 	"app/routes"
@@ -38,19 +39,30 @@ func Options() laravel.Options {
 				cfg.Session.Secure = config.SecureAlways
 			}
 
-			// Nenhum arquivo tem URL pública: tudo passa por permissão e URL temporária.
+			// No file has a public URL: every download goes through a permission check and a temporary URL.
 			delete(cfg.Filesystems.Disks, "public")
 		},
 		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
 			m.Global.Prepend(security.Headers{})
 
-			m.Web.Append(auth.Session[models.User]{})
+			m.Web.Append(auth.Session[models.User]{}, security.SessionEpoch{})
 
 			m.Web.Append(inertia.Middleware{
 				Share:          share,
 				ErrorPage:      "Error",
 				EncryptHistory: true,
 			})
+		},
+		Register: func(app *laravel.Registrar) error {
+			env := app.Env()
+			app.Mailer("smtp", mails.SMTP{
+				Host:     env.String("MAIL_HOST", "127.0.0.1"),
+				Port:     env.Int("MAIL_PORT", 1025),
+				Username: env.String("MAIL_USERNAME", ""),
+				Password: env.String("MAIL_PASSWORD", ""),
+			})
+
+			return nil
 		},
 		Views: resources.Views,
 

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { router } from '@inertiajs/react';
+import { router, useForm } from '@inertiajs/react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowLeft, Hash } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -11,10 +11,24 @@ import { cn } from '@/lib/utils';
 
 export default function Create() {
     const [step, setStep] = useState(0);
-    const [name, setName] = useState('');
-    const [channels, setChannels] = useState(['geral', 'projetos', 'random']);
-    const [emails, setEmails] = useState('');
+    const form = useForm({ name: '', channels: ['geral', 'projetos', 'random'], emails: '' });
+    const { name, channels, emails } = form.data;
     const [code, setCode] = useState('');
+    const channelError = Object.entries(form.errors).find(([k]) => k.startsWith('channels'))?.[1];
+    const emailError = Object.entries(form.errors).find(([k]) => k.startsWith('emails'))?.[1];
+    const submit = () => {
+        form.transform((d) => ({
+            name: d.name,
+            channels: d.channels.filter(Boolean),
+            emails: d.emails.split(/[\s,;]+/).filter(Boolean),
+        }));
+        form.post('/onboarding/workspace', {
+            onError: (errors) => {
+                if (errors.name) setStep(0);
+                else if (Object.keys(errors).some((k) => k.startsWith('channels'))) setStep(1);
+            },
+        });
+    };
     const slug = name
         .toLowerCase()
         .normalize('NFD')
@@ -40,7 +54,6 @@ export default function Create() {
                 ))}
             </div>
             <AnimatePresence mode="wait">
-                {/* shortcut: a criação do workspace entra na Tarefa 3; o último passo ainda não envia */}
                 <motion.form
                     key={step}
                     initial={{ opacity: 0, x: 12 }}
@@ -51,6 +64,7 @@ export default function Create() {
                     onSubmit={(e) => {
                         e.preventDefault();
                         if (step < 2) setStep(step + 1);
+                        else submit();
                     }}
                 >
                     {step === 0 && (
@@ -61,7 +75,8 @@ export default function Create() {
                                 autoFocus
                                 placeholder="Ex.: Atlas Logística"
                                 value={name}
-                                onChange={(e) => setName(e.target.value)}
+                                onChange={(e) => form.setData('name', e.target.value)}
+                                error={form.errors.name}
                             />
                             {slug && (
                                 <p className="text-xs text-muted-foreground">
@@ -105,7 +120,8 @@ export default function Create() {
                                         className="h-9.5 pl-8"
                                         value={c}
                                         onChange={(e) =>
-                                            setChannels(
+                                            form.setData(
+                                                'channels',
                                                 channels.map((x, k) =>
                                                     k === i ? e.target.value.toLowerCase().replace(/\s/g, '-') : x,
                                                 ),
@@ -114,11 +130,16 @@ export default function Create() {
                                     />
                                 </div>
                             ))}
+                            {channelError && (
+                                <p role="alert" className="text-xs text-destructive">
+                                    {channelError}
+                                </p>
+                            )}
                             <Button
                                 type="button"
                                 variant="ghost"
                                 size="sm"
-                                onClick={() => setChannels([...channels, ''])}
+                                onClick={() => form.setData('channels', [...channels, ''])}
                             >
                                 + Adicionar canal
                             </Button>
@@ -134,9 +155,10 @@ export default function Create() {
                                 label="E-mails, separados por vírgula"
                                 placeholder="carla@empresa.com.br, tiago@empresa.com.br"
                                 value={emails}
-                                onChange={(e) => setEmails(e.target.value)}
+                                onChange={(e) => form.setData('emails', e.target.value)}
+                                error={emailError}
                             />
-                            <Button type="submit" className="h-10 w-full">
+                            <Button type="submit" className="h-10 w-full" disabled={form.processing}>
                                 {emails.trim() ? 'Enviar convites e abrir' : 'Abrir workspace'}
                             </Button>
                         </>

@@ -22,6 +22,7 @@ func TestTheLoginPageRenders(t *testing.T) {
 func TestWorkspacePagesRenderForSignedInUsers(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
+	tests.Workspace(t, client, &user, "Atlas")
 
 	client.ActingAs(&user).
 		Get("/w/atlas/atividade").
@@ -35,5 +36,5 @@ func TestLoggingOutEndsTheSession(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
 
-	client.ActingAs(&user).Post("/sair", nil).AssertOK().AssertInertia("Auth/Login").AssertGuest()
+	client.ActingAs(&user).WithoutRedirects().Post("/sair", nil).AssertRedirect("/entrar").AssertGuest()
 }

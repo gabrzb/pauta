@@ -1,0 +1,175 @@
+package security
+
+import (
+	"net/http"
+	"net/url"
+	"strings"
+	"time"
+
+	"go.laravel.com/auth"
+	"go.laravel.com/cookie"
+	"go.laravel.com/date"
+	"go.laravel.com/web"
+
+	"app/models"
+	"app/services/identity"
+	"app/services/workspaces"
+)
+
+const (
+	epochKey     = "auth.epoch"
+	pendingKey   = "auth.pending"
+	rememberKey  = "auth.remember" // the checkbox, kept across the OAuth round-trip
+	intendedKey  = "url.intended"  // where auth.Authenticate keeps the page a guest asked for
+	deviceCookie = "pauta_device"
+	// OnboardingPath is where a login lands while the user has no workspace.
+	OnboardingPath = "/onboarding/workspace"
+)
+
+// SessionEpoch logs a session out once identity.InvalidateSessions bumped the
+// user's epoch past the one the session logged in with.
+type SessionEpoch struct{}
+
+func (SessionEpoch) Handle(r *web.Request, next web.Next) *web.Response {
+	user := models.CurrentUser(r)
+	if user == nil || !r.HasSession() {
+		return next(r)
+	}
+	stored, ok := r.Session().Value[int64](epochKey)
+	switch {
+	case !ok:
+		// A login through the remember cookie (whose token rotates with the
+		// epoch) or a test's ActingAs: the session starts at today's epoch.
+		StoreSessionEpoch(r, user.SessionEpoch)
+	case stored != user.SessionEpoch:
+		r.Session().Invalidate()
+
+		return web.Fail(auth.ErrUnauthenticated)
+	}
+
+	return next(r)
+}
+
+// StoreSessionEpoch keeps the current session alive after
+// identity.InvalidateSessions returned epoch.
+func StoreSessionEpoch(r *web.Request, epoch int64) {
+	r.Session().Put(epochKey, epoch)
+}
+
+// LogIn starts the user's session, with a new ID, once every step of the
+// login passed. remember adds the 400-day remember cookie ("Manter conectado
+// neste dispositivo").
+func LogIn(r *web.Request, user *models.User, remember bool) error {
+	if err := auth.Login(r, user, remember); err != nil {
+		return err
+	}
+	r.Session().Forget(pendingKey)
+	StoreSessionEpoch(r, user.SessionEpoch)
+
+	return nil
+}
+
+// Pending is a login waiting for a 6-digit code. It lives only in this
+// session, so another browser can't finish it. UserID is 0 for a sign-up whose
+// e-mail already had an account: no code will ever match.
+type Pending struct {
+	UserID  int64            `json:"user_id"`
+	Email   string           `json:"email"`
+	Purpose identity.Purpose `json:"purpose"`
+	// Remember carries the login form's checkbox through the code step.
+	Remember bool `json:"remember"`
+	// SentAt is when the last code went out (or would have, for UserID 0),
+	// in Unix milliseconds: both kinds of pending login wait 60 s alike.
+	SentAt int64 `json:"sent_at"`
+}
+
+// StartPending begins a login waiting for the code that just went out.
+func StartPending(r *web.Request, pending Pending) {
+	pending.SentAt = date.Now(r).UnixMilli()
+	r.Session().Regenerate()
+	r.Session().Put(pendingKey, pending)
+}
+
+// CodeResent records that a new code went out for the pending login.
+func CodeResent(r *web.Request, pending Pending) {
+	pending.SentAt = date.Now(r).UnixMilli()
+	r.Session().Put(pendingKey, pending)
+}
+
+// CanResend reports whether ResendAfter passed since the last code.
+func (p Pending) CanResend(r *web.Request) bool {
+	return date.Now(r).Sub(time.UnixMilli(p.SentAt)) >= identity.ResendAfter
+}
+
+func PendingLogin(r *web.Request) (Pending, bool) {
+	pending, ok := r.Session().Value[Pending](pendingKey)
+
+	return pending, ok && pending.Email != ""
+}
+
+// RememberThroughRedirect keeps the login form's checkbox while the browser
+// visits the OAuth provider; RememberedChoice takes it back.
+func RememberThroughRedirect(r *web.Request, remember bool) {
+	r.Session().Put(rememberKey, remember)
+}
+
+func RememberedChoice(r *web.Request) bool {
+	remember, _ := r.Session().Pull[bool](rememberKey)
+
+	return remember
+}
+
+// Device returns this browser's device ID, and the cookie to send when the
+// browser had none. The cookie is encrypted and signed like every web cookie.
+func Device(r *web.Request) (string, *http.Cookie) {
+	if id := r.CookieValue(deviceCookie); id != "" {
+		return id, nil
+	}
+	id := identity.NewDeviceID()
+
+	return id, cookie.Forever(deviceCookie, id)
+}
+
+// RedirectHome sends a user who just logged in to the page they asked for,
+// when it is a path of this application, or else to their first workspace.
+func RedirectHome(r *web.Request, user *models.User) *web.Response {
+	if intended, ok := r.Session().Pull[string](intendedKey); ok {
+		if path, ok := internalPath(intended); ok {
+			return web.Redirect(path)
+		}
+	}
+
+	mine, err := workspaces.ForUser(r, user.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if len(mine) == 0 {
+		return web.Redirect(OnboardingPath)
+	}
+
+	return web.Redirect("/w/" + mine[0].Slug)
+}
+
+// Intend sends the user to path once they log in, as auth.Authenticate does
+// for the page a guest asked for.
+func Intend(r *web.Request, path string) {
+	r.Session().Put(intendedKey, path)
+}
+
+// internalPath keeps only the path and query of raw, refusing anything a
+// browser could read as another host ("//evil.com", "/\evil.com").
+func internalPath(raw string) (string, bool) {
+	u, err := url.Parse(raw)
+	if err != nil || strings.ContainsAny(raw, "\\\r\n\t") {
+		return "", false
+	}
+	path := u.EscapedPath()
+	if !strings.HasPrefix(path, "/") || strings.HasPrefix(path, "//") {
+		return "", false
+	}
+	if u.RawQuery != "" {
+		path += "?" + u.RawQuery
+	}
+
+	return path, true
+}

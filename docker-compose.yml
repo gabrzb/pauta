@@ -1,5 +1,5 @@
-# Infraestrutura local: Postgres, MinIO (S3) e Mailpit.
-# As portas ficam presas a 127.0.0.1. Pasta do disco montada aqui precisa de :Z por causa do SELinux.
+# Local infrastructure: Postgres, MinIO (S3) and Mailpit.
+# Ports are bound to 127.0.0.1. A host folder mounted here needs :Z because of SELinux.
 name: pauta
 
 services:
@@ -18,7 +18,7 @@ services:
             interval: 2s
             retries: 30
 
-    # A MinIO não publica mais imagens oficiais; a Chainguard mantém builds do código aberto.
+    # MinIO no longer publishes official images; Chainguard maintains builds of the open-source code.
     minio:
         image: cgr.dev/chainguard/minio:latest
         command: ['server', '/data', '--console-address', ':9001']
@@ -36,8 +36,8 @@ services:
             interval: 2s
             retries: 30
 
-    # Cria o bucket privado e libera o PUT do navegador vindo de APP_URL. A imagem não tem shell, então são dois passos.
-    # A MinIO aberta não implementa CORS por bucket; o CORS vai na configuração da API do servidor.
+    # Creates the private bucket and allows the browser's PUT from APP_URL. The image has no shell, so it takes two steps.
+    # Open-source MinIO has no per-bucket CORS; CORS goes in the server's API configuration.
     minio-bucket:
         image: cgr.dev/chainguard/minio-client:latest
         command: ['mb', '--ignore-existing', 'local/pauta']

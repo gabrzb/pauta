@@ -93,7 +93,7 @@ export interface Prefs {
     enterSends: boolean;
 }
 
-/** Props das páginas de /w/{ws}. Cada tarefa passa a enviar as suas; o que não vem é tratado como vazio. */
+/** Props of the /w/{ws} pages. Each task starts sending its own; anything missing is treated as empty. */
 export type WorkspaceProps = {
     workspace?: Workspace;
     workspaces?: Workspace[];

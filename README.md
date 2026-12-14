@@ -1,33 +1,33 @@
 # Pauta
 
-Chat de trabalho por workspace: canais, mensagens diretas, threads, busca e arquivos, com administração de pessoas, grupos e perfis de acesso (RBAC). Inclui o acesso por código para equipes de campo, que entram sem e-mail corporativo.
+Workspace-based work chat: channels, direct messages, threads, search and files, with administration of people, groups and access profiles (RBAC). Includes code-based access for field teams, who join without a corporate e-mail.
 
 ## Stack
 
-- [Laravel Go](https://laravel.com/go) (Go 1.27+) com Inertia, React, TypeScript e Tailwind
+- [Laravel Go](https://laravel.com/go) (Go 1.27+) with Inertia, React, TypeScript and Tailwind
 - PostgreSQL
-- Armazenamento de objetos compatível com S3: MinIO em desenvolvimento, AWS S3 em produção (só muda o `.env`)
-- Reverb (WebSockets) para tempo real
+- S3-compatible object storage: MinIO in development, AWS S3 in production (only `.env` changes)
+- Reverb (WebSockets) for real time
 
-## Rodar localmente
+## Running locally
 
 ```bash
-docker compose up -d      # Postgres, MinIO (bucket privado "pauta") e Mailpit
+docker compose up -d      # Postgres, MinIO (private "pauta" bucket) and Mailpit
 cp .env.example .env
 laravel key:generate
 npm install
 laravel migrate
-laravel dev               # app, fila e Vite
-laravel reverb:start      # WebSockets, em outro terminal
+laravel dev               # app, queue worker and Vite
+laravel reverb:start      # WebSockets, in another terminal
 ```
 
-Painéis locais: MinIO em http://127.0.0.1:9001 (usuário `pauta`, senha `pauta-secret`) e Mailpit em http://127.0.0.1:8025.
+Local dashboards: MinIO at http://127.0.0.1:9001 (user `pauta`, password `pauta-secret`) and Mailpit at http://127.0.0.1:8025. E-mails (verification codes, password reset) arrive in Mailpit.
 
-No Podman com SELinux, toda pasta do disco montada num contêiner leva `:Z`.
+With Podman on SELinux, every host folder mounted into a container needs `:Z`.
 
-A aplicação sobe em http://127.0.0.1:8000.
+The app runs at http://127.0.0.1:8000.
 
-## Testes
+## Tests
 
 ```bash
 go test ./...

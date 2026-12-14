@@ -5,11 +5,11 @@ import Shell from '@/components/shell';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 
-// Páginas fora do Shell do workspace.
+// Pages outside the workspace Shell.
 const standalone = (name: string) =>
     name.startsWith('Auth/') || name === 'Workspaces/Create' || name === 'Workspaces/Invite' || name === 'Error';
 
-// shortcut: o tema segue só o sistema; a preferência de tema da pessoa entra na Tarefa 14
+// shortcut: the theme follows the system only; the person's theme preference arrives in Task 14
 const dark = matchMedia('(prefers-color-scheme: dark)');
 const applyTheme = () => document.documentElement.classList.toggle('dark', dark.matches);
 applyTheme();
@@ -22,7 +22,7 @@ void createInertiaApp({
     },
     layout: (name) => (standalone(name) ? undefined : Shell),
     withApp: (app) => (
-        // reducedMotion="user": o Motion desliga transformações quando o sistema pede menos movimento
+        // reducedMotion="user": Motion turns transforms off when the system asks for reduced motion
         <MotionConfig reducedMotion="user" transition={{ duration: 0.2 }}>
             <TooltipProvider delay={400}>
                 {app}

@@ -52,8 +52,8 @@ const removedUser = (id: string): User => ({
 });
 
 /**
- * Lê os dados do workspace das props do Inertia (substitui o store do protótipo).
- * Enquanto o backend de cada módulo não existe, as listas chegam vazias.
+ * Reads the workspace data from the Inertia props (replaces the prototype's store).
+ * Until each module has a backend, its lists arrive empty.
  */
 export function useWorkspace() {
     const { props, url } = usePage<WorkspaceProps>();
@@ -93,7 +93,7 @@ export function useWorkspace() {
     };
 }
 
-/** Painel lateral aberto pelo parâmetro ?painel= (thread:id, perfil:id, detalhes:id). */
+/** Side panel opened by the ?painel= parameter (thread:id, perfil:id, detalhes:id). */
 export function usePanel() {
     const { url } = usePage();
     const { pathname, searchParams } = new URL(url, 'http://localhost');
@@ -107,7 +107,7 @@ export function usePanel() {
     return [searchParams.get('painel'), open] as const;
 }
 
-/** Ações que mudam dados. Ficam nulas até o módulo ter backend; a UI esconde o que depende delas. */
+/** Actions that change data. They stay null until the module has a backend; the UI hides what depends on them. */
 export interface WorkspaceActions {
     send: (convId: string, text: string, parentId?: string, attachments?: Attachment[]) => void;
     retry: (id: string) => void;
