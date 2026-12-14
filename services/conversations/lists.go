@@ -1,0 +1,213 @@
+package conversations
+
+import (
+	"context"
+	"strings"
+	"time"
+
+	"go.laravel.com/db"
+	"go.laravel.com/model"
+
+	"app/models"
+)
+
+// Summary is a conversation as the sidebar, the channel list and its page
+// show it. IDs go out as strings, the frontend's keys.
+type Summary struct {
+	ID          int64                   `json:"id,string"`
+	Kind        models.ConversationKind `json:"kind"`
+	Name        string                  `json:"name"`
+	Topic       string                  `json:"topic"`
+	Description string                  `json:"description"`
+	Private     bool                    `json:"private"`
+	Archived    bool                    `json:"archived"`
+	Members     []string                `json:"members"`
+	CreatedBy   int64                   `json:"createdBy,string"`
+	CreatedAt   string                  `json:"createdAt"`
+	Muted       bool                    `json:"muted"`
+	Unread      int                     `json:"unread"`
+}
+
+// Person is someone the actor shares a conversation with.
+type Person struct {
+	ID       int64  `json:"id,string"`
+	Name     string `json:"name"`
+	Initials string `json:"initials"`
+	Color    string `json:"color"`
+	Title    string `json:"title"`
+	Email    string `json:"email"`
+	Status   string `json:"status"`
+	// Presence is offline here: the browser marks who is online from the
+	// workspace's presence channel.
+	Presence   string      `json:"presence"`
+	LastSeenAt *time.Time  `json:"lastSeenAt"`
+	Role       models.Role `json:"role"`
+}
+
+// Sidebar is what every workspace page lists: the actor's conversations, the
+// public channels they may join, and the people in them.
+type Sidebar struct {
+	Conversations []Summary
+	OtherChannels []Summary
+	People        []Person
+}
+
+// ForSidebar lists the actor's conversations that aren't archived, the public
+// channels they could join, and the people of the former.
+func ForSidebar(ctx context.Context, actor *models.Actor) (*Sidebar, error) {
+	mine, err := model.Query[models.Conversation]().
+		WhereEq("workspace_id", actor.WorkspaceID).WhereNull("archived_at").
+		WhereIn("id", db.Table("conversation_members").Select("conversation_id").WhereEq("user_id", actor.UserID)).
+		OrderBy("id").Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	conversations, people, err := summaries(ctx, actor, mine)
+	if err != nil {
+		return nil, err
+	}
+
+	side := &Sidebar{Conversations: conversations, OtherChannels: []Summary{}}
+	if browses(actor) {
+		others, err := model.Query[models.Conversation]().
+			WhereEq("workspace_id", actor.WorkspaceID).WhereEq("kind", models.KindChannel).
+			WhereEq("private", false).WhereNull("archived_at").
+			WhereNotIn("id", db.Table("conversation_members").Select("conversation_id").WhereEq("user_id", actor.UserID)).
+			OrderBy("name").Get(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if side.OtherChannels, _, err = summaries(ctx, actor, others); err != nil {
+			return nil, err
+		}
+	}
+	side.People, err = peopleByID(ctx, actor.WorkspaceID, append(people, actor.UserID))
+
+	return side, err
+}
+
+// summaries describes convs as the actor sees them, and returns who is in them.
+func summaries(ctx context.Context, actor *models.Actor, convs []models.Conversation) ([]Summary, []int64, error) {
+	list := make([]Summary, len(convs))
+	if len(convs) == 0 {
+		return list, nil, nil
+	}
+	ids := make([]int64, len(convs))
+	for i, c := range convs {
+		ids[i] = c.ID
+	}
+
+	type seat struct {
+		ConversationID int64
+		UserID         int64
+		Muted          bool
+	}
+	// Only active workspace members: a removed member keeps their seats.
+	seats, err := db.Table("conversation_members as cm").
+		JoinOn("workspace_members as wm", func(q *db.Query) *db.Query {
+			return q.WhereColumn("wm.user_id", "=", "cm.user_id").WhereEq("wm.workspace_id", actor.WorkspaceID).WhereNull("wm.removed_at")
+		}).
+		WhereIn("cm.conversation_id", ids).
+		Select("cm.conversation_id", "cm.user_id", "cm.muted").OrderBy("cm.id").
+		Get[seat](ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	unread, err := unreadCounts(ctx, actor.UserID, ids)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	members := map[int64][]int64{}
+	muted := map[int64]bool{}
+	var everyone []int64
+	for _, s := range seats {
+		members[s.ConversationID] = append(members[s.ConversationID], s.UserID)
+		everyone = append(everyone, s.UserID)
+		if s.UserID == actor.UserID {
+			muted[s.ConversationID] = s.Muted
+		}
+	}
+	names, err := db.Table("users").WhereIn("id", uniqueIDs(everyone)).Select("id", "name").Get[struct {
+		ID   int64
+		Name string
+	}](ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	nameOf := map[int64]string{}
+	for _, n := range names {
+		nameOf[n.ID] = n.Name
+	}
+
+	for i, c := range convs {
+		s := Summary{
+			ID: c.ID, Kind: c.Kind, Topic: c.Topic, Description: c.Description, Private: c.Private,
+			Archived: c.ArchivedAt != nil, Members: []string{}, CreatedBy: c.CreatedBy,
+			CreatedAt: c.CreatedAt.Format("2006-01-02"), Muted: muted[c.ID], Unread: unread[c.ID],
+		}
+		var others []string
+		for _, id := range members[c.ID] {
+			s.Members = append(s.Members, idString(id))
+			if id != actor.UserID {
+				others = append(others, nameOf[id])
+			}
+		}
+		if c.Name != nil {
+			s.Name = *c.Name
+		} else {
+			s.Name = strings.Join(others, ", ")
+		}
+		if s.Muted {
+			s.Unread = 0
+		}
+		list[i] = s
+	}
+
+	return list, everyone, nil
+}
+
+// unreadCounts counts, in each conversation, the messages after the last one
+// userID read, leaving out their own and thread replies.
+func unreadCounts(ctx context.Context, userID int64, ids []int64) (map[int64]int, error) {
+	rows, err := db.Table("conversation_members as cm").
+		JoinOn("messages as m", func(q *db.Query) *db.Query {
+			return q.WhereColumn("m.conversation_id", "=", "cm.conversation_id").
+				WhereNull("m.parent_id").WhereNull("m.deleted_at").
+				WhereColumn("m.user_id", "<>", "cm.user_id").
+				WhereRaw("m.id > coalesce(cm.last_read_message_id, 0)")
+		}).
+		WhereEq("cm.user_id", userID).WhereIn("cm.conversation_id", ids).
+		Select("cm.conversation_id").SelectRaw("count(*) as count").GroupBy("cm.conversation_id").
+		Get[struct {
+		ConversationID int64
+		Count          int
+	}](ctx)
+	if err != nil {
+		return nil, err
+	}
+	counts := map[int64]int{}
+	for _, r := range rows {
+		counts[r.ConversationID] = r.Count
+	}
+
+	return counts, nil
+}
+
+func peopleByID(ctx context.Context, workspaceID int64, ids []int64) ([]Person, error) {
+	people, err := db.Table("workspace_members").
+		Join("users", "users.id", "=", "workspace_members.user_id").
+		WhereEq("workspace_members.workspace_id", workspaceID).WhereNull("workspace_members.removed_at").
+		WhereIn("workspace_members.user_id", uniqueIDs(ids)).
+		Select("users.id", "users.name", "users.email", "workspace_members.title", "workspace_members.status", "workspace_members.role",
+			"workspace_members.last_seen_at").
+		OrderBy("users.name").
+		Get[Person](ctx)
+	for i := range people {
+		people[i].Initials = models.Initials(people[i].Name)
+		people[i].Color = "#78716C"
+		people[i].Presence = "offline"
+	}
+
+	return people, err
+}

@@ -42,7 +42,7 @@ func Index(r *web.Request) *web.Response {
 	return inertia.Render("People/Members", inertia.Props{
 		"members":        members,
 		"pendingInvites": pending,
-		"inviteLink":     urls.To(r, "/convite/"+code),
+		"inviteLink":     urls.To(r, "/invite/"+code),
 	})
 }
 

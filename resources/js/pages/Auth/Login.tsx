@@ -15,7 +15,7 @@ export default function Login({ google }: { google: boolean }) {
         if (!emailOk(form.data.email)) return setLocal({ email: 'Digite um e-mail válido, como nome@empresa.com.br.' });
         if (form.data.password.length < 8) return setLocal({ password: 'A senha tem pelo menos 8 caracteres.' });
         setLocal({});
-        form.post('/entrar', { onFinish: () => form.reset('password') });
+        form.post('/login', { onFinish: () => form.reset('password') });
     };
     return (
         <AuthLayout
@@ -48,7 +48,7 @@ export default function Login({ google }: { google: boolean }) {
                     onChange={(e) => form.setData('password', e.target.value)}
                     error={err.password}
                     aux={
-                        <Link href="/recuperar-senha" className="text-sm text-primary hover:underline">
+                        <Link href="/forgot-password" className="text-sm text-primary hover:underline">
                             Esqueci a senha
                         </Link>
                     }
@@ -85,13 +85,13 @@ export default function Login({ google }: { google: boolean }) {
             </form>
             <p className="text-muted-foreground">
                 Novo por aqui?{' '}
-                <Link href="/cadastro" className="font-semibold text-primary hover:underline">
+                <Link href="/signup" className="font-semibold text-primary hover:underline">
                     Criar conta
                 </Link>
             </p>
             <p className="border-t pt-4 text-muted-foreground">
                 Recebeu um código da sua empresa?{' '}
-                <Link href="/entrar/codigo" className="font-semibold text-primary hover:underline">
+                <Link href="/login/code" className="font-semibold text-primary hover:underline">
                     Entrar com código
                 </Link>
             </p>

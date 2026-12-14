@@ -51,5 +51,5 @@ func Store(r *web.Request) *web.Response {
 	}
 	security.StartPending(r, pending)
 
-	return web.Redirect("/verificar")
+	return web.Redirect("/verify")
 }

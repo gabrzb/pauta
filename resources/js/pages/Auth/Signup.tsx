@@ -27,7 +27,7 @@ export default function Signup() {
         if (!emailOk(f.email)) errors.email = 'Digite um e-mail válido.';
         if (f.password.length < 8) errors.password = 'Use pelo menos 8 caracteres.';
         setErr(errors);
-        if (!Object.keys(errors).length) form.post('/cadastro');
+        if (!Object.keys(errors).length) form.post('/signup');
     };
     return (
         <AuthLayout
@@ -95,7 +95,7 @@ export default function Signup() {
             </form>
             <p className="text-muted-foreground">
                 Já tem conta?{' '}
-                <Link href="/entrar" className="font-semibold text-primary hover:underline">
+                <Link href="/login" className="font-semibold text-primary hover:underline">
                     Entrar
                 </Link>
             </p>

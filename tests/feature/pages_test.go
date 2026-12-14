@@ -16,7 +16,7 @@ func TestTheRootRedirectsToTheLoginPage(t *testing.T) {
 func TestTheLoginPageRenders(t *testing.T) {
 	client := tests.New(t)
 
-	client.Get("/entrar").AssertOK().AssertInertia("Auth/Login").AssertTitle("Entrar no seu workspace · Pauta").AssertProp("auth.user", nil)
+	client.Get("/login").AssertOK().AssertInertia("Auth/Login").AssertTitle("Entrar no seu workspace · Pauta").AssertProp("auth.user", nil)
 }
 
 func TestWorkspacePagesRenderForSignedInUsers(t *testing.T) {
@@ -25,7 +25,7 @@ func TestWorkspacePagesRenderForSignedInUsers(t *testing.T) {
 	tests.Workspace(t, client, &user, "Atlas")
 
 	client.ActingAs(&user).
-		Get("/w/atlas/atividade").
+		Get("/w/atlas/activity").
 		AssertOK().
 		AssertInertia("Messaging/Activity").
 		AssertProp("auth.user.email", user.Email).
@@ -36,5 +36,5 @@ func TestLoggingOutEndsTheSession(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
 
-	client.ActingAs(&user).WithoutRedirects().Post("/sair", nil).AssertRedirect("/entrar").AssertGuest()
+	client.ActingAs(&user).WithoutRedirects().Post("/logout", nil).AssertRedirect("/login").AssertGuest()
 }

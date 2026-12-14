@@ -29,18 +29,18 @@ func TestTheSixthLoginIsBlockedEvenWithTheRightPassword(t *testing.T) {
 	user := client.Create(factories.User)
 
 	for range 4 {
-		client.Post("/entrar", url.Values{"email": {user.Email}, "password": {"errada123"}}).AssertInvalid("password")
+		client.Post("/login", url.Values{"email": {user.Email}, "password": {"errada123"}}).AssertInvalid("password")
 	}
-	client.Post("/entrar", url.Values{"email": {user.Email}, "password": {"errada123"}}).AssertInvalidMessage("password", locked)
+	client.Post("/login", url.Values{"email": {user.Email}, "password": {"errada123"}}).AssertInvalidMessage("password", locked)
 
-	client.Post("/entrar", url.Values{"email": {user.Email}, "password": {"password"}}).AssertInvalidMessage("password", locked).AssertGuest()
+	client.Post("/login", url.Values{"email": {user.Email}, "password": {"password"}}).AssertInvalidMessage("password", locked).AssertGuest()
 
 	// The bucket alone would give a try back after 3 minutes; the lock lasts 15.
 	client.Travel(14 * time.Minute)
-	client.Post("/entrar", url.Values{"email": {user.Email}, "password": {"password"}}).AssertInvalidMessage("password", "Muitas tentativas. Tente de novo em 1 min.")
+	client.Post("/login", url.Values{"email": {user.Email}, "password": {"password"}}).AssertInvalidMessage("password", "Muitas tentativas. Tente de novo em 1 min.")
 
 	client.Travel(2 * time.Minute)
-	client.WithoutRedirects().Post("/entrar", url.Values{"email": {user.Email}, "password": {"password"}}).AssertRedirect("/verificar")
+	client.WithoutRedirects().Post("/login", url.Values{"email": {user.Email}, "password": {"password"}}).AssertRedirect("/verify")
 }
 
 func TestChangingTheIPOrTheEmailsCaseDoesntResetTheCounter(t *testing.T) {
@@ -52,9 +52,9 @@ func TestChangingTheIPOrTheEmailsCaseDoesntResetTheCounter(t *testing.T) {
 	// e-mail counter still sees them all.
 	spellings := []string{user.Email, "  " + user.Email, strings.ToUpper(user.Email), " " + strings.ToUpper(user.Email) + " ", user.Email}
 	for i, email := range spellings {
-		client.NewBrowser().WithIP(fmt.Sprintf("10.0.0.%d", i+1)).Post("/entrar", url.Values{"email": {email}, "password": {"errada123"}})
+		client.NewBrowser().WithIP(fmt.Sprintf("10.0.0.%d", i+1)).Post("/login", url.Values{"email": {email}, "password": {"errada123"}})
 	}
-	client.NewBrowser().WithIP("10.0.9.9").Post("/entrar", url.Values{"email": {user.Email}, "password": {"password"}}).
+	client.NewBrowser().WithIP("10.0.9.9").Post("/login", url.Values{"email": {user.Email}, "password": {"password"}}).
 		AssertInvalidMessage("password", locked).AssertGuest()
 }
 
@@ -64,16 +64,16 @@ func TestTwentyFailuresFromOneIPLockThatIP(t *testing.T) {
 	user := client.Create(factories.User)
 
 	for i := range 19 {
-		client.WithIP("10.1.1.1").Post("/entrar", url.Values{"email": {fmt.Sprintf("pessoa%d@empresa.com.br", i)}, "password": {"errada123"}}).
+		client.WithIP("10.1.1.1").Post("/login", url.Values{"email": {fmt.Sprintf("pessoa%d@empresa.com.br", i)}, "password": {"errada123"}}).
 			AssertInvalid("password")
 	}
-	client.WithIP("10.1.1.1").Post("/entrar", url.Values{"email": {"pessoa19@empresa.com.br"}, "password": {"errada123"}}).
+	client.WithIP("10.1.1.1").Post("/login", url.Values{"email": {"pessoa19@empresa.com.br"}, "password": {"errada123"}}).
 		AssertInvalidMessage("password", locked)
 
-	client.WithIP("10.1.1.1").Post("/entrar", url.Values{"email": {user.Email}, "password": {"password"}}).
+	client.WithIP("10.1.1.1").Post("/login", url.Values{"email": {user.Email}, "password": {"password"}}).
 		AssertInvalidMessage("password", locked).AssertGuest()
-	client.NewBrowser().WithIP("10.2.2.2").WithoutRedirects().Post("/entrar", url.Values{"email": {user.Email}, "password": {"password"}}).
-		AssertRedirect("/verificar")
+	client.NewBrowser().WithIP("10.2.2.2").WithoutRedirects().Post("/login", url.Values{"email": {user.Email}, "password": {"password"}}).
+		AssertRedirect("/verify")
 }
 
 // Successful logins give their slots back: an office behind one IP never
@@ -85,8 +85,8 @@ func TestSuccessfulLoginsFromOneIPNeverLock(t *testing.T) {
 
 	for i := range 30 {
 		client.NewBrowser().WithIP("10.4.4.4").WithoutRedirects().
-			Post("/entrar", url.Values{"email": {users[i%3].Email}, "password": {"password"}}).
-			AssertRedirect("/verificar")
+			Post("/login", url.Values{"email": {users[i%3].Email}, "password": {"password"}}).
+			AssertRedirect("/verify")
 	}
 }
 
@@ -121,7 +121,7 @@ func TestAParallelBurstGetsNoMoreThanFiveChecks(t *testing.T) {
 	for i := range 10 {
 		browser := client.NewBrowser().WithIP(fmt.Sprintf("10.3.3.%d", i)).WithoutRedirects()
 		wg.Go(func() {
-			browser.Post("/entrar", url.Values{"email": {user.Email}, "password": {"errada123"}})
+			browser.Post("/login", url.Values{"email": {user.Email}, "password": {"errada123"}})
 			finished.Add(1)
 		})
 	}
@@ -137,7 +137,7 @@ func TestAParallelBurstGetsNoMoreThanFiveChecks(t *testing.T) {
 	if checked < 1 || checked > 5 {
 		t.Errorf("%d of 10 parallel logins reached the password check, want 1 to 5", checked)
 	}
-	client.NewBrowser().WithIP("10.3.3.99").Post("/entrar", url.Values{"email": {user.Email}, "password": {"password"}}).
+	client.NewBrowser().WithIP("10.3.3.99").Post("/login", url.Values{"email": {user.Email}, "password": {"password"}}).
 		AssertInvalidMessage("password", locked).AssertGuest()
 }
 

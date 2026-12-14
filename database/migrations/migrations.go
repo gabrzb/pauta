@@ -17,4 +17,7 @@ var All = []db.Migration{
 	{Name: "2026_12_13_000008_create_conversation_members_table", Run: createConversationMembersTable},
 	{Name: "2026_12_14_000000_create_audit_log_table", Run: createAuditLogTable},
 	{Name: "2026_12_14_000001_add_profile_to_workspace_members_table", Run: addProfileToWorkspaceMembersTable},
+	{Name: "2026_12_15_000000_add_settings_to_conversations_table", Run: addSettingsToConversationsTable},
+	{Name: "2026_12_15_000001_create_messages_table", Run: createMessagesTable},
+	{Name: "2026_12_15_000002_create_message_extras_tables", Run: createMessageExtrasTables},
 }

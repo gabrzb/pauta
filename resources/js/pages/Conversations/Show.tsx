@@ -1,18 +1,209 @@
-import { Link } from '@inertiajs/react';
-import { Hash } from 'lucide-react';
+import { useEffect, useRef } from 'react';
+import { Link, router } from '@inertiajs/react';
+import { Archive, ArrowLeft, BellOff, Hash, Info, Lock, Pin, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { EmptyState } from '@/components/chat';
-import { useWorkspace } from '@/lib/workspace';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { Avatar, Composer, EmptyState, MessageList, PresenceDot } from '@/components/chat';
+import { usePanel, useWorkspace, useWorkspaceActions } from '@/lib/workspace';
+import { useTypists } from '@/lib/realtime';
+import type { Conversation } from '@/types';
 
-export default function Show() {
-    const { ws } = useWorkspace();
+interface Props {
+    conversation: Conversation | null;
+    access: 'member' | 'outside' | 'denied';
+    /** The cursor of the messages before the ones shown; 0 when there are none. */
+    older?: number;
+}
+
+const longDate = (day?: string) =>
+    day ? new Date(`${day}T12:00`).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+
+export default function Show({ conversation: c, access, older = 0 }: Props) {
+    const s = useWorkspace();
+    const act = useWorkspaceActions();
+    const [, openPanel] = usePanel();
+    const end = useRef<HTMLDivElement>(null);
+    const id = c?.id ?? '';
+    const list = s.messages.filter((m) => m.convId === id && !m.parentId);
+    const pinned = list.filter((m) => m.pinned);
+    const typists = useTypists(id);
+
+    // scrollIntoView returns a Promise in recent Chromium; React would call it as the effect's cleanup.
+    useEffect(() => {
+        end.current?.scrollIntoView({ block: 'end' });
+    }, [list.length, id]);
+
+    if (access === 'denied' || !c)
+        return (
+            <EmptyState icon={Lock} title="Sem acesso a este canal">
+                Seu perfil só permite os canais do seu grupo. Peça acesso ao responsável.
+            </EmptyState>
+        );
+    if (access === 'outside')
+        return (
+            <EmptyState
+                icon={Hash}
+                title={`Você não está em #${c.name}`}
+                action={
+                    !c.archived && (
+                        <Button onClick={() => router.post(`/w/${s.ws}/c/${c.id}/members`)}>Entrar no canal</Button>
+                    )
+                }
+            >
+                {c.topic}
+            </EmptyState>
+        );
+
+    const other = c.kind === 'dm' ? s.user(c.members.find((m) => m !== s.me.id) ?? '') : null;
+    const label = c.kind === 'canal' ? `#${c.name}` : c.name;
     return (
-        <EmptyState
-            icon={Hash}
-            title="Conversa não encontrada"
-            action={<Button render={<Link href={`/w/${ws}/canais`} />}>Explorar canais</Button>}
-        >
-            O canal pode ter sido arquivado ou você não tem acesso.
-        </EmptyState>
+        <>
+            <header className="flex h-13 shrink-0 items-center gap-2 border-b px-2 md:px-4">
+                <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    className="md:hidden"
+                    aria-label="Voltar"
+                    render={<Link href={`/w/${s.ws}`} />}
+                >
+                    <ArrowLeft />
+                </Button>
+                <h1 className="flex shrink-0 items-center gap-1 text-[0.95rem] font-bold">
+                    {c.kind === 'canal' ? (
+                        c.private ? (
+                            <Lock className="size-4" />
+                        ) : (
+                            <Hash className="size-4" />
+                        )
+                    ) : other ? (
+                        <PresenceDot presence={other.presence} className="mr-1" />
+                    ) : null}
+                    {c.name}
+                    {c.muted && <BellOff className="size-3.5 text-muted-foreground" aria-label="silenciado" />}
+                </h1>
+                <p className="hidden min-w-0 flex-1 truncate text-muted-foreground sm:block">
+                    {c.topic || other?.title || `${c.members.length} pessoas`}
+                </p>
+                <div className="ml-auto flex items-center gap-1">
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => openPanel(`detalhes:${id}`)}
+                        aria-label={`${c.members.length} membros`}
+                    >
+                        <Users />
+                        {c.members.length}
+                    </Button>
+                    <Tooltip>
+                        <TooltipTrigger
+                            render={
+                                <Button
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    aria-label="Detalhes"
+                                    onClick={() => openPanel(`detalhes:${id}`)}
+                                />
+                            }
+                        >
+                            <Info />
+                        </TooltipTrigger>
+                        <TooltipContent>Detalhes e fixadas</TooltipContent>
+                    </Tooltip>
+                </div>
+            </header>
+            {pinned.length > 0 && (
+                <button
+                    onClick={() => openPanel(`detalhes:${id}`)}
+                    className="flex shrink-0 items-center gap-2 truncate border-b bg-muted px-4 py-1.5 text-left text-xs hover:bg-accent"
+                >
+                    <Pin className="size-3" />
+                    <strong>
+                        {pinned.length} {pinned.length === 1 ? 'fixada' : 'fixadas'}
+                    </strong>
+                    <span className="truncate text-muted-foreground">
+                        · {pinned.map((m) => m.text.split('\n')[0].replace(/\*\*/g, '').slice(0, 48)).join('  ·  ')}
+                    </span>
+                </button>
+            )}
+            <div
+                className="flex min-h-0 flex-1 flex-col overflow-y-auto"
+                role="log"
+                aria-label={`Mensagens em ${label}`}
+            >
+                {older > 0 && (
+                    <div className="flex justify-center pt-4">
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() =>
+                                router.reload({
+                                    data: { antes: older },
+                                    only: ['messages', 'older'],
+                                })
+                            }
+                        >
+                            Mensagens anteriores
+                        </Button>
+                    </div>
+                )}
+                <div className={older > 0 ? 'hidden' : 'mt-auto px-4 pt-8 pb-4'}>
+                    {other ? <Avatar user={other} size={56} /> : null}
+                    <h2 className="mt-2 text-xl font-bold">{label}</h2>
+                    <p className="text-muted-foreground">
+                        {c.kind === 'canal' ? (
+                            <>
+                                Criado por {s.user(c.createdBy ?? '').name} em {longDate(c.createdAt)}. {c.description}
+                            </>
+                        ) : other ? (
+                            <>
+                                Início da conversa com {other.name}. {other.title}
+                                {other.title && '.'}
+                            </>
+                        ) : (
+                            <>Conversa em grupo com {c.name}.</>
+                        )}
+                    </p>
+                </div>
+                {list.length === 0 && (
+                    <p className="px-4 pb-4 text-muted-foreground">Nenhuma mensagem ainda. Escreva a primeira.</p>
+                )}
+                <MessageList list={list} />
+                <div ref={end} className="h-2" />
+            </div>
+            <div className="shrink-0 px-3 pb-3 md:px-4 md:pb-4">
+                {c.archived ? (
+                    <div className="flex items-center gap-3 rounded-lg border bg-muted px-3 py-2.5 text-muted-foreground">
+                        <Archive className="size-4" />
+                        <span className="flex-1">Este canal está arquivado. Ninguém pode enviar mensagens.</span>
+                        {s.isAdmin && (
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => router.delete(`/w/${s.ws}/c/${id}/archive`)}
+                            >
+                                Restaurar
+                            </Button>
+                        )}
+                    </div>
+                ) : (
+                    <>
+                        <Composer
+                            key={id}
+                            draftKey={id}
+                            placeholder={`Mensagem em ${label}`}
+                            onSubmit={(t, f) => act?.send(id, t, undefined, f)}
+                        />
+                        <p className="mt-1 text-[11px] text-muted-foreground empty:hidden" aria-live="polite">
+                            {typists.length > 0 &&
+                                `${typists.join(', ')} ${typists.length === 1 ? 'está' : 'estão'} digitando…`}
+                        </p>
+                        <p className="mt-1 hidden text-[11px] text-muted-foreground md:block">
+                            {s.prefs.enterSends ? 'Enter envia · Shift+Enter quebra linha' : 'Ctrl+Enter envia'} ·
+                            Alt+↑↓ troca de conversa · Ctrl+K busca
+                        </p>
+                    </>
+                )}
+            </div>
+        </>
     );
 }

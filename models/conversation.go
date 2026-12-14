@@ -17,6 +17,9 @@ type Conversation struct {
 	Kind        ConversationKind `json:"kind"`
 	Name        *string          `json:"name"`
 	Topic       string           `json:"topic" db:",default"`
+	Description string           `json:"description" db:",default"`
+	Private     bool             `json:"private" db:",default"`
+	ArchivedAt  *time.Time       `json:"archived_at"`
 	CreatedBy   int64            `json:"created_by"`
 	CreatedAt   time.Time        `json:"created_at"`
 	UpdatedAt   time.Time        `json:"updated_at"`

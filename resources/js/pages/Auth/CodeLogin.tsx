@@ -85,7 +85,7 @@ export default function CodeLogin() {
             <p className="text-muted-foreground">
                 Sem código? Peça ao seu responsável ou ao RH. Cada código vale por 7 dias.
             </p>
-            <Link href="/entrar" className="flex items-center gap-1 text-muted-foreground hover:text-foreground">
+            <Link href="/login" className="flex items-center gap-1 text-muted-foreground hover:text-foreground">
                 <ArrowLeft className="size-4" />
                 Entrar com e-mail e senha
             </Link>

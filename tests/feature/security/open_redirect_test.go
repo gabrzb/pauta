@@ -16,9 +16,9 @@ func TestLoginGoesBackToTheInternalPageAskedFor(t *testing.T) {
 	emails := mailtest.New(client)
 	user := client.Create(factories.User)
 
-	client.WithoutRedirects().Get("/w/atlas/canais?aba=todos").AssertRedirect("/entrar")
+	client.WithoutRedirects().Get("/w/atlas/channels?aba=todos").AssertRedirect("/login")
 
-	tests.LogIn(t, client, emails, &user).AssertRedirect("/w/atlas/canais?aba=todos")
+	tests.LogIn(t, client, emails, &user).AssertRedirect("/w/atlas/channels?aba=todos")
 }
 
 func TestLoginNeverRedirectsToAnotherHost(t *testing.T) {
@@ -46,9 +46,9 @@ func TestAForgedHostHeaderDoesntLeadOutside(t *testing.T) {
 	emails := mailtest.New(client)
 	user := client.Create(factories.User)
 
-	req, _ := http.NewRequest(http.MethodGet, "/w/atlas/canais", nil)
+	req, _ := http.NewRequest(http.MethodGet, "/w/atlas/channels", nil)
 	req.Host = "evil.example"
 	client.WithoutRedirects().Do(req).AssertStatus(http.StatusFound)
 
-	tests.LogIn(t, client, emails, &user).AssertRedirect("/w/atlas/canais")
+	tests.LogIn(t, client, emails, &user).AssertRedirect("/w/atlas/channels")
 }

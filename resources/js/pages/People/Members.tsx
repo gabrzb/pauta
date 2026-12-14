@@ -32,7 +32,7 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { ROLE_LABELS, initials, useWorkspace } from '@/lib/workspace';
+import { ROLE_LABELS, initials, seenAgo, useWorkspace } from '@/lib/workspace';
 import { cn } from '@/lib/utils';
 import type { Role, User } from '@/types';
 
@@ -67,16 +67,6 @@ const asUser = (m: Member): User => ({
     lastSeen: '',
 });
 
-function lastSeen(at: string | null) {
-    if (!at) return 'nunca';
-    const ms = Date.now() - new Date(at).getTime();
-    if (ms < 5 * 60_000) return 'agora';
-    if (ms < 3_600_000) return `há ${Math.floor(ms / 60_000)} min`;
-    if (ms < DAY) return `há ${Math.floor(ms / 3_600_000)} h`;
-    const days = Math.floor(ms / DAY);
-    return days === 1 ? 'há 1 dia' : `há ${days} dias`;
-}
-
 function Invite({ link }: { link: string }) {
     const { workspace } = useWorkspace();
     const [open, setOpen] = useState(false);
@@ -86,7 +76,7 @@ function Invite({ link }: { link: string }) {
     const bad = list.filter((e) => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e));
     const send = () => {
         form.transform(() => ({ emails: list }));
-        form.post(`/w/${workspace.id}/admin/convites`, {
+        form.post(`/w/${workspace.id}/admin/invites`, {
             preserveScroll: true,
             onSuccess: () => (setEmails(''), setOpen(false)),
         });
@@ -150,7 +140,7 @@ export default function Members({ members, pendingInvites, inviteLink }: Props) 
     const [removing, setRemoving] = useState<Member | null>(null);
     const [typed, setTyped] = useState('');
     const list = members.filter((u) => `${u.name} ${u.email}`.toLowerCase().includes(q.toLowerCase()));
-    const path = (m: Member) => `/w/${s.ws}/admin/membros/${m.id}`;
+    const path = (m: Member) => `/w/${s.ws}/admin/members/${m.id}`;
 
     return (
         <>
@@ -230,7 +220,7 @@ export default function Members({ members, pendingInvites, inviteLink }: Props) 
                                                 )}
                                             </td>
                                             <td className={cn(stale ? 'text-destructive' : 'text-muted-foreground')}>
-                                                {lastSeen(u.last_seen_at)}
+                                                {seenAgo(u.last_seen_at)}
                                             </td>
                                             <td className="font-mono text-xs">{u.messages}</td>
                                             <td className="pr-3 text-right">
@@ -251,7 +241,7 @@ export default function Members({ members, pendingInvites, inviteLink }: Props) 
                                                             <DropdownMenuItem
                                                                 onClick={() =>
                                                                     router.post(
-                                                                        `${path(u)}/senha`,
+                                                                        `${path(u)}/password`,
                                                                         {},
                                                                         { preserveScroll: true },
                                                                     )

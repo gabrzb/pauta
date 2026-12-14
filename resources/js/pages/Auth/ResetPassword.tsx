@@ -11,7 +11,7 @@ export default function ResetPassword({ token, email, valid }: { token: string; 
     if (!valid && !done)
         return (
             <AuthLayout title="Link expirado" sub="Este link expirou ou já foi usado. Peça um novo.">
-                <Button className="w-full" render={<Link href="/recuperar-senha" />}>
+                <Button className="w-full" render={<Link href="/forgot-password" />}>
                     Pedir outro link
                 </Button>
             </AuthLayout>
@@ -19,7 +19,7 @@ export default function ResetPassword({ token, email, valid }: { token: string; 
     if (done)
         return (
             <AuthLayout title="Senha alterada" sub="Você saiu de todos os outros dispositivos por segurança.">
-                <Button className="w-full" render={<Link href="/entrar" />}>
+                <Button className="w-full" render={<Link href="/login" />}>
                     Entrar
                 </Button>
             </AuthLayout>
@@ -35,7 +35,7 @@ export default function ResetPassword({ token, email, valid }: { token: string; 
                     if (form.data.password !== form.data.password_confirmation)
                         return setErr('As senhas não conferem.');
                     setErr('');
-                    form.post('/redefinir-senha');
+                    form.post('/reset-password');
                 }}
             >
                 {/* Lets the password manager save the new password for this account. */}

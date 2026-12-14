@@ -46,7 +46,7 @@ func Show(r *web.Request) *web.Response {
 		"channels":  preview.Channels,
 	}
 	if user == nil {
-		security.Intend(r, "/convite/"+url.PathEscape(code))
+		security.Intend(r, "/invite/"+url.PathEscape(code))
 	} else {
 		invite["role"] = workspaces.RoleFor(&preview.Workspace, user)
 	}

@@ -20,7 +20,7 @@ func startLogin(t *testing.T) (*pendingLogin, string) {
 	client := tests.New(t)
 	emails := mailtest.New(client)
 	user := client.Create(factories.User)
-	client.WithoutRedirects().Post("/entrar", url.Values{"email": {user.Email}, "password": {"password"}}).AssertRedirect("/verificar")
+	client.WithoutRedirects().Post("/login", url.Values{"email": {user.Email}, "password": {"password"}}).AssertRedirect("/verify")
 
 	return &pendingLogin{client, emails, user.ID}, tests.LastCode(t, emails)
 }
@@ -29,8 +29,8 @@ func TestCodesAreSingleUse(t *testing.T) {
 	client := tests.New(t)
 	emails := mailtest.New(client)
 	user := client.Create(factories.User)
-	device := client.WithoutRedirects().Post("/entrar", url.Values{"email": {user.Email}, "password": {"password"}}).
-		AssertRedirect("/verificar").Cookie("pauta_device").Value
+	device := client.WithoutRedirects().Post("/login", url.Values{"email": {user.Email}, "password": {"password"}}).
+		AssertRedirect("/verify").Cookie("pauta_device").Value
 	code := tests.LastCode(t, emails)
 
 	// Same user, purpose, device and code both times: only used_at differs.
@@ -42,14 +42,14 @@ func TestCodesAreSingleUse(t *testing.T) {
 	}
 
 	// The same browser, with its session and device cookie, can't replay it either.
-	client.Post("/verificar", url.Values{"code": {code}}).AssertInvalid("code").AssertGuest()
+	client.Post("/verify", url.Values{"code": {code}}).AssertInvalid("code").AssertGuest()
 }
 
 func TestCodesExpireAfterTenMinutes(t *testing.T) {
 	c, code := startLogin(t)
 	c.Travel(10*time.Minute + time.Second)
 
-	c.Post("/verificar", url.Values{"code": {code}}).AssertInvalidMessage("code", "Código incorreto ou expirado. Confira o último e-mail.").AssertGuest()
+	c.Post("/verify", url.Values{"code": {code}}).AssertInvalidMessage("code", "Código incorreto ou expirado. Confira o último e-mail.").AssertGuest()
 }
 
 func TestCodesAreStoredHashed(t *testing.T) {
@@ -66,10 +66,10 @@ func TestCodesAllowFiveTries(t *testing.T) {
 		wrong = "111111"
 	}
 	for range 5 {
-		c.Post("/verificar", url.Values{"code": {wrong}}).AssertInvalid("code")
+		c.Post("/verify", url.Values{"code": {wrong}}).AssertInvalid("code")
 	}
 
-	c.Post("/verificar", url.Values{"code": {code}}).AssertInvalid("code").AssertGuest()
+	c.Post("/verify", url.Values{"code": {code}}).AssertInvalid("code").AssertGuest()
 }
 
 func TestACodeOnlyWorksForItsUser(t *testing.T) {
@@ -87,14 +87,14 @@ func TestACodeOnlyWorksForItsUser(t *testing.T) {
 func TestANewCodeInvalidatesThePreviousOne(t *testing.T) {
 	c, first := startLogin(t)
 	c.Travel(61 * time.Second)
-	c.From("/verificar").Post("/verificar/reenviar", nil).AssertValid()
+	c.From("/verify").Post("/verify/resend", nil).AssertValid()
 	second := tests.LastCode(t, c.emails)
 	if first == second {
 		t.Skip("the same code came out twice by chance")
 	}
 
-	c.Post("/verificar", url.Values{"code": {first}}).AssertInvalid("code").AssertGuest()
-	c.WithoutRedirects().Post("/verificar", url.Values{"code": {second}}).AssertRedirect("/onboarding/workspace")
+	c.Post("/verify", url.Values{"code": {first}}).AssertInvalid("code").AssertGuest()
+	c.WithoutRedirects().Post("/verify", url.Values{"code": {second}}).AssertRedirect("/onboarding/workspace")
 }
 
 type pendingLogin struct {

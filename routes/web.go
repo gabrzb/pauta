@@ -11,14 +11,24 @@ import (
 	"go.laravel.com/web"
 
 	"app/handlers/accessprofiles"
+	"app/handlers/archives"
 	"app/handlers/codes"
+	"app/handlers/conversationmembers"
+	"app/handlers/conversations"
+	"app/handlers/dms"
+	"app/handlers/drafts"
 	"app/handlers/invites"
 	"app/handlers/memberpasswords"
 	"app/handlers/members"
 	"app/handlers/memberships"
+	"app/handlers/messages"
+	"app/handlers/mutes"
 	"app/handlers/passwords"
+	"app/handlers/pins"
 	"app/handlers/profile"
+	"app/handlers/reactions"
 	"app/handlers/registrations"
+	"app/handlers/savedmessages"
 	"app/handlers/sessions"
 	"app/handlers/sociallogin"
 	"app/handlers/verifications"
@@ -27,63 +37,81 @@ import (
 )
 
 func Web(route *routing.Router, cfg *config.Config) {
-	route.Redirect("/", "/entrar")
+	route.Redirect("/", "/login")
 
 	route.Middleware(auth.RedirectIfAuthenticated{}).Group(func(route *routing.Router) {
-		route.Get("/entrar", sessions.Create).Name("login").WithHead(head.Head{Title: "Entrar no seu workspace"})
-		route.Post("/entrar", sessions.Store)
-		route.Inertia("/entrar/codigo", "Auth/CodeLogin").WithHead(head.Head{Title: "Entrar com código de acesso"})
-		route.Inertia("/cadastro", "Auth/Signup").WithHead(head.Head{Title: "Criar sua conta"})
-		route.Post("/cadastro", registrations.Store).Middleware(middleware.ThrottlePerMinute(5).WithBucket("cadastro"))
-		route.Get("/verificar", verifications.Show).WithHead(head.Head{Title: "Confira seu e-mail"})
-		route.Post("/verificar", verifications.Store)
-		route.Post("/verificar/reenviar", codes.Store)
+		route.Get("/login", sessions.Create).Name("login").WithHead(head.Head{Title: "Entrar no seu workspace"})
+		route.Post("/login", sessions.Store)
+		route.Inertia("/login/code", "Auth/CodeLogin").WithHead(head.Head{Title: "Entrar com código de acesso"})
+		route.Inertia("/signup", "Auth/Signup").WithHead(head.Head{Title: "Criar sua conta"})
+		route.Post("/signup", registrations.Store).Middleware(middleware.ThrottlePerMinute(5).WithBucket("signup"))
+		route.Get("/verify", verifications.Show).WithHead(head.Head{Title: "Confira seu e-mail"})
+		route.Post("/verify", verifications.Store)
+		route.Post("/verify/resend", codes.Store)
 		route.Get("/auth/{provider}/redirect", sociallogin.Redirect)
 		route.Get("/auth/{provider}/callback", sociallogin.Callback)
 	})
 
 	// Open to a logged-in user too, who keeps their session after the reset.
-	route.Inertia("/recuperar-senha", "Auth/Forgot").WithHead(head.Head{Title: "Recuperar senha"})
-	route.Post("/recuperar-senha", passwords.Store).Middleware(middleware.ThrottlePerMinute(5).WithBucket("recuperar-senha"))
-	route.Get("/redefinir-senha/{token}", passwords.Edit).Name("password.reset").WithHead(head.Head{Title: "Escolha uma nova senha"})
-	route.Post("/redefinir-senha", passwords.Update)
-	route.Get("/convite/{code}", invites.Show).WithHead(head.Head{Title: "Convite"}).
-		Middleware(middleware.ThrottlePerMinute(30).WithBucket("convite"))
+	route.Inertia("/forgot-password", "Auth/Forgot").WithHead(head.Head{Title: "Recuperar senha"})
+	route.Post("/forgot-password", passwords.Store).Middleware(middleware.ThrottlePerMinute(5).WithBucket("forgot-password"))
+	route.Get("/reset-password/{token}", passwords.Edit).Name("password.reset").WithHead(head.Head{Title: "Escolha uma nova senha"})
+	route.Post("/reset-password", passwords.Update)
+	route.Get("/invite/{code}", invites.Show).WithHead(head.Head{Title: "Convite"}).
+		Middleware(middleware.ThrottlePerMinute(30).WithBucket("invite"))
 
 	route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
-		route.Post("/sair", sessions.Destroy)
+		route.Post("/logout", sessions.Destroy)
 		route.Inertia("/onboarding/workspace", "Workspaces/Create").Name("home").WithHead(head.Head{Title: "Criar workspace"})
 		route.Post("/onboarding/workspace", workspaces.Store)
-		route.Post("/convite/{code}", memberships.Store).Middleware(middleware.ThrottlePerMinute(30).WithBucket("convite"))
+		route.Post("/invite/{code}", memberships.Store).Middleware(middleware.ThrottlePerMinute(30).WithBucket("invite"))
 
 		route.Prefix("/w/{ws}").Middleware(security.ResolveWorkspace{}).Group(func(route *routing.Router) {
 			route.Inertia("/", "Workspaces/Home")
-			route.Inertia("/c/{id}", "Conversations/Show")
-			route.Inertia("/c/{id}/configuracoes", "Conversations/Settings")
+			route.Get("/c/{id}", conversations.Show)
+			route.Put("/c/{id}", conversations.Update)
+			route.Get("/c/{id}/settings", conversations.Edit)
+			route.Post("/c/{id}/messages", messages.Store)
+			route.Patch("/messages/{message}", messages.Update)
+			route.Delete("/messages/{message}", messages.Destroy)
+			route.Post("/messages/{message}/reactions", reactions.Store)
+			route.Post("/messages/{message}/pin", pins.Store)
+			route.Delete("/messages/{message}/pin", pins.Destroy)
+			route.Post("/messages/{message}/save", savedmessages.Store)
+			route.Delete("/messages/{message}/save", savedmessages.Destroy)
+			route.Post("/drafts", drafts.Store)
+			route.Post("/c/{id}/members", conversationmembers.Store)
+			route.Delete("/c/{id}/members", conversationmembers.Destroy)
+			route.Post("/c/{id}/mute", mutes.Store)
+			route.Delete("/c/{id}/mute", mutes.Destroy)
+			route.Post("/c/{id}/archive", archives.Store)
+			route.Delete("/c/{id}/archive", archives.Destroy)
 			route.Inertia("/dms", "Conversations/Dms")
-			route.Inertia("/canais", "Conversations/Index")
-			route.Inertia("/atividade", "Messaging/Activity")
+			route.Post("/dms", dms.Store)
+			route.Inertia("/channels", "Conversations/Index")
+			route.Post("/channels", conversations.Store)
+			route.Inertia("/activity", "Messaging/Activity")
 			route.Inertia("/threads", "Messaging/Threads")
-			route.Inertia("/salvos", "Messaging/Saved")
-			route.Inertia("/rascunhos", "Messaging/Drafts")
-			route.Inertia("/arquivos", "Files/Index")
-			route.Inertia("/pessoas", "People/Index")
-			route.Get("/perfil", profile.Edit)
-			route.Patch("/perfil", profile.Update)
-			route.Inertia("/preferencias", "Notifications/Preferences")
+			route.Inertia("/saved", "Messaging/Saved")
+			route.Inertia("/drafts", "Messaging/Drafts")
+			route.Inertia("/files", "Files/Index")
+			route.Inertia("/people", "People/Index")
+			route.Get("/profile", profile.Edit)
+			route.Patch("/profile", profile.Update)
+			route.Inertia("/preferences", "Notifications/Preferences")
 
 			route.Prefix("/admin").Middleware(security.RequireAdmin{}).Group(func(route *routing.Router) {
 				route.Get("/", members.Index)
-				route.Patch("/membros/{member}", members.Update)
-				route.Delete("/membros/{member}", members.Destroy)
-				route.Post("/membros/{member}/senha", memberpasswords.Store)
-				route.Post("/convites", invites.Store)
-				route.Inertia("/grupos", "Groups/Index")
-				route.Inertia("/grupos/novo", "Groups/Create")
-				route.Inertia("/grupos/{gid}", "Groups/Show")
-				route.Inertia("/funcionarios", "People/Employees")
-				route.Get("/perfis", accessprofiles.Index)
-				route.Put("/perfis/{role}", accessprofiles.Update)
+				route.Patch("/members/{member}", members.Update)
+				route.Delete("/members/{member}", members.Destroy)
+				route.Post("/members/{member}/password", memberpasswords.Store)
+				route.Post("/invites", invites.Store)
+				route.Inertia("/groups", "Groups/Index")
+				route.Inertia("/groups/new", "Groups/Create")
+				route.Inertia("/groups/{gid}", "Groups/Show")
+				route.Inertia("/employees", "People/Employees")
+				route.Get("/roles", accessprofiles.Index)
+				route.Put("/roles/{role}", accessprofiles.Update)
 			})
 		})
 	})

@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, router, usePage } from '@inertiajs/react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
@@ -26,7 +26,7 @@ import {
     LogOut,
     ArrowLeftRight,
 } from 'lucide-react';
-import { usePanel, useWorkspace } from '@/lib/workspace';
+import { WorkspaceActionsContext, serverActions, usePanel, useWorkspace } from '@/lib/workspace';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -41,6 +41,8 @@ import {
 import { Avatar, PresenceDot, fast } from '@/components/chat';
 import { SearchDialog } from '@/components/search';
 import { RightPanel } from '@/components/panel';
+import { Realtime } from '@/components/realtime';
+import { echoIsConfigured } from '@laravel/echo-react';
 
 function Rail() {
     const s = useWorkspace();
@@ -195,7 +197,7 @@ export function SidebarContent({ onSearch }: { onSearch: () => void }) {
                                 Administração
                             </DropdownMenuItem>
                         )}
-                        <DropdownMenuItem onClick={() => router.visit(`${base}/preferencias`)}>
+                        <DropdownMenuItem onClick={() => router.visit(`${base}/preferences`)}>
                             <Settings />
                             Preferências
                         </DropdownMenuItem>
@@ -226,7 +228,7 @@ export function SidebarContent({ onSearch }: { onSearch: () => void }) {
                                 variant="outline"
                                 size="icon-sm"
                                 aria-label="Nova mensagem"
-                                onClick={() => router.visit(`${base}/pessoas`)}
+                                onClick={() => router.visit(`${base}/people`)}
                             />
                         }
                     >
@@ -249,25 +251,25 @@ export function SidebarContent({ onSearch }: { onSearch: () => void }) {
                     </span>
                     <kbd className="font-mono text-[11px]">Ctrl K</kbd>
                 </button>
-                <Item to={`${base}/atividade`} icon={Bell} label="Atividade" count={mentions} />
+                <Item to={`${base}/activity`} icon={Bell} label="Atividade" count={mentions} />
                 <Item to={`${base}/threads`} icon={MessagesSquare} label="Threads" />
                 <Item
-                    to={`${base}/rascunhos`}
+                    to={`${base}/drafts`}
                     icon={PencilLine}
                     label="Rascunhos"
                     count={0}
                     bold={Object.keys(s.drafts).length > 0}
                 />
-                <Item to={`${base}/salvos`} icon={Bookmark} label="Itens salvos" />
-                <Item to={`${base}/arquivos`} icon={Paperclip} label="Arquivos" />
-                <Item to={`${base}/pessoas`} icon={Users} label="Pessoas" />
+                <Item to={`${base}/saved`} icon={Bookmark} label="Itens salvos" />
+                <Item to={`${base}/files`} icon={Paperclip} label="Arquivos" />
+                <Item to={`${base}/people`} icon={Users} label="Pessoas" />
                 <Section
                     title="Canais"
                     note={s.isRestricted && s.myGroup ? `Definidos pelo grupo ${s.myGroup.name}` : undefined}
                     action={
                         (s.can('browse_channels') || s.can('create_channels')) && (
                             <Link
-                                href={`${base}/canais`}
+                                href={`${base}/channels`}
                                 aria-label="Explorar ou criar canais"
                                 className="rounded p-0.5 hover:bg-accent hover:text-foreground"
                             >
@@ -285,12 +287,12 @@ export function SidebarContent({ onSearch }: { onSearch: () => void }) {
                         count={c.muted ? 0 : s.unread(c.id)}
                     />
                 ))}
-                {s.can('browse_channels') && <Item to={`${base}/canais`} icon={Compass} label="Explorar canais" />}
+                {s.can('browse_channels') && <Item to={`${base}/channels`} icon={Compass} label="Explorar canais" />}
                 <Section
                     title="Mensagens diretas"
                     action={
                         <Link
-                            href={`${base}/pessoas`}
+                            href={`${base}/people`}
                             aria-label="Nova mensagem direta"
                             className="rounded p-0.5 hover:bg-accent hover:text-foreground"
                         >
@@ -321,7 +323,7 @@ export function SidebarContent({ onSearch }: { onSearch: () => void }) {
             </nav>
             <div className="flex h-13 shrink-0 items-center gap-2.5 border-t border-sidebar-border px-3">
                 <Link
-                    href={`${base}/perfil`}
+                    href={`${base}/profile`}
                     className="flex min-w-0 flex-1 items-center gap-2.5 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                     <span className="relative">
@@ -355,16 +357,16 @@ export function SidebarContent({ onSearch }: { onSearch: () => void }) {
                         <Settings />
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="w-52">
-                        <DropdownMenuItem onClick={() => router.visit(`${base}/perfil`)}>
+                        <DropdownMenuItem onClick={() => router.visit(`${base}/profile`)}>
                             <UserIcon />
                             Perfil
                         </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => router.visit(`${base}/preferencias`)}>
+                        <DropdownMenuItem onClick={() => router.visit(`${base}/preferences`)}>
                             <Settings />
                             Preferências
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
-                        <DropdownMenuItem onClick={() => router.post('/sair')}>
+                        <DropdownMenuItem onClick={() => router.post('/logout')}>
                             <LogOut />
                             Sair
                         </DropdownMenuItem>
@@ -399,7 +401,7 @@ function BottomNav({ onSearch }: { onSearch: () => void }) {
             end: true,
         },
         ...(s.isRestricted ? [] : [{ to: `/w/${ws}/dms`, icon: MessageCircle, label: 'DMs', count: dmUnread }]),
-        { to: `/w/${ws}/atividade`, icon: Bell, label: 'Atividade', count: mentions },
+        { to: `/w/${ws}/activity`, icon: Bell, label: 'Atividade', count: mentions },
     ];
     const cls =
         'relative flex flex-1 flex-col items-center gap-0.5 pt-1.5 text-[11px] outline-none focus-visible:ring-2 focus-visible:ring-ring';
@@ -432,11 +434,11 @@ function BottomNav({ onSearch }: { onSearch: () => void }) {
                 Buscar
             </button>
             <Link
-                href={`/w/${ws}/perfil`}
-                aria-current={isCurrent(s.url, `/w/${ws}/perfil`) ? 'page' : undefined}
+                href={`/w/${ws}/profile`}
+                aria-current={isCurrent(s.url, `/w/${ws}/profile`) ? 'page' : undefined}
                 className={cn(
                     cls,
-                    isCurrent(s.url, `/w/${ws}/perfil`) ? 'font-semibold text-primary' : 'text-muted-foreground',
+                    isCurrent(s.url, `/w/${ws}/profile`) ? 'font-semibold text-primary' : 'text-muted-foreground',
                 )}
             >
                 <UserIcon className="size-5" />
@@ -511,50 +513,55 @@ export default function Shell({ children }: { children: ReactNode }) {
         return () => removeEventListener('keydown', onKey);
     }, [panel, setPanel, s.convs, pathname, ws]);
 
+    const actions = useMemo(() => serverActions(ws, s.me.id, s.messages, s.saved), [ws, s.me.id, s.messages, s.saved]);
+
     return (
-        <div className="flex h-dvh flex-col">
-            <a
-                href="#conteudo"
-                className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:m-2 focus:rounded focus:bg-primary focus:px-3 focus:py-1.5 focus:text-primary-foreground"
-            >
-                Pular para o conteúdo
-            </a>
-            <OfflineBanner />
-            <div className="flex min-h-0 flex-1">
-                <Rail />
-                <aside
-                    className={cn(
-                        'w-full shrink-0 flex-col border-r border-sidebar-border bg-sidebar md:flex md:w-66',
-                        home ? 'flex' : 'hidden',
-                    )}
+        <WorkspaceActionsContext.Provider value={actions}>
+            <div className="flex h-dvh flex-col">
+                <a
+                    href="#conteudo"
+                    className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:m-2 focus:rounded focus:bg-primary focus:px-3 focus:py-1.5 focus:text-primary-foreground"
                 >
-                    <SidebarContent onSearch={() => setSearch(true)} />
-                </aside>
-                <main
-                    id="conteudo"
-                    className={cn('min-w-0 flex-1 flex-col md:flex', home || panel ? 'hidden' : 'flex')}
-                >
-                    {children}
-                </main>
-                <AnimatePresence mode="wait">
-                    {panel && (
-                        <motion.aside
-                            key={panel.split(':')[0]}
-                            initial={{ opacity: 0, x: 16 }}
-                            animate={{ opacity: 1, x: 0 }}
-                            exit={{ opacity: 0, x: 16 }}
-                            transition={fast}
-                            aria-label="Painel lateral"
-                            className="flex w-full shrink-0 flex-col border-l bg-background md:w-80 xl:w-96"
-                        >
-                            <RightPanel spec={panel} onClose={() => setPanel(null)} />
-                        </motion.aside>
-                    )}
-                </AnimatePresence>
+                    Pular para o conteúdo
+                </a>
+                {ws && echoIsConfigured() && <Realtime />}
+                <OfflineBanner />
+                <div className="flex min-h-0 flex-1">
+                    <Rail />
+                    <aside
+                        className={cn(
+                            'w-full shrink-0 flex-col border-r border-sidebar-border bg-sidebar md:flex md:w-66',
+                            home ? 'flex' : 'hidden',
+                        )}
+                    >
+                        <SidebarContent onSearch={() => setSearch(true)} />
+                    </aside>
+                    <main
+                        id="conteudo"
+                        className={cn('min-w-0 flex-1 flex-col md:flex', home || panel ? 'hidden' : 'flex')}
+                    >
+                        {children}
+                    </main>
+                    <AnimatePresence mode="wait">
+                        {panel && (
+                            <motion.aside
+                                key={panel.split(':')[0]}
+                                initial={{ opacity: 0, x: 16 }}
+                                animate={{ opacity: 1, x: 0 }}
+                                exit={{ opacity: 0, x: 16 }}
+                                transition={fast}
+                                aria-label="Painel lateral"
+                                className="flex w-full shrink-0 flex-col border-l bg-background md:w-80 xl:w-96"
+                            >
+                                <RightPanel spec={panel} onClose={() => setPanel(null)} />
+                            </motion.aside>
+                        )}
+                    </AnimatePresence>
+                </div>
+                <BottomNav onSearch={() => setSearch(true)} />
+                <SearchDialog open={search} onOpenChange={setSearch} />
             </div>
-            <BottomNav onSearch={() => setSearch(true)} />
-            <SearchDialog open={search} onOpenChange={setSearch} />
-        </div>
+        </WorkspaceActionsContext.Provider>
     );
 }
 

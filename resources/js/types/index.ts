@@ -27,6 +27,7 @@ export interface User {
     presence: Presence;
     status?: string;
     lastSeen: string;
+    lastSeenAt?: string | null;
 }
 
 export interface Workspace {
@@ -48,6 +49,7 @@ export interface Conversation {
     createdBy?: string;
     createdAt?: string;
     muted?: boolean;
+    archived?: boolean;
     unread?: number;
 }
 

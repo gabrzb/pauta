@@ -1,0 +1,244 @@
+package messaging_test
+
+import (
+	"fmt"
+	"testing"
+	"time"
+
+	"go.laravel.com/db"
+	"go.laravel.com/laraveltest"
+	"go.laravel.com/model"
+
+	"app/database/factories"
+	"app/models"
+	"app/tests"
+)
+
+type room struct {
+	client *laraveltest.Client
+	ws     *models.Workspace
+	owner  models.User
+	carla  models.User
+	conv   models.Conversation
+}
+
+// newRoom is #produto in Atlas, with its owner and Carla, a member, in it.
+func newRoom(t *testing.T) room {
+	client := tests.New(t)
+	owner := client.Create(factories.User)
+	ws := tests.Workspace(t, client, &owner, "Atlas")
+	carla, _ := tests.Member(t, client, ws, models.RoleMember)
+	conv := tests.Channel(t, client, ws, "produto", false, &owner, &carla)
+
+	return room{client, ws, owner, carla, conv}
+}
+
+func (r room) send(user *models.User, body map[string]any) {
+	r.client.ActingAs(user).From(r.convPath()).PostJSON(r.convPath()+"/messages", body).AssertOK()
+}
+
+func (r room) convPath() string {
+	return fmt.Sprintf("/w/atlas/c/%d", r.conv.ID)
+}
+
+func msgPath(m models.Message, rest string) string {
+	return fmt.Sprintf("/w/atlas/messages/%d%s", m.ID, rest)
+}
+
+func last(t *testing.T, client *laraveltest.Client) models.Message {
+	t.Helper()
+	msg, err := model.Query[models.Message]().Latest("id").First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return msg
+}
+
+func TestSendingTheSameClientIDTwiceIsOneMessage(t *testing.T) {
+	r := newRoom(t)
+
+	r.send(&r.carla, map[string]any{"body": "Bom dia", "client_id": "c-1"})
+	r.send(&r.carla, map[string]any{"body": "Bom dia", "client_id": "c-1"})
+	r.send(&r.carla, map[string]any{"body": "Bom dia", "client_id": "c-2"})
+	r.send(&r.owner, map[string]any{"body": "Bom dia", "client_id": "c-1"})
+
+	n, err := model.Query[models.Message]().Count(r.client.Context())
+	if err != nil || n != 3 {
+		t.Errorf("messages = %d (%v), want 3", n, err)
+	}
+}
+
+func TestAConversationPagesByCursor(t *testing.T) {
+	r := newRoom(t)
+	var first models.Message
+	for i := range 55 {
+		m := tests.Message(t, r.client, r.conv, &r.owner, nil)
+		if i == 0 {
+			first = m
+		}
+	}
+	reply := tests.Message(t, r.client, r.conv, &r.carla, &first)
+
+	res := r.client.ActingAs(&r.carla).Get(r.convPath()).AssertOK()
+	page := res.Prop[[]map[string]any]("messages")
+	older := res.Prop[float64]("older")
+	if len(page) != 50 || older == 0 {
+		t.Fatalf("first page = %d messages, older = %v", len(page), older)
+	}
+
+	res = r.client.ActingAs(&r.carla).Get(fmt.Sprintf("%s?antes=%d", r.convPath(), int64(older))).AssertOK()
+	page = res.Prop[[]map[string]any]("messages")
+	if len(page) != 6 || page[0]["id"] != fmt.Sprint(first.ID) || page[5]["parentId"] != fmt.Sprint(first.ID) || page[5]["id"] != fmt.Sprint(reply.ID) {
+		t.Errorf("older page = %v", page)
+	}
+	res.AssertProp("older", 0)
+}
+
+func TestEditingAndDeletingOwnMessagesFor15Minutes(t *testing.T) {
+	r := newRoom(t)
+	r.send(&r.carla, map[string]any{"body": "Reunião às 10h"})
+	msg := last(t, r.client)
+
+	r.client.ActingAs(&r.carla).From(r.convPath()).PatchJSON(msgPath(msg, ""), map[string]any{"body": "Reunião às 11h"}).AssertOK()
+	r.client.AssertDatabaseHas("messages", db.Values{"id": msg.ID, "body": "Reunião às 11h"})
+	r.client.ActingAs(&r.carla).Get(r.convPath()).AssertProp("messages.0.edited", true)
+
+	r.client.ActingAs(&r.owner).PatchJSON(msgPath(msg, ""), map[string]any{"body": "minha"}).AssertForbidden()
+	r.client.ActingAs(&r.owner).Delete(msgPath(msg, "")).AssertForbidden()
+
+	r.client.Travel(16 * time.Minute)
+	r.client.ActingAs(&r.carla).PatchJSON(msgPath(msg, ""), map[string]any{"body": "tarde demais"}).AssertForbidden()
+	r.client.ActingAs(&r.carla).Delete(msgPath(msg, "")).AssertForbidden()
+	r.client.AssertDatabaseHas("messages", db.Values{"id": msg.ID, "body": "Reunião às 11h", "deleted_at": nil})
+}
+
+func TestEditingTakesEditOwn(t *testing.T) {
+	r := newRoom(t)
+	roberto, _ := tests.Member(t, r.client, r.ws, models.RoleMessagesOnly)
+	tests.Channel(t, r.client, r.ws, "motoristas", false, &roberto)
+	if err := model.Create(r.client.Context(), &models.ConversationMember{ConversationID: r.conv.ID, UserID: roberto.ID, JoinedAt: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	r.send(&roberto, map[string]any{"body": "Chegando"})
+	msg := last(t, r.client)
+
+	r.client.ActingAs(&roberto).PatchJSON(msgPath(msg, ""), map[string]any{"body": "Atrasado"}).AssertForbidden()
+	r.client.ActingAs(&roberto).Delete(msgPath(msg, "")).AssertForbidden()
+}
+
+func TestDeletingAMessageTakesItsThread(t *testing.T) {
+	r := newRoom(t)
+	r.send(&r.carla, map[string]any{"body": "Deploy hoje?"})
+	root := last(t, r.client)
+	r.send(&r.owner, map[string]any{"body": "Sim", "parent_id": root.ID})
+	reply := last(t, r.client)
+	other := tests.Message(t, r.client, r.conv, &r.owner, nil)
+
+	r.client.ActingAs(&r.carla).From(r.convPath()).Delete(msgPath(root, "")).AssertOK()
+
+	for _, id := range []int64{root.ID, reply.ID} {
+		if n, _ := model.Query[models.Message]().WhereEq("id", id).WhereNotNull("deleted_at").Count(r.client.Context()); n != 1 {
+			t.Errorf("message %d wasn't deleted", id)
+		}
+	}
+	r.client.AssertDatabaseHas("messages", db.Values{"id": other.ID, "deleted_at": nil})
+	r.client.ActingAs(&r.carla).Get(r.convPath()).AssertProp("messages.0.id", fmt.Sprint(other.ID))
+}
+
+func TestReactingToggles(t *testing.T) {
+	r := newRoom(t)
+	msg := tests.Message(t, r.client, r.conv, &r.owner, nil)
+
+	r.client.ActingAs(&r.carla).From(r.convPath()).PostJSON(msgPath(msg, "/reactions"), map[string]any{"emoji": "👍"}).AssertOK()
+	r.client.ActingAs(&r.owner).From(r.convPath()).PostJSON(msgPath(msg, "/reactions"), map[string]any{"emoji": "👍"}).AssertOK()
+	r.client.ActingAs(&r.carla).Get(r.convPath()).
+		AssertProp("messages.0.reactions.0.emoji", "👍").
+		AssertProp("messages.0.reactions.0.users", []any{fmt.Sprint(r.carla.ID), fmt.Sprint(r.owner.ID)})
+
+	r.client.ActingAs(&r.carla).From(r.convPath()).PostJSON(msgPath(msg, "/reactions"), map[string]any{"emoji": "👍"}).AssertOK()
+	r.client.AssertDatabaseMissing("reactions", db.Values{"message_id": msg.ID, "user_id": r.carla.ID})
+
+	if _, err := model.Query[models.RolePermission]().WhereEq("workspace_id", r.ws.ID).WhereEq("role", models.RoleMember).
+		WhereEq("permission", models.PermReact).Update(r.client.Context(), db.Values{"allowed": false}); err != nil {
+		t.Fatal(err)
+	}
+	r.client.ActingAs(&r.carla).PostJSON(msgPath(msg, "/reactions"), map[string]any{"emoji": "🎉"}).AssertForbidden()
+}
+
+func TestPinningTakesPermission(t *testing.T) {
+	r := newRoom(t)
+	roberto, _ := tests.Member(t, r.client, r.ws, models.RoleMessagesOnly)
+	if err := model.Create(r.client.Context(), &models.ConversationMember{ConversationID: r.conv.ID, UserID: roberto.ID, JoinedAt: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	msg := tests.Message(t, r.client, r.conv, &r.owner, nil)
+
+	r.client.ActingAs(&roberto).Post(msgPath(msg, "/pin"), nil).AssertForbidden()
+	r.client.ActingAs(&r.carla).From(r.convPath()).Post(msgPath(msg, "/pin"), nil).AssertOK()
+	r.client.ActingAs(&r.carla).Get(r.convPath()).AssertProp("messages.0.pinned", true)
+	r.client.ActingAs(&r.carla).From(r.convPath()).Delete(msgPath(msg, "/pin")).AssertOK()
+	r.client.AssertDatabaseHas("messages", db.Values{"id": msg.ID, "pinned_at": nil})
+}
+
+func TestSavingAMessage(t *testing.T) {
+	r := newRoom(t)
+	msg := tests.Message(t, r.client, r.conv, &r.owner, nil)
+
+	r.client.ActingAs(&r.carla).From(r.convPath()).Post(msgPath(msg, "/save"), nil).AssertOK().
+		AssertProp("saved", []any{fmt.Sprint(msg.ID)})
+	r.client.ActingAs(&r.carla).From(r.convPath()).Delete(msgPath(msg, "/save")).AssertOK().
+		AssertProp("saved", []any{})
+}
+
+func TestMentionsAreRecordedOnTheServer(t *testing.T) {
+	r := newRoom(t)
+	if err := model.Update(r.client.Context(), &r.carla, db.Values{"name": "Carla Mendes"}); err != nil {
+		t.Fatal(err)
+	}
+	roberto, _ := tests.Member(t, r.client, r.ws, models.RoleMessagesOnly)
+	if err := model.Create(r.client.Context(), &models.ConversationMember{ConversationID: r.conv.ID, UserID: roberto.ID, JoinedAt: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+
+	r.send(&r.owner, map[string]any{"body": "@Carla Mendes pode revisar? @canal"})
+	msg := last(t, r.client)
+	r.client.AssertDatabaseHas("message_mentions", db.Values{"message_id": msg.ID, "kind": "user", "user_id": r.carla.ID})
+	r.client.AssertDatabaseHas("message_mentions", db.Values{"message_id": msg.ID, "kind": "canal"})
+
+	r.client.ActingAs(&r.owner).From(r.convPath()).PatchJSON(msgPath(msg, ""), map[string]any{"body": "@Carla Mendes pode revisar?"}).AssertOK()
+	r.client.AssertDatabaseMissing("message_mentions", db.Values{"message_id": msg.ID, "kind": "canal"})
+	r.client.AssertDatabaseHas("message_mentions", db.Values{"message_id": msg.ID, "kind": "user", "user_id": r.carla.ID})
+
+	r.send(&roberto, map[string]any{"body": "@canal cheguei"})
+	r.client.AssertDatabaseMissing("message_mentions", db.Values{"message_id": last(t, r.client).ID})
+}
+
+func TestDraftsLiveOnTheServer(t *testing.T) {
+	r := newRoom(t)
+	root := tests.Message(t, r.client, r.conv, &r.owner, nil)
+	key := fmt.Sprint(r.conv.ID)
+	thread := fmt.Sprintf("thread:%d", root.ID)
+
+	r.client.ActingAs(&r.carla).From(r.convPath()).PostJSON("/w/atlas/drafts", map[string]any{"conversation_id": r.conv.ID, "body": "Rascunho"}).AssertOK()
+	r.client.ActingAs(&r.carla).From(r.convPath()).PostJSON("/w/atlas/drafts", map[string]any{"conversation_id": r.conv.ID, "body": "Rascunho 2"}).AssertOK()
+	r.client.ActingAs(&r.carla).From(r.convPath()).PostJSON("/w/atlas/drafts", map[string]any{"conversation_id": r.conv.ID, "parent_id": root.ID, "body": "Na thread"}).
+		AssertOK().AssertProp("drafts", map[string]any{key: "Rascunho 2", thread: "Na thread"})
+
+	r.send(&r.carla, map[string]any{"body": "Rascunho 2"})
+	r.client.ActingAs(&r.carla).From(r.convPath()).PostJSON("/w/atlas/drafts", map[string]any{"conversation_id": r.conv.ID, "parent_id": root.ID, "body": ""}).
+		AssertOK().AssertProp("drafts", map[string]any{})
+}
+
+func TestAnArchivedChannelIsReadOnly(t *testing.T) {
+	r := newRoom(t)
+	msg := tests.Message(t, r.client, r.conv, &r.carla, nil)
+	if err := model.Update(r.client.Context(), &r.conv, db.Values{"archived_at": time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+
+	r.client.ActingAs(&r.carla).PostJSON(r.convPath()+"/messages", map[string]any{"body": "oi"}).AssertForbidden()
+	r.client.ActingAs(&r.carla).PatchJSON(msgPath(msg, ""), map[string]any{"body": "editada"}).AssertForbidden()
+	r.client.ActingAs(&r.carla).PostJSON(msgPath(msg, "/reactions"), map[string]any{"emoji": "👍"}).AssertForbidden()
+	r.client.ActingAs(&r.carla).Get(r.convPath()).AssertProp("messages.0.id", fmt.Sprint(msg.ID))
+}

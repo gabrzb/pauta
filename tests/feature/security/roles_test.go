@@ -70,7 +70,7 @@ func TestRoleAndWorkspaceInFormsAreIgnored(t *testing.T) {
 	client.AssertDatabaseHas("workspaces", db.Values{"slug": "atlas", "domain": "atlas.com.br", "created_by": ana.ID})
 
 	carla := client.Create(factories.User, func(u *models.User) { u.Email = "carla@terceira.com" })
-	client.ActingAs(&carla).Post("/convite/"+tests.LinkCode(t, client, other), url.Values{
+	client.ActingAs(&carla).Post("/invite/"+tests.LinkCode(t, client, other), url.Values{
 		"role": {"admin"}, "workspace_id": {"1"}, "user_id": {itoa(bruno.ID)},
 	}).AssertOK()
 	client.AssertDatabaseHas("workspace_members", db.Values{"workspace_id": other.ID, "user_id": carla.ID, "role": "guest"})

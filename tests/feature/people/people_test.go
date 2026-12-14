@@ -18,7 +18,7 @@ import (
 )
 
 func memberPath(m models.WorkspaceMember) string {
-	return fmt.Sprintf("/w/atlas/admin/membros/%d", m.ID)
+	return fmt.Sprintf("/w/atlas/admin/members/%d", m.ID)
 }
 
 func TestTheAdminListsTheMembers(t *testing.T) {
@@ -26,7 +26,7 @@ func TestTheAdminListsTheMembers(t *testing.T) {
 	owner := client.Create(factories.User, func(u *models.User) { u.Name = "Ana Prado" })
 	ws := tests.Workspace(t, client, &owner, "Atlas", "carla@atlas.com.br")
 	bruno, _ := tests.Member(t, client, ws, models.RoleGuest)
-	client.ActingAs(&bruno).Get("/w/atlas/atividade").AssertOK()
+	client.ActingAs(&bruno).Get("/w/atlas/activity").AssertOK()
 
 	res := client.ActingAs(&owner).Get("/w/atlas/admin").AssertOK().
 		AssertInertia("People/Members").
@@ -39,7 +39,7 @@ func TestTheAdminListsTheMembers(t *testing.T) {
 	if seen := res.Prop[*string]("members.1.last_seen_at"); seen == nil {
 		t.Error("the member's last access wasn't recorded")
 	}
-	if link := res.Prop[string]("inviteLink"); !strings.Contains(link, "/convite/"+tests.LinkCode(t, client, ws)) {
+	if link := res.Prop[string]("inviteLink"); !strings.Contains(link, "/invite/"+tests.LinkCode(t, client, ws)) {
 		t.Errorf("invite link = %q", link)
 	}
 }
@@ -55,7 +55,7 @@ func TestTheAdminChangesARole(t *testing.T) {
 
 	client.AssertDatabaseHas("workspace_members", db.Values{"id": member.ID, "role": "messages_only"})
 	client.AssertDatabaseHas("audit_log", db.Values{"actor_id": owner.ID, "action": "role.changed", "target_id": member.ID})
-	client.ActingAs(&bruno).Get("/w/atlas/atividade").AssertProp("role", models.RoleMessagesOnly).AssertProp("can.directory", false)
+	client.ActingAs(&bruno).Get("/w/atlas/activity").AssertProp("role", models.RoleMessagesOnly).AssertProp("can.directory", false)
 }
 
 func TestARoleMustBeOneAnAdminMayGive(t *testing.T) {
@@ -78,11 +78,11 @@ func TestTheAdminSendsAPasswordResetLink(t *testing.T) {
 	ws := tests.Workspace(t, client, &owner, "Atlas")
 	bruno, member := tests.Member(t, client, ws, models.RoleMember)
 
-	client.ActingAs(&owner).From("/w/atlas/admin").Post(memberPath(member)+"/senha", nil).
+	client.ActingAs(&owner).From("/w/atlas/admin").Post(memberPath(member)+"/password", nil).
 		AssertOK().AssertFlash("toast", "Senha de "+bruno.Name+" redefinida; link enviado por e-mail")
 
 	emails.AssertQueued(func(m mails.ResetPassword, email mail.QueuedEmail) bool {
-		return email.HasTo(bruno.Email) && strings.Contains(m.Link, "/redefinir-senha/")
+		return email.HasTo(bruno.Email) && strings.Contains(m.Link, "/reset-password/")
 	})
 }
 
@@ -112,8 +112,8 @@ func TestARemovedMemberComesBackWithANewInvite(t *testing.T) {
 	bruno, member := tests.Member(t, client, ws, models.RoleAdmin)
 	client.ActingAs(&owner).Delete(memberPath(member)).AssertOK()
 
-	client.ActingAs(&owner).Post("/w/atlas/admin/convites", url.Values{"emails[]": {bruno.Email}}).AssertOK()
-	client.ActingAs(&bruno).Post("/convite/"+tests.LastInvite(t, emails), nil).AssertOK()
+	client.ActingAs(&owner).Post("/w/atlas/admin/invites", url.Values{"emails[]": {bruno.Email}}).AssertOK()
+	client.ActingAs(&bruno).Post("/invite/"+tests.LastInvite(t, emails), nil).AssertOK()
 
 	client.AssertDatabaseHas("workspace_members", db.Values{"id": member.ID, "role": "guest", "removed_at": nil})
 	client.ActingAs(&bruno).Get("/w/atlas").AssertOK()
@@ -125,15 +125,15 @@ func TestTheAdminInvitesByEmail(t *testing.T) {
 	owner := client.Create(factories.User)
 	tests.Workspace(t, client, &owner, "Atlas")
 
-	client.ActingAs(&owner).From("/w/atlas/admin").Post("/w/atlas/admin/convites", url.Values{
+	client.ActingAs(&owner).From("/w/atlas/admin").Post("/w/atlas/admin/invites", url.Values{
 		"emails[]": {"carla@atlas.com.br", "davi@fora.com"},
 	}).AssertOK().AssertFlash("success", "2 convites enviados").AssertProp("pendingInvites", 2)
 	emails.AssertQueuedTimes[mails.Invite](2)
 
-	client.ActingAs(&owner).From("/w/atlas/admin").Post("/w/atlas/admin/convites", url.Values{"emails[]": {"eva@atlas.com.br"}}).
+	client.ActingAs(&owner).From("/w/atlas/admin").Post("/w/atlas/admin/invites", url.Values{"emails[]": {"eva@atlas.com.br"}}).
 		AssertFlash("success", "1 convite enviado")
 
-	client.ActingAs(&owner).From("/w/atlas/admin").Post("/w/atlas/admin/convites", url.Values{"emails[]": {"não-é-email"}}).
+	client.ActingAs(&owner).From("/w/atlas/admin").Post("/w/atlas/admin/invites", url.Values{"emails[]": {"não-é-email"}}).
 		AssertRedirectBackWithErrors("emails.0")
 	emails.AssertQueuedTimes[mails.Invite](3)
 }
@@ -144,10 +144,10 @@ func TestAPersonEditsTheirProfile(t *testing.T) {
 	ws := tests.Workspace(t, client, &owner, "Atlas")
 	bruno, member := tests.Member(t, client, ws, models.RoleMember)
 
-	client.ActingAs(&bruno).Get("/w/atlas/perfil").AssertOK().AssertInertia("People/Profile").
+	client.ActingAs(&bruno).Get("/w/atlas/profile").AssertOK().AssertInertia("People/Profile").
 		AssertProp("profile", map[string]any{"name": bruno.Name, "email": bruno.Email, "title": "", "status": ""})
 
-	client.ActingAs(&bruno).From("/w/atlas/perfil").Patch("/w/atlas/perfil", url.Values{
+	client.ActingAs(&bruno).From("/w/atlas/profile").Patch("/w/atlas/profile", url.Values{
 		"name": {"  Bruno   Lima "}, "title": {"Analista de frota"}, "status": {"Em reunião"},
 		"email": {"outro@fora.com"}, "role": {"admin"}, "workspace_id": {"99"}, "user_id": {"1"},
 	}).AssertOK().AssertFlash("success", "Perfil salvo").
@@ -157,7 +157,7 @@ func TestAPersonEditsTheirProfile(t *testing.T) {
 	client.AssertDatabaseHas("workspace_members", db.Values{"id": member.ID, "role": "member", "workspace_id": ws.ID})
 	client.AssertDatabaseHas("users", db.Values{"id": owner.ID, "name": owner.Name})
 
-	client.ActingAs(&bruno).From("/w/atlas/perfil").Patch("/w/atlas/perfil", url.Values{"name": {"  "}}).
+	client.ActingAs(&bruno).From("/w/atlas/profile").Patch("/w/atlas/profile", url.Values{"name": {"  "}}).
 		AssertRedirectBackWithErrors("name")
 }
 
@@ -167,7 +167,7 @@ func TestTheProfileBelongsToTheWorkspace(t *testing.T) {
 	tests.Workspace(t, client, &owner, "Atlas")
 	tests.Workspace(t, client, &owner, "Feira")
 
-	client.ActingAs(&owner).Patch("/w/atlas/perfil", url.Values{"name": {owner.Name}, "title": {"Diretora"}}).AssertOK()
+	client.ActingAs(&owner).Patch("/w/atlas/profile", url.Values{"name": {owner.Name}, "title": {"Diretora"}}).AssertOK()
 
-	client.ActingAs(&owner).Get("/w/feira/perfil").AssertProp("profile.title", "")
+	client.ActingAs(&owner).Get("/w/feira/profile").AssertProp("profile.title", "")
 }

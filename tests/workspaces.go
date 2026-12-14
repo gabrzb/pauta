@@ -2,6 +2,7 @@ package tests
 
 import (
 	"testing"
+	"time"
 
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/mailtest"
@@ -56,4 +57,34 @@ func Member(t testing.TB, client *laraveltest.Client, ws *models.Workspace, role
 	}
 
 	return user, member
+}
+
+// Channel creates a channel in ws named name, with members in it.
+func Channel(t testing.TB, client *laraveltest.Client, ws *models.Workspace, name string, private bool, members ...*models.User) models.Conversation {
+	t.Helper()
+	conv := models.Conversation{WorkspaceID: ws.ID, Kind: models.KindChannel, Name: &name, Private: private, CreatedBy: ws.CreatedBy}
+	if err := model.Create(client.Context(), &conv); err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range members {
+		if err := model.Create(client.Context(), &models.ConversationMember{ConversationID: conv.ID, UserID: m.ID, JoinedAt: time.Now()}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	return conv
+}
+
+// Message posts body in conv as user, in the thread of parent when it isn't nil.
+func Message(t testing.TB, client *laraveltest.Client, conv models.Conversation, user *models.User, parent *models.Message) models.Message {
+	t.Helper()
+	msg := models.Message{ConversationID: conv.ID, UserID: user.ID, Body: "oi"}
+	if parent != nil {
+		msg.ParentID = &parent.ID
+	}
+	if err := model.Create(client.Context(), &msg); err != nil {
+		t.Fatal(err)
+	}
+
+	return msg
 }

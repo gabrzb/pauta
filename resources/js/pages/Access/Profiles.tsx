@@ -78,7 +78,7 @@ export default function Profiles({ profiles, counts, groups }: Props) {
     };
     const save = () =>
         router.put(
-            `/w/${ws}/admin/perfis/${sel}`,
+            `/w/${ws}/admin/roles/${sel}`,
             { permissions: draft },
             { preserveScroll: true, onStart: () => setProcessing(true), onFinish: () => setProcessing(false) },
         );
@@ -127,7 +127,7 @@ export default function Profiles({ profiles, counts, groups }: Props) {
                             .map((g) => (
                                 <Link
                                     key={g.id}
-                                    href={`/w/${ws}/admin/grupos/${g.id}`}
+                                    href={`/w/${ws}/admin/groups/${g.id}`}
                                     className="flex items-center gap-2 text-primary hover:underline"
                                 >
                                     <UsersRound className="size-3.5 text-muted-foreground" />

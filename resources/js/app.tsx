@@ -1,5 +1,6 @@
 import '../css/app.css';
-import { createInertiaApp, router } from '@inertiajs/react';
+import { createInertiaApp, router, socketId } from '@inertiajs/react';
+import { configureEcho, echo } from '@laravel/echo-react';
 import { MotionConfig } from 'motion/react';
 import { toast } from 'sonner';
 import Shell from '@/components/shell';
@@ -24,6 +25,12 @@ router.on('flash', (event) => {
     if (typeof success === 'string') toast.success(success);
     if (typeof notice === 'string') toast(notice);
 });
+
+// Without a Reverb key (BROADCAST_CONNECTION=log) the app works without real time.
+if (import.meta.env.VITE_REVERB_APP_KEY) {
+    configureEcho({ broadcaster: 'reverb', namespace: false });
+    socketId.resolveUsing(() => echo().socketId());
+}
 
 // shortcut: the theme follows the system only; the person's theme preference arrives in Task 14
 const dark = matchMedia('(prefers-color-scheme: dark)');

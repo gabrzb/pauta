@@ -14,7 +14,7 @@ import (
 func Store(r *web.Request) *web.Response {
 	ws, err := workspaces.Accept(r, models.CurrentUser(r), r.PathValue("code"))
 	if errors.Is(err, workspaces.ErrInvalidInvite) {
-		return web.Redirect("/convite/" + url.PathEscape(r.PathValue("code")))
+		return web.Redirect("/invite/" + url.PathEscape(r.PathValue("code")))
 	}
 	if err != nil {
 		return web.Fail(err)

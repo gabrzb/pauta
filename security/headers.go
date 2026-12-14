@@ -19,7 +19,8 @@ func (Headers) Handle(r *web.Request, next web.Next) *web.Response {
 
 	res := next(r.WithContext(vite.WithCSPNonce(r.Context(), nonce)))
 
-	res.Header.Set("Content-Security-Policy", policy(nonce, config.From(r).App.Env == config.Local))
+	cfg := config.From(r)
+	res.Header.Set("Content-Security-Policy", policy(nonce, cfg.App.Env == config.Local, websocket(cfg)))
 	res.Header.Set("X-Content-Type-Options", "nosniff")
 	res.Header.Set("X-Frame-Options", "DENY")
 	res.Header.Set("Referrer-Policy", "strict-origin-when-cross-origin")
@@ -27,7 +28,17 @@ func (Headers) Handle(r *web.Request, next web.Next) *web.Response {
 	return res
 }
 
-func policy(nonce string, local bool) string {
+// websocket is the Reverb server Echo connects to, when broadcasting goes through it.
+func websocket(cfg *config.Config) string {
+	conn := cfg.Broadcasting.Connections[cfg.Broadcasting.Connection]
+	if conn.Driver != "reverb" {
+		return ""
+	}
+
+	return " " + strings.Replace(conn.URL, "http", "ws", 1)
+}
+
+func policy(nonce string, local bool, websocket string) string {
 	// In local development Vite serves scripts, styles, and fonts from its own port and pushes updates over a websocket...
 	dev := ""
 	if local {
@@ -40,7 +51,7 @@ func policy(nonce string, local bool) string {
 		"style-src 'self' 'unsafe-inline'" + dev,
 		"img-src 'self' data: blob:" + dev,
 		"font-src 'self' data:" + dev,
-		"connect-src 'self'" + dev,
+		"connect-src 'self'" + websocket + dev,
 		"object-src 'none'",
 		"base-uri 'none'",
 		"form-action 'self'",

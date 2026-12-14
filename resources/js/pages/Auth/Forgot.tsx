@@ -19,7 +19,7 @@ export default function Forgot() {
                     </>
                 }
             >
-                <Link href="/entrar" className="flex items-center gap-1 text-muted-foreground hover:text-foreground">
+                <Link href="/login" className="flex items-center gap-1 text-muted-foreground hover:text-foreground">
                     <ArrowLeft className="size-4" />
                     Voltar para o login
                 </Link>
@@ -36,7 +36,7 @@ export default function Forgot() {
                 onSubmit={(e) => {
                     e.preventDefault();
                     if (!emailOk(form.data.email)) return setErr('Digite um e-mail válido.');
-                    form.post('/recuperar-senha');
+                    form.post('/forgot-password');
                 }}
             >
                 <Field
@@ -54,7 +54,7 @@ export default function Forgot() {
                     Enviar link
                 </Button>
             </form>
-            <Link href="/entrar" className="flex items-center gap-1 text-muted-foreground hover:text-foreground">
+            <Link href="/login" className="flex items-center gap-1 text-muted-foreground hover:text-foreground">
                 <ArrowLeft className="size-4" />
                 Voltar para o login
             </Link>

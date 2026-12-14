@@ -30,6 +30,7 @@ import {
     X,
 } from 'lucide-react';
 import { usePanel, useWorkspace, useWorkspaceActions } from '@/lib/workspace';
+import { whisperTyping } from '@/lib/realtime';
 import type { Attachment, Message, User } from '@/types';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -541,6 +542,7 @@ export function Composer({
     const update = (v: string) => {
         setText(v);
         if (draftKey) act?.setDraft(draftKey, v);
+        if (draftKey && !draftKey.startsWith('thread:') && v) whisperTyping(draftKey, s.me);
         const m = v.slice(0, ref.current?.selectionStart ?? v.length).match(/@([\p{L} ]{0,20})$/u);
         setMention(m ? m[1] : null);
         setHi(0);
