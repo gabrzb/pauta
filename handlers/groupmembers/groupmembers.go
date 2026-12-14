@@ -2,11 +2,9 @@
 package groupmembers
 
 import (
-	"crypto/rand"
 	"fmt"
 
 	"go.laravel.com/inertia"
-	"go.laravel.com/queue"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
@@ -63,10 +61,7 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if form.Notify && len(members) > 0 {
-		_, err := queue.Dispatch(r, jobs.DirectMessages{
-			WorkspaceID: actor.WorkspaceID, SenderID: actor.UserID, UserIDs: members,
-			Body: fmt.Sprintf("Você saiu do grupo %s.", group.Name), Key: rand.Text(),
-		})
+		err := jobs.SendDirectMessages(r, actor, members, fmt.Sprintf("Você saiu do grupo %s.", group.Name))
 		if err != nil {
 			return web.Fail(err)
 		}

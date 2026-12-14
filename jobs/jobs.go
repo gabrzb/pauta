@@ -3,7 +3,7 @@ package jobs
 import "app/services/files"
 
 var All = []any{
-	DirectMessages{},
+	DirectMessage{},
 	files.DeleteAttachments{},
 	files.PurgeStaleUploads{},
 	files.ResizeAvatar{},

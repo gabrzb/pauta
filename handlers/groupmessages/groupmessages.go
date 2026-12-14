@@ -3,12 +3,10 @@
 package groupmessages
 
 import (
-	"crypto/rand"
 	"fmt"
 	"strings"
 
 	"go.laravel.com/inertia"
-	"go.laravel.com/queue"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
@@ -44,14 +42,11 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	_, err = queue.Dispatch(r, jobs.DirectMessages{
-		WorkspaceID: actor.WorkspaceID, SenderID: actor.UserID, UserIDs: members,
-		Body: strings.TrimSpace(form.Body), Key: rand.Text(),
-	})
+	err = jobs.SendDirectMessages(r, actor, members, strings.TrimSpace(form.Body))
 	if err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "success", fmt.Sprintf("Mensagem enviada para %d pessoas", len(members)))
+	inertia.Flash(r, "success", fmt.Sprintf("Enviando a mensagem para %d pessoas", len(members)))
 
 	return web.Back()
 }

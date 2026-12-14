@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 	"testing"
+	"time"
 
 	"go.laravel.com/broadcasttest"
 	"go.laravel.com/db"
@@ -12,6 +13,7 @@ import (
 
 	"app/database/factories"
 	"app/events"
+	"app/jobs"
 	"app/models"
 	"app/tests"
 )
@@ -275,4 +277,29 @@ func dmWith(t *testing.T, tm team, user models.User) int64 {
 	}
 
 	return ids[0]
+}
+
+func TestADirectMessageSkipsWhoLeftAndIsSentOnceOnRetry(t *testing.T) {
+	tm := newTeam(t)
+	rafa, _ := tests.Member(t, tm.client, tm.ws, models.RoleMessagesOnly)
+	gone, membership := tests.Member(t, tm.client, tm.ws, models.RoleMessagesOnly)
+	ctx := tm.client.Context()
+	if _, err := db.Table("workspace_members").WhereEq("id", membership.ID).Update(ctx, db.Values{"removed_at": time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	job := func(user models.User) jobs.DirectMessage {
+		return jobs.DirectMessage{WorkspaceID: tm.ws.ID, SenderID: tm.owner.ID, UserID: user.ID, Body: "Escala nova no mural.", Key: "k1"}
+	}
+
+	if err := job(gone).Handle(ctx); err != nil {
+		t.Fatalf("someone who left should be skipped, got %v", err)
+	}
+	for range 2 {
+		if err := job(rafa).Handle(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	tm.client.AssertDatabaseCount("messages", 1)
+	tm.client.AssertDatabaseHas("messages", db.Values{"conversation_id": dmWith(t, tm, rafa), "body": "Escala nova no mural."})
 }
