@@ -41,6 +41,8 @@ import {
 import { Avatar, PresenceDot, fast } from '@/components/chat';
 import { SearchDialog } from '@/components/search';
 import { RightPanel } from '@/components/panel';
+import { Realtime } from '@/components/realtime';
+import { echoIsConfigured } from '@laravel/echo-react';
 
 function Rail() {
     const s = useWorkspace();
@@ -511,7 +513,7 @@ export default function Shell({ children }: { children: ReactNode }) {
         return () => removeEventListener('keydown', onKey);
     }, [panel, setPanel, s.convs, pathname, ws]);
 
-    const actions = useMemo(() => serverActions(ws, s.messages, s.saved), [ws, s.messages, s.saved]);
+    const actions = useMemo(() => serverActions(ws, s.me.id, s.messages, s.saved), [ws, s.me.id, s.messages, s.saved]);
 
     return (
         <WorkspaceActionsContext.Provider value={actions}>
@@ -522,6 +524,7 @@ export default function Shell({ children }: { children: ReactNode }) {
                 >
                     Pular para o conteúdo
                 </a>
+                {ws && echoIsConfigured() && <Realtime />}
                 <OfflineBanner />
                 <div className="flex min-h-0 flex-1">
                     <Rail />

@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Avatar, Composer, EmptyState, MessageList, PresenceDot } from '@/components/chat';
 import { usePanel, useWorkspace, useWorkspaceActions } from '@/lib/workspace';
+import { useTypists } from '@/lib/realtime';
 import type { Conversation } from '@/types';
 
 interface Props {
@@ -25,6 +26,7 @@ export default function Show({ conversation: c, access, older = 0 }: Props) {
     const id = c?.id ?? '';
     const list = s.messages.filter((m) => m.convId === id && !m.parentId);
     const pinned = list.filter((m) => m.pinned);
+    const typists = useTypists(id);
 
     // scrollIntoView returns a Promise in recent Chromium; React would call it as the effect's cleanup.
     useEffect(() => {
@@ -191,6 +193,10 @@ export default function Show({ conversation: c, access, older = 0 }: Props) {
                             placeholder={`Mensagem em ${label}`}
                             onSubmit={(t, f) => act?.send(id, t, undefined, f)}
                         />
+                        <p className="mt-1 text-[11px] text-muted-foreground empty:hidden" aria-live="polite">
+                            {typists.length > 0 &&
+                                `${typists.join(', ')} ${typists.length === 1 ? 'está' : 'estão'} digitando…`}
+                        </p>
                         <p className="mt-1 hidden text-[11px] text-muted-foreground md:block">
                             {s.prefs.enterSends ? 'Enter envia · Shift+Enter quebra linha' : 'Ctrl+Enter envia'} ·
                             Alt+↑↓ troca de conversa · Ctrl+K busca

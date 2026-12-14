@@ -24,6 +24,7 @@
 # storage/ has a .gitignore in each folder; only those are versioned
 /storage/framework/air
 /storage/framework/air-queue
+/storage/framework/e2e-app
 
 # Plans (not versioned)
 /docs/plans/

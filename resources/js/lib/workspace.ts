@@ -1,5 +1,6 @@
 import { router, usePage } from '@inertiajs/react';
 import { createContext, useContext } from 'react';
+import { enqueue, resend, useOnlineIds, useOutbox } from '@/lib/realtime';
 import type { Attachment, AuthUser, Conversation, Message, PermKey, Prefs, Role, User, WorkspaceProps } from '@/types';
 
 export const ROLE_LABELS: Record<Role, string> = {
@@ -58,7 +59,15 @@ const removedUser = (id: string): User => ({
 export function useWorkspace() {
     const { props, url } = usePage<WorkspaceProps>();
     const ws = url.match(/^\/w\/([^/?#]+)/)?.[1] ?? '';
-    const members = props.members ?? [];
+    const onlineIds = useOnlineIds();
+    const members = (props.members ?? []).map((u) => ({
+        ...u,
+        presence: onlineIds?.has(u.id) ? ('online' as const) : u.presence,
+        lastSeen: seenAgo(u.lastSeenAt),
+    }));
+    const outgoing = useOutbox()
+        .filter((o) => o.ws === ws)
+        .map((o) => o.msg);
     const me = props.me ?? { ...fromAuthUser(props.auth.user), role: props.role };
     const convs = props.conversations ?? [];
     const others = props.otherChannels ?? [];
@@ -79,7 +88,7 @@ export function useWorkspace() {
         members,
         convs,
         others,
-        messages: props.messages ?? [],
+        messages: [...(props.messages ?? []), ...outgoing],
         myGroup: props.myGroup,
         drafts: props.drafts ?? {},
         saved: props.saved ?? [],
@@ -91,6 +100,19 @@ export function useWorkspace() {
         conv: (id: string): Conversation | undefined => all.find((c) => c.id === id),
         unread: (convId: string) => all.find((c) => c.id === convId)?.unread ?? 0,
     };
+}
+
+const DAY = 86_400_000;
+
+/** "agora", "há 5 min", "há 2 h", "há 3 dias" or "nunca". */
+export function seenAgo(at?: string | null) {
+    if (!at) return 'nunca';
+    const ms = Date.now() - new Date(at).getTime();
+    if (ms < 5 * 60_000) return 'agora';
+    if (ms < 3_600_000) return `há ${Math.floor(ms / 60_000)} min`;
+    if (ms < DAY) return `há ${Math.floor(ms / 3_600_000)} h`;
+    const days = Math.floor(ms / DAY);
+    return days === 1 ? 'há 1 dia' : `há ${days} dias`;
 }
 
 /** Side panel opened by the ?painel= parameter (thread:id, perfil:id, detalhes:id). */
@@ -130,17 +152,27 @@ const quiet = { preserveScroll: true, preserveState: true } as const;
 const draftTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
 /** The actions, sent to the workspace's server. */
-export function serverActions(ws: string, messages: Message[], saved: string[]): WorkspaceActions {
+export function serverActions(ws: string, me: string, messages: Message[], saved: string[]): WorkspaceActions {
     const message = (id: string) => `/w/${ws}/messages/${id}`;
     return {
-        send: (convId, text, parentId) =>
-            router.post(
+        send: (convId, text, parentId) => {
+            const clientId = crypto.randomUUID();
+            enqueue(
+                ws,
+                {
+                    id: `local:${clientId}`,
+                    convId,
+                    userId: me,
+                    parentId,
+                    ts: new Date().toISOString(),
+                    text,
+                    reactions: [],
+                },
                 `/w/${ws}/c/${convId}/messages`,
-                { body: text, parent_id: parentId ? Number(parentId) : null, client_id: crypto.randomUUID() },
-                quiet,
-            ),
-        // shortcut: nothing fails locally until the offline queue arrives with Task 8.
-        retry: () => {},
+                { body: text, parent_id: parentId ? Number(parentId) : null, client_id: clientId },
+            );
+        },
+        retry: resend,
         edit: (id, text) => router.patch(message(id), { body: text }, quiet),
         remove: (id) => router.delete(message(id), quiet),
         togglePin: (id) =>

@@ -27,6 +27,7 @@ export interface User {
     presence: Presence;
     status?: string;
     lastSeen: string;
+    lastSeenAt?: string | null;
 }
 
 export interface Workspace {

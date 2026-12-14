@@ -32,7 +32,7 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { ROLE_LABELS, initials, useWorkspace } from '@/lib/workspace';
+import { ROLE_LABELS, initials, seenAgo, useWorkspace } from '@/lib/workspace';
 import { cn } from '@/lib/utils';
 import type { Role, User } from '@/types';
 
@@ -66,16 +66,6 @@ const asUser = (m: Member): User => ({
     presence: 'offline',
     lastSeen: '',
 });
-
-function lastSeen(at: string | null) {
-    if (!at) return 'nunca';
-    const ms = Date.now() - new Date(at).getTime();
-    if (ms < 5 * 60_000) return 'agora';
-    if (ms < 3_600_000) return `há ${Math.floor(ms / 60_000)} min`;
-    if (ms < DAY) return `há ${Math.floor(ms / 3_600_000)} h`;
-    const days = Math.floor(ms / DAY);
-    return days === 1 ? 'há 1 dia' : `há ${days} dias`;
-}
 
 function Invite({ link }: { link: string }) {
     const { workspace } = useWorkspace();
@@ -230,7 +220,7 @@ export default function Members({ members, pendingInvites, inviteLink }: Props) 
                                                 )}
                                             </td>
                                             <td className={cn(stale ? 'text-destructive' : 'text-muted-foreground')}>
-                                                {lastSeen(u.last_seen_at)}
+                                                {seenAgo(u.last_seen_at)}
                                             </td>
                                             <td className="font-mono text-xs">{u.messages}</td>
                                             <td className="pr-3 text-right">
