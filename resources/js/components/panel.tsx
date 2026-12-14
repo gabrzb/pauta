@@ -1,7 +1,7 @@
 import { Link } from '@inertiajs/react';
 import { useState, type ReactNode } from 'react';
 import { Check, Clock, Mail, MessageCircle, MessageSquareLock, Minus, Pin, Settings, Users } from 'lucide-react';
-import { ROLE_LABELS, useWorkspace, useWorkspaceActions } from '@/lib/workspace';
+import { ROLE_LABELS, openDm, useWorkspace, useWorkspaceActions } from '@/lib/workspace';
 import { Button } from '@/components/ui/button';
 import {
     Avatar,
@@ -76,7 +76,6 @@ function Thread({ id, onClose }: { id: string; onClose: () => void }) {
 
 function Profile({ id, onClose }: { id: string; onClose: () => void }) {
     const s = useWorkspace();
-    const act = useWorkspaceActions();
     const u = s.user(id);
     const local = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
     return (
@@ -92,8 +91,8 @@ function Profile({ id, onClose }: { id: string; onClose: () => void }) {
                 </p>
                 {u.status && <p className="mt-1 text-muted-foreground">{u.status}</p>}
                 <div className="mt-5 flex gap-2">
-                    {u.id !== s.me.id && act && (
-                        <Button onClick={() => act.openDm(u.id)}>
+                    {u.id !== s.me.id && (
+                        <Button onClick={() => openDm(s.ws, u.id)}>
                             <MessageCircle />
                             Mensagem
                         </Button>

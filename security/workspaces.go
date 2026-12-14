@@ -12,6 +12,7 @@ import (
 	"app/models"
 	"app/policies"
 	"app/services/access"
+	"app/services/conversations"
 	"app/services/workspaces"
 )
 
@@ -64,6 +65,13 @@ func (ResolveWorkspace) Handle(r *web.Request, next web.Next) *web.Response {
 	inertia.Share(r, "workspaces", switcher)
 	inertia.Share(r, "role", actor.Role)
 	inertia.Share(r, "can", can)
+	side, err := conversations.ForSidebar(r, actor)
+	if err != nil {
+		return web.Fail(err)
+	}
+	inertia.Share(r, "conversations", side.Conversations)
+	inertia.Share(r, "otherChannels", side.OtherChannels)
+	inertia.Share(r, "members", side.People)
 
 	return next(r.WithContext(context.WithValue(r.Context(), actorKey{}, actor)))
 }

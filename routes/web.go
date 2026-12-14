@@ -11,11 +11,16 @@ import (
 	"go.laravel.com/web"
 
 	"app/handlers/accessprofiles"
+	"app/handlers/archives"
 	"app/handlers/codes"
+	"app/handlers/conversationmembers"
+	"app/handlers/conversations"
+	"app/handlers/dms"
 	"app/handlers/invites"
 	"app/handlers/memberpasswords"
 	"app/handlers/members"
 	"app/handlers/memberships"
+	"app/handlers/mutes"
 	"app/handlers/passwords"
 	"app/handlers/profile"
 	"app/handlers/registrations"
@@ -58,10 +63,19 @@ func Web(route *routing.Router, cfg *config.Config) {
 
 		route.Prefix("/w/{ws}").Middleware(security.ResolveWorkspace{}).Group(func(route *routing.Router) {
 			route.Inertia("/", "Workspaces/Home")
-			route.Inertia("/c/{id}", "Conversations/Show")
-			route.Inertia("/c/{id}/configuracoes", "Conversations/Settings")
+			route.Get("/c/{id}", conversations.Show)
+			route.Put("/c/{id}", conversations.Update)
+			route.Get("/c/{id}/configuracoes", conversations.Edit)
+			route.Post("/c/{id}/membros", conversationmembers.Store)
+			route.Delete("/c/{id}/membros", conversationmembers.Destroy)
+			route.Post("/c/{id}/silencio", mutes.Store)
+			route.Delete("/c/{id}/silencio", mutes.Destroy)
+			route.Post("/c/{id}/arquivo", archives.Store)
+			route.Delete("/c/{id}/arquivo", archives.Destroy)
 			route.Inertia("/dms", "Conversations/Dms")
+			route.Post("/dms", dms.Store)
 			route.Inertia("/canais", "Conversations/Index")
+			route.Post("/canais", conversations.Store)
 			route.Inertia("/atividade", "Messaging/Activity")
 			route.Inertia("/threads", "Messaging/Threads")
 			route.Inertia("/salvos", "Messaging/Saved")

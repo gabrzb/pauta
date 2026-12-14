@@ -48,6 +48,7 @@ export interface Conversation {
     createdBy?: string;
     createdAt?: string;
     muted?: boolean;
+    archived?: boolean;
     unread?: number;
 }
 

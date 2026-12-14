@@ -107,6 +107,10 @@ export function usePanel() {
     return [searchParams.get('painel'), open] as const;
 }
 
+/** Opens the DM with these people (a group DM for several), creating it the first time. */
+export const openDm = (ws: string, ...userIds: string[]) =>
+    router.post(`/w/${ws}/dms`, { user_ids: userIds.map(Number) });
+
 /** Actions that change data. They stay null until the module has a backend; the UI hides what depends on them. */
 export interface WorkspaceActions {
     send: (convId: string, text: string, parentId?: string, attachments?: Attachment[]) => void;
@@ -117,7 +121,6 @@ export interface WorkspaceActions {
     toggleSave: (id: string) => void;
     react: (id: string, emoji: string) => void;
     setDraft: (key: string, text: string) => void;
-    openDm: (userId: string) => void;
 }
 
 export const WorkspaceActionsContext = createContext<WorkspaceActions | null>(null);

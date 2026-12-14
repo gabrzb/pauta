@@ -3,7 +3,7 @@ import { router } from '@inertiajs/react';
 import { FileText, Hash, MessageSquare, SearchX, User as UserIcon } from 'lucide-react';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
-import { useWorkspace, useWorkspaceActions } from '@/lib/workspace';
+import { openDm, useWorkspace } from '@/lib/workspace';
 import { cn } from '@/lib/utils';
 import { when } from '@/components/chat';
 
@@ -55,7 +55,6 @@ function Filter<T extends string>({
 
 export function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
     const s = useWorkspace();
-    const act = useWorkspaceActions();
     const ws = s.ws;
     const [q, setQ] = useState('');
     const [who, setWho] = useState('todos');
@@ -233,10 +232,7 @@ export function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChan
                                     <CommandItem
                                         key={u.id}
                                         value={`u-${u.id}`}
-                                        onSelect={() => (
-                                            onOpenChange(false),
-                                            act ? act.openDm(u.id) : router.visit(`/w/${ws}/pessoas`)
-                                        )}
+                                        onSelect={() => (onOpenChange(false), openDm(ws, u.id))}
                                     >
                                         <UserIcon />
                                         <span className="flex-1">
