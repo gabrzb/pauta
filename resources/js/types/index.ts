@@ -52,6 +52,8 @@ export interface Conversation {
     muted?: boolean;
     archived?: boolean;
     unread?: number;
+    /** Unread messages that mention me, @canal or a group of mine. */
+    mentions?: number;
     last?: string;
 }
 

@@ -192,7 +192,7 @@ export function SidebarContent({ onSearch }: { onSearch: () => void }) {
     const base = `/w/${s.ws}`;
     const channels = s.convs.filter((c) => c.kind === 'canal');
     const dms = s.convs.filter((c) => c.kind !== 'canal');
-    const mentions = s.messages.filter((m) => m.text.includes(`@${s.me.name}`) && m.userId !== s.me.id).length;
+    const mentions = s.convs.reduce((n, c) => n + (c.mentions ?? 0), 0);
     return (
         <>
             <div className="flex h-13 shrink-0 items-center justify-between border-b border-sidebar-border px-3.5">
@@ -425,7 +425,7 @@ function Section({ title, action, note }: { title: string; action?: ReactNode; n
 function BottomNav({ onSearch }: { onSearch: () => void }) {
     const s = useWorkspace();
     const ws = s.ws;
-    const mentions = s.messages.filter((m) => m.text.includes(`@${s.me.name}`) && m.userId !== s.me.id).length;
+    const mentions = s.convs.reduce((n, c) => n + (c.mentions ?? 0), 0);
     const dmUnread = s.convs.filter((c) => c.kind !== 'canal').reduce((n, c) => n + s.unread(c.id), 0);
     const tabs = [
         {

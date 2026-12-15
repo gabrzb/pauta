@@ -26,6 +26,8 @@ type Summary struct {
 	CreatedAt   string                  `json:"createdAt"`
 	Muted       bool                    `json:"muted"`
 	Unread      int                     `json:"unread"`
+	// Mentions counts the unread messages that mention the actor, @canal or a group of theirs.
+	Mentions int `json:"mentions"`
 	// Last previews a DM's latest message, prefixed by its author in a group DM.
 	Last string `json:"last,omitempty"`
 }
@@ -153,7 +155,8 @@ func summaries(ctx context.Context, actor *models.Actor, convs []models.Conversa
 		s := Summary{
 			ID: c.ID, Kind: c.Kind, Topic: c.Topic, Description: c.Description, Private: c.Private,
 			Archived: c.ArchivedAt != nil, Members: []string{}, CreatedBy: c.CreatedBy,
-			CreatedAt: c.CreatedAt.Format("2006-01-02"), Muted: muted[c.ID], Unread: unread[c.ID],
+			CreatedAt: c.CreatedAt.Format("2006-01-02"), Muted: muted[c.ID], Unread: unread[c.ID].Count,
+			Mentions: unread[c.ID].Mentions,
 		}
 		var others []string
 		for _, id := range members[c.ID] {
@@ -216,9 +219,16 @@ func lastMessages(ctx context.Context, convs []models.Conversation) (map[int64]l
 	return last, err
 }
 
+type unreadCount struct {
+	ConversationID int64
+	Count          int
+	Mentions       int
+}
+
 // unreadCounts counts, in each conversation, the messages after the last one
-// userID read, leaving out their own and thread replies.
-func unreadCounts(ctx context.Context, userID int64, ids []int64) (map[int64]int, error) {
+// userID read, leaving out their own and thread replies, and those of them
+// that mention userID.
+func unreadCounts(ctx context.Context, userID int64, ids []int64) (map[int64]unreadCount, error) {
 	rows, err := db.Table("conversation_members as cm").
 		JoinOn("messages as m", func(q *db.Query) *db.Query {
 			return q.WhereColumn("m.conversation_id", "=", "cm.conversation_id").
@@ -227,17 +237,18 @@ func unreadCounts(ctx context.Context, userID int64, ids []int64) (map[int64]int
 				WhereRaw("m.id > coalesce(cm.last_read_message_id, 0)")
 		}).
 		WhereEq("cm.user_id", userID).WhereIn("cm.conversation_id", ids).
-		Select("cm.conversation_id").SelectRaw("count(*) as count").GroupBy("cm.conversation_id").
-		Get[struct {
-		ConversationID int64
-		Count          int
-	}](ctx)
+		Select("cm.conversation_id").SelectRaw("count(*) as count").
+		SelectRaw(`count(*) filter (where exists (select 1 from message_mentions mm where mm.message_id = m.id
+			and (mm.user_id = cm.user_id or mm.kind = ?
+				or mm.group_id in (select group_id from group_members where user_id = cm.user_id)))) as mentions`, models.MentionChannel).
+		GroupBy("cm.conversation_id").
+		Get[unreadCount](ctx)
 	if err != nil {
 		return nil, err
 	}
-	counts := map[int64]int{}
+	counts := map[int64]unreadCount{}
 	for _, r := range rows {
-		counts[r.ConversationID] = r.Count
+		counts[r.ConversationID] = r
 	}
 
 	return counts, nil

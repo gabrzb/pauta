@@ -249,3 +249,23 @@ func TestWithoutDMAnyOnlyPeopleSharingAChannel(t *testing.T) {
 	client.ActingAs(&roberto).PostJSON("/w/atlas/dms", map[string]any{"user_ids": []int64{carla.ID}}).AssertForbidden()
 	client.ActingAs(&roberto).WithoutRedirects().PostJSON("/w/atlas/dms", map[string]any{"user_ids": []int64{marcos.ID}}).AssertStatus(302)
 }
+
+func TestUnreadMentionsCountUntilRead(t *testing.T) {
+	client := tests.New(t)
+	owner := client.Create(factories.User)
+	ws := tests.Workspace(t, client, &owner, "Atlas")
+	carla, _ := tests.Member(t, client, ws, models.RoleMember)
+	produto := tests.Channel(t, client, ws, "produto", false, &owner, &carla)
+	send := func(body string) {
+		client.ActingAs(&owner).From(path(produto, "")).PostJSON(path(produto, "/messages"), map[string]any{"body": body}).AssertOK()
+	}
+
+	send("Bom dia")
+	send("@" + carla.Name + " revisa?")
+	send("@canal deploy às 18h")
+	client.ActingAs(&carla).Get("/w/atlas/channels").
+		AssertProp("conversations.0.unread", 3).AssertProp("conversations.0.mentions", 2)
+
+	client.ActingAs(&carla).Get(path(produto, "")).AssertOK()
+	client.ActingAs(&carla).Get("/w/atlas/channels").AssertProp("conversations.0.mentions", 0)
+}
