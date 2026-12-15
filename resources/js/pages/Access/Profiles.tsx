@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, router } from '@inertiajs/react';
 import { ChevronRight, CircleAlert, Crown, Lock, MessageSquareLock, ShieldCheck, User, UsersRound } from 'lucide-react';
+import type { Group } from '@/components/groups';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { ROLE_LABELS, useWorkspace } from '@/lib/workspace';
@@ -13,7 +14,7 @@ type Profile = Record<PermKey, boolean>;
 interface Props {
     profiles: Record<Editable, Profile>;
     counts: Partial<Record<Role, number>>;
-    groups: { id: number; name: string; profile: Role; members: number }[];
+    groups: Group[];
 }
 
 const ORDER: Role[] = ['messages_only', 'member', 'guest', 'admin', 'owner'];
@@ -132,7 +133,7 @@ export default function Profiles({ profiles, counts, groups }: Props) {
                                 >
                                     <UsersRound className="size-3.5 text-muted-foreground" />
                                     <span className="flex-1">{g.name}</span>
-                                    <span className="text-xs text-muted-foreground">{g.members}</span>
+                                    <span className="text-xs text-muted-foreground">{g.members.length}</span>
                                 </Link>
                             ))}
                         {!groups.some((g) => g.profile === sel) && (

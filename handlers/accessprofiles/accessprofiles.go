@@ -8,6 +8,7 @@ import (
 	"app/models"
 	"app/security"
 	"app/services/access"
+	"app/services/groups"
 	"app/services/people"
 )
 
@@ -25,12 +26,15 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	all, err := groups.All(r, actor)
+	if err != nil {
+		return web.Fail(err)
+	}
 
 	return inertia.Render("Access/Profiles", inertia.Props{
 		"profiles": profiles,
 		"counts":   counts,
-		// shortcut: no groups until Task 10, which lists the groups using each profile here.
-		"groups": []any{},
+		"groups":   all,
 	})
 }
 
