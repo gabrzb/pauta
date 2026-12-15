@@ -1,0 +1,609 @@
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Link, router, usePage } from '@inertiajs/react';
+import { AnimatePresence, motion } from 'motion/react';
+import {
+    Bell,
+    Bookmark,
+    ChevronDown,
+    Hash,
+    House,
+    Lock,
+    MessageCircle,
+    MessagesSquare,
+    Paperclip,
+    PencilLine,
+    Plus,
+    Search,
+    Settings,
+    ShieldCheck,
+    MessageSquareLock,
+    SquarePen,
+    User as UserIcon,
+    Users,
+    WifiOff,
+    X,
+    Compass,
+    LogOut,
+    ArrowLeftRight,
+} from 'lucide-react';
+import { WorkspaceActionsContext, serverActions, usePanel, useWorkspace } from '@/lib/workspace';
+import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+    DropdownMenuGroup,
+    DropdownMenuLabel,
+} from '@/components/ui/dropdown-menu';
+import { Avatar, PresenceDot, fast } from '@/components/chat';
+import { CreateChannel } from '@/components/channels';
+import { SearchDialog } from '@/components/search';
+import { RightPanel } from '@/components/panel';
+import { Realtime } from '@/components/realtime';
+import { echoIsConfigured } from '@laravel/echo-react';
+
+function Rail() {
+    const s = useWorkspace();
+    return (
+        <nav
+            aria-label="Workspaces"
+            className="hidden w-16 shrink-0 flex-col items-center gap-2.5 bg-rail py-3 md:flex"
+        >
+            {s.workspaces
+                .filter((w) => !s.isRestricted || w.id === s.ws)
+                .map((w) => {
+                    const on = w.id === s.ws;
+                    return (
+                        <Tooltip key={w.id}>
+                            <TooltipTrigger
+                                render={
+                                    <button
+                                        onClick={() => router.visit(`/w/${w.id}`)}
+                                        aria-current={on ? 'page' : undefined}
+                                        aria-label={`${w.name}${w.unread && !on ? `, ${w.unread} não lidas` : ''}`}
+                                        className="relative outline-none focus-visible:[&>span]:ring-2 focus-visible:[&>span]:ring-ring"
+                                    />
+                                }
+                            >
+                                {on && (
+                                    <motion.span
+                                        layoutId="ws-ind"
+                                        transition={fast}
+                                        className="absolute top-2 -left-3.5 h-5 w-[3px] rounded-r bg-foreground"
+                                    />
+                                )}
+                                <span
+                                    className={cn(
+                                        'flex size-[38px] items-center justify-center rounded-lg border text-[0.8rem] font-bold transition-colors',
+                                        on
+                                            ? 'border-transparent bg-primary text-primary-foreground'
+                                            : 'bg-card text-muted-foreground hover:text-foreground',
+                                    )}
+                                >
+                                    {w.initials}
+                                </span>
+                                {w.unread > 0 && !on && (
+                                    <span className="absolute -top-1 -right-1.5 min-w-4 rounded-full bg-primary px-1 text-[10px] leading-4 font-bold text-primary-foreground">
+                                        {w.unread}
+                                    </span>
+                                )}
+                            </TooltipTrigger>
+                            <TooltipContent side="right">{w.name}</TooltipContent>
+                        </Tooltip>
+                    );
+                })}
+            {!s.isRestricted && (
+                <Tooltip>
+                    <TooltipTrigger
+                        render={
+                            <Link
+                                href="/onboarding/workspace"
+                                aria-label="Criar ou entrar em workspace"
+                                className="flex size-[38px] items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring outline-none"
+                            />
+                        }
+                    >
+                        <Plus className="size-4" />
+                    </TooltipTrigger>
+                    <TooltipContent side="right">Criar ou entrar em workspace</TooltipContent>
+                </Tooltip>
+            )}
+        </nav>
+    );
+}
+
+/** Like react-router's NavLink: active on its own route and, without `end`, on child routes. */
+function isCurrent(url: string, to: string, end = false) {
+    const path = url.split('?')[0];
+    return path === to || (!end && path.startsWith(`${to}/`));
+}
+
+function Item({
+    to,
+    icon: Icon,
+    label,
+    count,
+    bold,
+    dot,
+    avatar,
+    sub,
+}: {
+    to: string;
+    icon?: typeof Hash;
+    label: string;
+    count?: number;
+    bold?: boolean;
+    dot?: ReactNode;
+    /** On a phone, a DM shows the person and a preview instead of the dot. */
+    avatar?: ReactNode;
+    sub?: string;
+}) {
+    const isActive = isCurrent(usePage().url, to);
+    return (
+        <Link
+            href={to}
+            aria-current={isActive ? 'page' : undefined}
+            className={cn(
+                'relative flex h-[30px] items-center gap-2.5 rounded-md px-2.5 outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:h-11 max-md:text-base',
+                avatar && 'max-md:h-13',
+                isActive
+                    ? 'bg-sidebar-accent font-semibold text-primary'
+                    : bold || count
+                      ? 'font-semibold text-foreground hover:bg-accent'
+                      : 'text-muted-foreground hover:bg-accent hover:text-foreground',
+            )}
+        >
+            {isActive && (
+                <motion.span
+                    layoutId="side-ind"
+                    transition={fast}
+                    className="absolute top-1.5 left-0 h-[18px] w-[3px] rounded bg-primary"
+                />
+            )}
+            {avatar && <span className="md:hidden">{avatar}</span>}
+            <span className={cn('contents', avatar && 'max-md:hidden')}>
+                {dot ?? (Icon && <Icon className="size-[15px] shrink-0 max-md:size-5" aria-hidden />)}
+            </span>
+            <span className="min-w-0 flex-1 truncate">
+                {label}
+                {sub && (
+                    <span className="block truncate text-sm font-normal text-muted-foreground md:hidden">{sub}</span>
+                )}
+            </span>
+            {!!count && (
+                <span
+                    className="min-w-[18px] rounded-full bg-primary px-1.5 text-center text-[11px] leading-[18px] font-bold text-primary-foreground"
+                    aria-label={`${count} não lidas`}
+                >
+                    {count}
+                </span>
+            )}
+        </Link>
+    );
+}
+
+export function SidebarContent({ onSearch }: { onSearch: () => void }) {
+    const s = useWorkspace();
+    const w = s.workspace;
+    const base = `/w/${s.ws}`;
+    const channels = s.convs.filter((c) => c.kind === 'canal');
+    const dms = s.convs.filter((c) => c.kind !== 'canal');
+    const mentions = s.convs.reduce((n, c) => n + (c.mentions ?? 0), 0);
+    return (
+        <>
+            <div className="flex h-13 shrink-0 items-center justify-between border-b border-sidebar-border px-3.5">
+                <DropdownMenu>
+                    <DropdownMenuTrigger
+                        render={
+                            <button className="flex items-center gap-1.5 rounded-md px-1 text-[0.95rem] font-bold outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring" />
+                        }
+                    >
+                        <span
+                            aria-hidden
+                            className="mr-1 flex size-8 items-center justify-center rounded-lg bg-primary text-xs text-primary-foreground md:hidden"
+                        >
+                            {w.initials}
+                        </span>
+                        {w.name}
+                        <ChevronDown className="size-3.5 text-muted-foreground" />
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent className="w-60">
+                        <DropdownMenuGroup>
+                            <DropdownMenuLabel>{w.domain}</DropdownMenuLabel>
+                            {s.isAdmin && (
+                                <DropdownMenuItem onClick={() => router.visit(`${base}/admin`)}>
+                                    <ShieldCheck />
+                                    Administração
+                                </DropdownMenuItem>
+                            )}
+                            <DropdownMenuItem onClick={() => router.visit(`${base}/preferences`)}>
+                                <Settings />
+                                Preferências
+                            </DropdownMenuItem>
+                        </DropdownMenuGroup>
+                        {!s.isRestricted && (
+                            <>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuGroup>
+                                    <DropdownMenuLabel>Alternar workspace</DropdownMenuLabel>
+                                    {s.workspaces
+                                        .filter((x) => x.id !== w.id)
+                                        .map((x) => (
+                                            <DropdownMenuItem key={x.id} onClick={() => router.visit(`/w/${x.id}`)}>
+                                                <ArrowLeftRight />
+                                                {x.name}
+                                            </DropdownMenuItem>
+                                        ))}
+                                    <DropdownMenuItem onClick={() => router.visit('/onboarding/workspace')}>
+                                        <Plus />
+                                        Criar ou entrar em outro
+                                    </DropdownMenuItem>
+                                </DropdownMenuGroup>
+                            </>
+                        )}
+                    </DropdownMenuContent>
+                </DropdownMenu>
+                <Tooltip>
+                    <TooltipTrigger
+                        render={
+                            <Button
+                                variant="outline"
+                                size="icon-sm"
+                                aria-label="Nova mensagem"
+                                onClick={() => router.visit(`${base}/people`)}
+                            />
+                        }
+                    >
+                        <SquarePen />
+                    </TooltipTrigger>
+                    <TooltipContent>Nova mensagem</TooltipContent>
+                </Tooltip>
+            </div>
+            <nav
+                aria-label="Navegação do workspace"
+                className="flex min-h-0 flex-1 flex-col gap-px overflow-y-auto px-2 py-2.5"
+            >
+                <button
+                    onClick={onSearch}
+                    className="mb-2 flex h-8 max-md:hidden items-center gap-2 rounded-md border bg-card px-2.5 text-muted-foreground outline-none hover:border-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                    <Search className="size-3.5" />
+                    <span className="flex-1 text-left">
+                        {s.isRestricted ? 'Buscar' : `Buscar em ${w.name.split(' ')[0]}`}
+                    </span>
+                    <span className="flex gap-0.5 font-mono text-[10px] font-semibold">
+                        <kbd className="rounded border px-1">Ctrl</kbd>
+                        <kbd className="rounded border px-1">K</kbd>
+                    </span>
+                </button>
+                <div className="contents max-md:hidden">
+                    <Item to={`${base}/activity`} icon={Bell} label="Atividade" count={mentions} />
+                    <Item to={`${base}/threads`} icon={MessagesSquare} label="Threads" />
+                    <Item
+                        to={`${base}/drafts`}
+                        icon={PencilLine}
+                        label="Rascunhos"
+                        count={0}
+                        bold={Object.keys(s.drafts).length > 0}
+                    />
+                    <Item to={`${base}/saved`} icon={Bookmark} label="Itens salvos" />
+                    <Item to={`${base}/files`} icon={Paperclip} label="Arquivos" />
+                    <Item to={`${base}/people`} icon={Users} label="Pessoas" />
+                </div>
+                <Section
+                    title="Canais"
+                    note={s.isRestricted && s.myGroup ? `Definidos pelo grupo ${s.myGroup.name}` : undefined}
+                    action={
+                        s.can('create_channels') && (
+                            <CreateChannel
+                                trigger={
+                                    <button
+                                        aria-label="Criar canal"
+                                        className="rounded p-0.5 hover:bg-accent hover:text-foreground"
+                                    />
+                                }
+                            >
+                                <Plus className="size-3.5" />
+                            </CreateChannel>
+                        )
+                    }
+                />
+                {s.can('browse_channels') && <Item to={`${base}/channels`} icon={Compass} label="Explorar canais" />}
+                {channels.map((c) => (
+                    <Item
+                        key={c.id}
+                        to={`${base}/c/${c.id}`}
+                        icon={c.private ? Lock : Hash}
+                        label={c.name}
+                        count={c.muted ? 0 : s.unread(c.id)}
+                    />
+                ))}
+                <Section
+                    title="Mensagens diretas"
+                    action={
+                        <Link
+                            href={`${base}/people`}
+                            aria-label="Nova mensagem direta"
+                            className="rounded p-0.5 hover:bg-accent hover:text-foreground"
+                        >
+                            <Plus className="size-3.5" />
+                        </Link>
+                    }
+                />
+                {dms.map((c) => {
+                    const others = c.members.filter((m) => m !== s.me.id).map(s.user);
+                    return (
+                        <Item
+                            key={c.id}
+                            to={`${base}/c/${c.id}`}
+                            label={c.kind === 'grupo' ? others.map((u) => u.name.split(' ')[0]).join(', ') : c.name}
+                            count={s.unread(c.id)}
+                            sub={c.last}
+                            avatar={<Avatar user={others[0]} size={36} />}
+                            dot={
+                                <PresenceDot
+                                    presence={
+                                        others.some((u) => u.presence === 'online') ? 'online' : others[0]?.presence
+                                    }
+                                />
+                            }
+                        />
+                    );
+                })}
+            </nav>
+            <div className="flex h-13 shrink-0 items-center gap-2.5 border-t border-sidebar-border px-3 max-md:hidden">
+                <Link
+                    href={`${base}/profile`}
+                    className="flex min-w-0 flex-1 items-center gap-2.5 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                    <span className="relative">
+                        <Avatar user={s.me} size={30} />
+                        <PresenceDot
+                            presence={s.me.presence}
+                            className="absolute -right-0.5 -bottom-0.5 ring-2 ring-sidebar"
+                        />
+                    </span>
+                    <span className="min-w-0">
+                        <span className="block truncate font-semibold">{s.me.name}</span>
+                        <span className="block truncate text-[11px] text-muted-foreground">
+                            {s.isRestricted ? (
+                                <span className="inline-flex items-center gap-1">
+                                    <MessageSquareLock className="size-3" />
+                                    Perfil Só mensagens
+                                </span>
+                            ) : (
+                                <>
+                                    {s.me.presence === 'online' ? 'Ativo' : 'Ausente'}
+                                    {s.me.status ? ` · ${s.me.status}` : ''}
+                                </>
+                            )}
+                        </span>
+                    </span>
+                </Link>
+                <DropdownMenu>
+                    <DropdownMenuTrigger
+                        render={<Button variant="ghost" size="icon-sm" aria-label="Conta e configurações" />}
+                    >
+                        <Settings />
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-52">
+                        <DropdownMenuItem onClick={() => router.visit(`${base}/profile`)}>
+                            <UserIcon />
+                            Perfil
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => router.visit(`${base}/preferences`)}>
+                            <Settings />
+                            Preferências
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem onClick={() => router.post('/logout')}>
+                            <LogOut />
+                            Sair
+                        </DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+            </div>
+        </>
+    );
+}
+function Section({ title, action, note }: { title: string; action?: ReactNode; note?: string }) {
+    return (
+        <div className="px-2.5 pt-3.5 pb-1 text-xs text-muted-foreground">
+            <div className="flex items-center justify-between font-semibold">
+                <h2>{title}</h2>
+                {action}
+            </div>
+            {note && <p className="mt-0.5 text-[11px]">{note}</p>}
+        </div>
+    );
+}
+
+function BottomNav({ onSearch }: { onSearch: () => void }) {
+    const s = useWorkspace();
+    const ws = s.ws;
+    const mentions = s.convs.reduce((n, c) => n + (c.mentions ?? 0), 0);
+    const dmUnread = s.convs.filter((c) => c.kind !== 'canal').reduce((n, c) => n + s.unread(c.id), 0);
+    const tabs = [
+        {
+            to: `/w/${ws}`,
+            icon: s.isRestricted ? MessagesSquare : House,
+            label: s.isRestricted ? 'Conversas' : 'Início',
+            end: true,
+        },
+        ...(s.isRestricted ? [] : [{ to: `/w/${ws}/dms`, icon: MessageCircle, label: 'DMs', count: dmUnread }]),
+        { to: `/w/${ws}/activity`, icon: Bell, label: 'Atividade', count: mentions },
+    ];
+    const open = s.convs.find((c) => c.id === s.url.match(/\/c\/(\d+)/)?.[1]);
+    const current = (t: (typeof tabs)[number]) =>
+        isCurrent(s.url, t.to, t.end) ||
+        (!!open && (open.kind === 'canal' || s.isRestricted ? t.end : t.label === 'DMs'));
+    const cls =
+        'relative flex flex-1 flex-col items-center gap-0.5 pt-1.5 text-[11px] outline-none focus-visible:ring-2 focus-visible:ring-ring';
+    return (
+        <nav
+            aria-label="Navegação principal"
+            className="flex shrink-0 border-t bg-sidebar pb-[max(env(safe-area-inset-bottom),10px)] md:hidden"
+        >
+            {tabs.map((t) => (
+                <Link
+                    key={t.label}
+                    href={t.to}
+                    aria-current={current(t) ? 'page' : undefined}
+                    className={cn(cls, current(t) ? 'font-semibold text-primary' : 'text-muted-foreground')}
+                >
+                    <t.icon className="size-5" />
+                    {t.label}
+                    {!!t.count && (
+                        <span className="absolute top-0 left-1/2 ml-1.5 min-w-4 rounded-full bg-primary px-1 text-center text-[10px] leading-4 font-bold text-primary-foreground">
+                            {t.count}
+                        </span>
+                    )}
+                </Link>
+            ))}
+            <button onClick={onSearch} className={cn(cls, 'text-muted-foreground')}>
+                <Search className="size-5" />
+                Buscar
+            </button>
+            <Link
+                href={`/w/${ws}/profile`}
+                aria-current={isCurrent(s.url, `/w/${ws}/profile`) ? 'page' : undefined}
+                className={cn(
+                    cls,
+                    isCurrent(s.url, `/w/${ws}/profile`) ? 'font-semibold text-primary' : 'text-muted-foreground',
+                )}
+            >
+                <UserIcon className="size-5" />
+                Você
+            </Link>
+        </nav>
+    );
+}
+
+function useOnline() {
+    const [online, setOnline] = useState(navigator.onLine);
+    useEffect(() => {
+        const up = () => setOnline(true);
+        const down = () => setOnline(false);
+        addEventListener('online', up);
+        addEventListener('offline', down);
+        return () => (removeEventListener('online', up), removeEventListener('offline', down));
+    }, []);
+    return online;
+}
+
+export function OfflineBanner() {
+    const online = useOnline();
+    const { messages } = useWorkspace();
+    const queued = messages.filter((m) => m.status === 'fila').length;
+    return (
+        <AnimatePresence>
+            {!online && (
+                <motion.div
+                    role="status"
+                    initial={{ height: 0 }}
+                    animate={{ height: 'auto' }}
+                    exit={{ height: 0 }}
+                    transition={fast}
+                    className="overflow-hidden bg-foreground text-background"
+                >
+                    <p className="flex items-center gap-2 px-4 py-1.5 text-xs">
+                        <WifiOff className="size-3.5" /> Sem conexão. Você pode continuar escrevendo; as mensagens saem
+                        quando a rede voltar.
+                        {queued > 0 && <strong className="ml-auto">{queued} na fila</strong>}
+                    </p>
+                </motion.div>
+            )}
+        </AnimatePresence>
+    );
+}
+
+export default function Shell({ children }: { children: ReactNode }) {
+    const [search, setSearch] = useState(false);
+    const [panel, setPanel] = usePanel();
+    const s = useWorkspace();
+    const ws = s.ws;
+    const pathname = s.url.split('?')[0];
+    const home = pathname === `/w/${ws}` || pathname === `/w/${ws}/`;
+
+    useEffect(() => {
+        const onKey = (e: KeyboardEvent) => {
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+                e.preventDefault();
+                setSearch((v) => !v);
+            }
+            if (e.key === 'Escape' && panel && !document.querySelector('[role=dialog]')) setPanel(null);
+            if (e.altKey && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+                e.preventDefault();
+                const ids = s.convs.map((c) => c.id);
+                const cur = ids.indexOf(pathname.split('/c/')[1]?.split('/')[0]);
+                const next = ids[(cur + (e.key === 'ArrowDown' ? 1 : -1) + ids.length) % ids.length];
+                if (next) router.visit(`/w/${ws}/c/${next}`);
+            }
+        };
+        addEventListener('keydown', onKey);
+        return () => removeEventListener('keydown', onKey);
+    }, [panel, setPanel, s.convs, pathname, ws]);
+
+    const actions = useMemo(() => serverActions(ws, s.me.id, s.messages, s.saved), [ws, s.me.id, s.messages, s.saved]);
+
+    return (
+        <WorkspaceActionsContext.Provider value={actions}>
+            <div className="flex h-dvh flex-col">
+                <a
+                    href="#conteudo"
+                    className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:m-2 focus:rounded focus:bg-primary focus:px-3 focus:py-1.5 focus:text-primary-foreground"
+                >
+                    Pular para o conteúdo
+                </a>
+                {ws && echoIsConfigured() && <Realtime />}
+                <OfflineBanner />
+                <div className="flex min-h-0 flex-1">
+                    <Rail />
+                    <aside
+                        className={cn(
+                            'w-full shrink-0 flex-col border-r border-sidebar-border bg-sidebar md:flex md:w-66',
+                            home ? 'flex' : 'hidden',
+                        )}
+                    >
+                        <SidebarContent onSearch={() => setSearch(true)} />
+                    </aside>
+                    <main
+                        id="conteudo"
+                        className={cn('min-w-0 flex-1 flex-col md:flex', home || panel ? 'hidden' : 'flex')}
+                    >
+                        {children}
+                    </main>
+                    <AnimatePresence mode="wait">
+                        {panel && (
+                            <motion.aside
+                                key={panel.split(':')[0]}
+                                initial={{ opacity: 0, x: 16 }}
+                                animate={{ opacity: 1, x: 0 }}
+                                exit={{ opacity: 0, x: 16 }}
+                                transition={fast}
+                                aria-label="Painel lateral"
+                                className="flex w-full shrink-0 flex-col border-l bg-background md:w-80 xl:w-96"
+                            >
+                                <RightPanel spec={panel} onClose={() => setPanel(null)} />
+                            </motion.aside>
+                        )}
+                    </AnimatePresence>
+                </div>
+                <BottomNav onSearch={() => setSearch(true)} />
+                <SearchDialog open={search} onOpenChange={setSearch} />
+            </div>
+        </WorkspaceActionsContext.Provider>
+    );
+}
+
+export function CloseButton({ onClick, label = 'Fechar painel' }: { onClick: () => void; label?: string }) {
+    return (
+        <Button variant="ghost" size="icon-sm" aria-label={label} onClick={onClick}>
+            <X />
+        </Button>
+    );
+}

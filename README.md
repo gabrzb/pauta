@@ -1,29 +1,97 @@
 # Pauta
 
-Chat de trabalho por workspace: canais, mensagens diretas, threads, busca e arquivos, com administração de pessoas, grupos e perfis de acesso (RBAC). Inclui o acesso por código para equipes de campo, que entram sem e-mail corporativo.
+Workspace-based work chat: channels, direct messages, threads, search and files, with administration of people, groups and access profiles (RBAC). Includes code-based access for field teams, who join without a corporate e-mail.
 
 ## Stack
 
-- [Laravel Go](https://laravel.com/go) (Go 1.27+) com Inertia, React, TypeScript e Tailwind
+- [Laravel Go](https://laravel.com/go) (Go 1.27+) with Inertia, React, TypeScript and Tailwind
 - PostgreSQL
-- Armazenamento de objetos compatível com S3: MinIO em desenvolvimento, AWS S3 em produção (só muda o `.env`)
-- Reverb (WebSockets) para tempo real
+- S3-compatible object storage: MinIO in development, AWS S3 in production (only `.env` changes)
+- Reverb (WebSockets) for real time
 
-## Rodar localmente
+## Running locally
 
 ```bash
-docker compose up -d      # Postgres, MinIO e Mailpit
+docker compose up -d      # Postgres, MinIO (private "pauta" bucket) and Mailpit
 cp .env.example .env
+laravel key:generate
+npm install
 laravel migrate
-laravel dev               # app, fila e Vite
-laravel reverb:start      # WebSockets, em outro terminal
+laravel dev               # app, queue worker and Vite
+laravel reverb:start      # WebSockets, in another terminal
 ```
 
-A aplicação sobe em http://127.0.0.1:8000.
+End-to-end tests (Playwright) run against their own `pauta_e2e` database, rebuilt on every run, and read e-mails from Mailpit:
 
-## Testes
+```bash
+docker compose up -d
+npx playwright install chromium   # once
+npm run test:e2e
+```
+
+Local dashboards: MinIO at http://127.0.0.1:9001 (user `pauta`, password `pauta-secret`) and Mailpit at http://127.0.0.1:8025. E-mails (verification codes, password reset) arrive in Mailpit.
+
+With Podman on SELinux, every host folder mounted into a container needs `:Z`.
+
+The app runs at http://127.0.0.1:8000.
+
+## Tests
 
 ```bash
 go test ./...
 npm run check
 ```
+
+## Files on AWS S3
+
+Attachments and photos live in a private bucket. The browser uploads straight to it through a signed URL, and every download goes through the app, which checks access and redirects to a 5-minute link. The code doesn't know whether the bucket is MinIO or AWS: only `.env` and the bucket's settings change.
+
+1. **`.env`:** leave `AWS_ENDPOINT` empty and turn path-style off.
+
+   ```ini
+   FILESYSTEM_DISK=s3
+   AWS_ENDPOINT=
+   AWS_USE_PATH_STYLE_ENDPOINT=false
+   AWS_BUCKET=pauta-producao
+   AWS_DEFAULT_REGION=sa-east-1
+   # Leave the keys out on EC2/ECS: the instance role's credentials are found on their own.
+   AWS_ACCESS_KEY_ID=
+   AWS_SECRET_ACCESS_KEY=
+   ```
+
+2. **Bucket:** block all public access and turn versioning on.
+3. **CORS:** the browser's `PUT` comes from the app's origin.
+
+   ```json
+   [
+       {
+           "AllowedOrigins": ["https://pauta.example.com"],
+           "AllowedMethods": ["PUT"],
+           "AllowedHeaders": ["*"],
+           "MaxAgeSeconds": 3000
+       }
+   ]
+   ```
+
+4. **Minimal IAM policy** for the app's role or user. `HeadObject` is covered by `s3:GetObject`; `s3:ListBucket` makes S3 answer 404, not 403, when the app checks an upload that never arrived.
+
+   ```json
+   {
+       "Version": "2012-10-17",
+       "Statement": [
+           {
+               "Effect": "Allow",
+               "Action": ["s3:PutObject", "s3:GetObject", "s3:DeleteObject"],
+               "Resource": ["arn:aws:s3:::pauta-producao/workspaces/*", "arn:aws:s3:::pauta-producao/avatars/*"]
+           },
+           {
+               "Effect": "Allow",
+               "Action": "s3:ListBucket",
+               "Resource": "arn:aws:s3:::pauta-producao",
+               "Condition": { "StringLike": { "s3:prefix": ["workspaces/*"] } }
+           }
+       ]
+   }
+   ```
+
+The scheduler deletes uploads that no message took within 24 hours, so run `schedule:work` (or `schedule:run` every minute) next to the queue worker.

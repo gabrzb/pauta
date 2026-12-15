@@ -1,0 +1,48 @@
+# Secrets and environment
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+
+# Database dumps (the schema dumps in database/schema are versioned)
+*.dump
+/*.sql
+/*.sql.gz
+
+# Binary and builds
+/app
+/app.exe
+/bootstrap/ssr
+/public/build
+/public/hot
+
+# Dependencies
+/node_modules
+
+# storage/ has a .gitignore in each folder; only those are versioned
+/storage/framework/air
+/storage/framework/air-queue
+/storage/framework/e2e-app
+
+# Plans (not versioned)
+/docs/plans/
+
+# Tools and editors
+*.log
+.DS_Store
+Thumbs.db
+/.claude/
+/.superpowers/
+/.codex
+/.cursor/
+/.idea
+/.nova
+/.vite
+/.vscode
+/.zed
+
+# E2E results
+/test-results/
+/playwright-report/

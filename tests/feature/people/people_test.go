@@ -1,0 +1,173 @@
+package people_test
+
+import (
+	"fmt"
+	"net/url"
+	"strings"
+	"testing"
+
+	"go.laravel.com/db"
+	"go.laravel.com/mail"
+	"go.laravel.com/mailtest"
+
+	"app/database/factories"
+	"app/mails"
+	"app/models"
+	"app/services/people"
+	"app/tests"
+)
+
+func memberPath(m models.WorkspaceMember) string {
+	return fmt.Sprintf("/w/atlas/admin/members/%d", m.ID)
+}
+
+func TestTheAdminListsTheMembers(t *testing.T) {
+	client := tests.New(t)
+	owner := client.Create(factories.User, func(u *models.User) { u.Name = "Ana Prado" })
+	ws := tests.Workspace(t, client, &owner, "Atlas", "carla@atlas.com.br")
+	bruno, _ := tests.Member(t, client, ws, models.RoleGuest)
+	client.ActingAs(&bruno).Get("/w/atlas/activity").AssertOK()
+
+	res := client.ActingAs(&owner).Get("/w/atlas/admin").AssertOK().
+		AssertInertia("People/Members").
+		AssertProp("pendingInvites", 1).
+		AssertProp("members.0.name", "Ana Prado").
+		AssertProp("members.0.role", models.RoleOwner).
+		AssertProp("members.1.email", bruno.Email).
+		AssertProp("members.1.messages", 0)
+
+	if seen := res.Prop[*string]("members.1.last_seen_at"); seen == nil {
+		t.Error("the member's last access wasn't recorded")
+	}
+	if link := res.Prop[string]("inviteLink"); !strings.Contains(link, "/invite/"+tests.LinkCode(t, client, ws)) {
+		t.Errorf("invite link = %q", link)
+	}
+}
+
+func TestTheAdminChangesARole(t *testing.T) {
+	client := tests.New(t)
+	owner := client.Create(factories.User)
+	ws := tests.Workspace(t, client, &owner, "Atlas")
+	bruno, member := tests.Member(t, client, ws, models.RoleMember)
+
+	client.ActingAs(&owner).From("/w/atlas/admin").Patch(memberPath(member), url.Values{"role": {"messages_only"}}).
+		AssertOK().AssertFlash("toast", bruno.Name+" agora é só mensagens")
+
+	client.AssertDatabaseHas("workspace_members", db.Values{"id": member.ID, "role": "messages_only"})
+	client.AssertDatabaseHas("audit_log", db.Values{"actor_id": owner.ID, "action": "role.changed", "target_id": member.ID})
+	client.ActingAs(&bruno).Get("/w/atlas/activity").AssertProp("role", models.RoleMessagesOnly).AssertProp("can.directory", false)
+}
+
+func TestARoleMustBeOneAnAdminMayGive(t *testing.T) {
+	client := tests.New(t)
+	owner := client.Create(factories.User)
+	ws := tests.Workspace(t, client, &owner, "Atlas")
+	_, member := tests.Member(t, client, ws, models.RoleMember)
+
+	for _, role := range []string{"owner", "chefe", ""} {
+		client.ActingAs(&owner).From("/w/atlas/admin").Patch(memberPath(member), url.Values{"role": {role}}).
+			AssertRedirectBackWithErrors("role")
+	}
+	client.AssertDatabaseHas("workspace_members", db.Values{"id": member.ID, "role": "member"})
+}
+
+func TestTheAdminSendsAPasswordResetLink(t *testing.T) {
+	client := tests.New(t)
+	emails := mailtest.New(client)
+	owner := client.Create(factories.User)
+	ws := tests.Workspace(t, client, &owner, "Atlas")
+	bruno, member := tests.Member(t, client, ws, models.RoleMember)
+
+	client.ActingAs(&owner).From("/w/atlas/admin").Post(memberPath(member)+"/password", nil).
+		AssertOK().AssertFlash("toast", "Senha de "+bruno.Name+" redefinida; link enviado por e-mail")
+
+	emails.AssertQueued(func(m mails.ResetPassword, email mail.QueuedEmail) bool {
+		return email.HasTo(bruno.Email) && strings.Contains(m.Link, "/reset-password/")
+	})
+}
+
+func TestTheAdminRemovesAMember(t *testing.T) {
+	client := tests.New(t)
+	owner := client.Create(factories.User)
+	ws := tests.Workspace(t, client, &owner, "Atlas")
+	bruno, member := tests.Member(t, client, ws, models.RoleMember)
+
+	res := client.ActingAs(&owner).From("/w/atlas/admin").Delete(memberPath(member)).
+		AssertOK().AssertFlash("toast", bruno.Name+" removido")
+
+	if listed := res.Prop[[]people.Member]("members"); len(listed) != 1 || listed[0].UserID != owner.ID {
+		t.Errorf("members = %+v, want only the owner", listed)
+	}
+
+	client.AssertDatabaseMissing("workspace_members", db.Values{"id": member.ID, "removed_at": nil})
+	client.AssertDatabaseHas("audit_log", db.Values{"actor_id": owner.ID, "action": "member.removed", "target_id": member.ID})
+	client.ActingAs(&bruno).Get("/w/atlas").AssertNotFound()
+}
+
+func TestARemovedMemberComesBackWithANewInvite(t *testing.T) {
+	client := tests.New(t)
+	emails := mailtest.New(client)
+	owner := client.Create(factories.User, func(u *models.User) { u.Email = "ana@atlas.com.br" })
+	ws := tests.Workspace(t, client, &owner, "Atlas")
+	bruno, member := tests.Member(t, client, ws, models.RoleAdmin)
+	client.ActingAs(&owner).Delete(memberPath(member)).AssertOK()
+
+	client.ActingAs(&owner).Post("/w/atlas/admin/invites", url.Values{"emails[]": {bruno.Email}}).AssertOK()
+	client.ActingAs(&bruno).Post("/invite/"+tests.LastInvite(t, emails), nil).AssertOK()
+
+	client.AssertDatabaseHas("workspace_members", db.Values{"id": member.ID, "role": "guest", "removed_at": nil})
+	client.ActingAs(&bruno).Get("/w/atlas").AssertOK()
+}
+
+func TestTheAdminInvitesByEmail(t *testing.T) {
+	client := tests.New(t)
+	emails := mailtest.New(client)
+	owner := client.Create(factories.User)
+	tests.Workspace(t, client, &owner, "Atlas")
+
+	client.ActingAs(&owner).From("/w/atlas/admin").Post("/w/atlas/admin/invites", url.Values{
+		"emails[]": {"carla@atlas.com.br", "davi@fora.com"},
+	}).AssertOK().AssertFlash("success", "2 convites enviados").AssertProp("pendingInvites", 2)
+	emails.AssertQueuedTimes[mails.Invite](2)
+
+	client.ActingAs(&owner).From("/w/atlas/admin").Post("/w/atlas/admin/invites", url.Values{"emails[]": {"eva@atlas.com.br"}}).
+		AssertFlash("success", "1 convite enviado")
+
+	client.ActingAs(&owner).From("/w/atlas/admin").Post("/w/atlas/admin/invites", url.Values{"emails[]": {"não-é-email"}}).
+		AssertRedirectBackWithErrors("emails.0")
+	emails.AssertQueuedTimes[mails.Invite](3)
+}
+
+func TestAPersonEditsTheirProfile(t *testing.T) {
+	client := tests.New(t)
+	owner := client.Create(factories.User)
+	ws := tests.Workspace(t, client, &owner, "Atlas")
+	bruno, member := tests.Member(t, client, ws, models.RoleMember)
+
+	client.ActingAs(&bruno).Get("/w/atlas/profile").AssertOK().AssertInertia("People/Profile").
+		AssertProp("profile", map[string]any{"name": bruno.Name, "email": bruno.Email, "title": "", "status": "", "avatar": ""})
+
+	client.ActingAs(&bruno).From("/w/atlas/profile").Patch("/w/atlas/profile", url.Values{
+		"name": {"  Bruno   Lima "}, "title": {"Analista de frota"}, "status": {"Em reunião"},
+		"email": {"outro@fora.com"}, "role": {"admin"}, "workspace_id": {"99"}, "user_id": {"1"},
+	}).AssertOK().AssertFlash("success", "Perfil salvo").
+		AssertProp("profile", map[string]any{"name": "Bruno Lima", "email": bruno.Email, "title": "Analista de frota", "status": "Em reunião", "avatar": ""})
+
+	client.AssertDatabaseHas("users", db.Values{"id": bruno.ID, "name": "Bruno Lima", "email": bruno.Email})
+	client.AssertDatabaseHas("workspace_members", db.Values{"id": member.ID, "role": "member", "workspace_id": ws.ID})
+	client.AssertDatabaseHas("users", db.Values{"id": owner.ID, "name": owner.Name})
+
+	client.ActingAs(&bruno).From("/w/atlas/profile").Patch("/w/atlas/profile", url.Values{"name": {"  "}}).
+		AssertRedirectBackWithErrors("name")
+}
+
+func TestTheProfileBelongsToTheWorkspace(t *testing.T) {
+	client := tests.New(t)
+	owner := client.Create(factories.User)
+	tests.Workspace(t, client, &owner, "Atlas")
+	tests.Workspace(t, client, &owner, "Feira")
+
+	client.ActingAs(&owner).Patch("/w/atlas/profile", url.Values{"name": {owner.Name}, "title": {"Diretora"}}).AssertOK()
+
+	client.ActingAs(&owner).Get("/w/feira/profile").AssertProp("profile.title", "")
+}

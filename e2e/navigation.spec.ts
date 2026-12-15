@@ -1,0 +1,67 @@
+import { expect, test } from '@playwright/test';
+import { createWorkspace, email, signUp } from './support';
+
+const pdf = Buffer.from('%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n');
+
+test('the search finds a message, a file and a person', async ({ page }) => {
+    await signUp(page, 'Helena Prado', email('helena'));
+    await createWorkspace(page, 'Rotas Norte');
+    await expect(page).toHaveURL(/\/w\/rotas-norte\/c\/\d+$/);
+
+    await page.getByRole('textbox', { name: /Mensagem em/ }).fill('As entregas de amanhã saem cedo');
+    await page.getByRole('button', { name: 'Enviar' }).click();
+    await page
+        .locator('input[type=file]')
+        .setInputFiles({ name: 'escala-semana.pdf', mimeType: 'application/pdf', buffer: pdf });
+    await expect(page.getByLabel('Remover escala-semana.pdf')).toBeVisible();
+    await expect(page.getByText(/enviando/)).toBeHidden();
+    await page.getByRole('button', { name: 'Enviar' }).click();
+    await expect(page.getByRole('log').getByRole('link', { name: 'Baixar escala-semana.pdf' })).toBeVisible();
+
+    await page.keyboard.press('Control+k');
+    const box = page.getByPlaceholder('Buscar mensagens, arquivos, canais e pessoas');
+    await box.fill('entrega');
+    const results = page.getByRole('dialog');
+    await expect(results.getByRole('option', { name: /entregas de amanhã/ })).toBeVisible();
+
+    await box.fill('escala');
+    await expect(results.getByRole('option', { name: /escala-semana\.pdf/ })).toBeVisible();
+
+    await box.fill('Helena');
+    await expect(
+        results.getByRole('group', { name: 'Pessoas' }).getByRole('option', { name: 'Helena Prado' }),
+    ).toBeVisible();
+
+    await box.fill('palavra-que-nao-existe');
+    await expect(results.getByText(/Nada encontrado/)).toBeVisible();
+});
+
+test('the workspace menu opens and takes an admin to the groups', async ({ page }) => {
+    await signUp(page, 'Paula Reis', email('paula'));
+    await createWorkspace(page, 'Base Oeste');
+    await expect(page).toHaveURL(/\/w\/base-oeste\/c\/\d+$/);
+
+    await page.getByRole('button', { name: 'Base Oeste', exact: true }).last().click();
+    await page.getByRole('menuitem', { name: 'Administração' }).click();
+    await page.getByRole('navigation', { name: 'Administração' }).getByRole('link', { name: 'Grupos' }).click();
+    await expect(page.getByRole('heading', { name: 'Grupos' })).toBeVisible();
+});
+
+test('any emoji can be searched and picked, as a reaction or in a message', async ({ page }) => {
+    await signUp(page, 'Otávio Reis', email('otavio'));
+    await createWorkspace(page, 'Docas Sul');
+
+    const composer = page.getByRole('textbox', { name: /Mensagem em/ });
+    await page.getByRole('button', { name: 'Emoji', exact: true }).click();
+    await page.getByPlaceholder('Buscar emoji').fill('cafe');
+    await page.keyboard.press('Enter');
+    await expect(composer).toHaveValue('☕');
+    await composer.press('Enter');
+
+    const row = page.getByRole('log').getByRole('article').last();
+    await row.hover();
+    await row.getByRole('button', { name: 'Reagir' }).click();
+    await page.getByRole('navigation', { name: 'Categorias' }).getByRole('button', { name: 'Bandeiras' }).click();
+    await page.getByRole('button', { name: 'bandeira: Brasil' }).click();
+    await expect(row.getByRole('button', { name: '🇧🇷 1' })).toBeVisible();
+});
