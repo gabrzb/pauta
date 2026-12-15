@@ -605,7 +605,7 @@ export function MessageRow({ m, compact, inThread }: { m: Message; compact?: boo
             </div>
 
             {!editing && act && (
-                <div className="absolute -top-3.5 right-4 hidden items-center rounded-lg border bg-popover p-0.5 shadow-sm group-focus-within:flex group-hover:flex">
+                <div className="absolute top-1 right-4 z-20 hidden items-center rounded-lg border bg-popover p-0.5 shadow-sm group-focus-within:flex group-hover:flex">
                     {s.can('react') && (
                         <IconAction label="Reagir" onClick={() => setPicker((p) => !p)}>
                             <SmilePlus />
