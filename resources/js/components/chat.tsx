@@ -39,6 +39,7 @@ import {
     X,
 } from 'lucide-react';
 import { usePanel, useWorkspace, useWorkspaceActions } from '@/lib/workspace';
+import { EmojiPicker } from '@/components/emoji';
 import { whisperTyping } from '@/lib/realtime';
 import { MAX_SIZE, formatSize, upload } from '@/lib/uploads';
 import type { Attachment, Message, User } from '@/types';
@@ -393,8 +394,6 @@ export function AttachmentCard({ a, sending, m }: { a: Attachment; sending?: boo
     );
 }
 
-const QUICK = ['👍', '✅', '👀', '🙌', '😂', '🚀'];
-
 function IconAction({ label, onClick, children }: { label: string; onClick?: () => void; children: ReactNode }) {
     return (
         <Tooltip>
@@ -413,7 +412,7 @@ export function MessageRow({ m, compact, inThread }: { m: Message; compact?: boo
     const [, setPanel] = usePanel();
     const [editing, setEditing] = useState(false);
     const [confirm, setConfirm] = useState(false);
-    const [picker, setPicker] = useState(false);
+    const [reacting, setReacting] = useState(false);
     const [menu, setMenu] = useState(false);
     const replies = s.messages.filter((r) => r.parentId === m.id);
     const mine = m.userId === s.me.id;
@@ -515,7 +514,7 @@ export function MessageRow({ m, compact, inThread }: { m: Message; compact?: boo
                         <Clock className="size-3.5" /> Na fila, sai quando a conexão voltar
                     </p>
                 )}
-                {(m.reactions.length > 0 || picker) && (
+                {m.reactions.length > 0 && (
                     <div className="mt-1 flex flex-wrap items-center gap-1.5">
                         {m.reactions.map((r) => {
                             const on = r.users.includes(s.me.id);
@@ -546,47 +545,20 @@ export function MessageRow({ m, compact, inThread }: { m: Message; compact?: boo
                             );
                         })}
                         {s.can('react') && act && (
-                            <button
-                                aria-label="Adicionar reação"
-                                onClick={() => setPicker((p) => !p)}
-                                className="flex size-6 items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+                            <EmojiPicker
+                                onPick={(e) => act.react(m.id, e)}
+                                trigger={
+                                    <button
+                                        aria-label="Adicionar reação"
+                                        className="flex size-6 items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+                                    />
+                                }
                             >
                                 <SmilePlus className="size-4" />
-                            </button>
+                            </EmojiPicker>
                         )}
                     </div>
                 )}
-                <AnimatePresence>
-                    {picker && (
-                        <motion.div
-                            initial={{ opacity: 0, y: -4 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            exit={{ opacity: 0 }}
-                            transition={fast}
-                            className="mt-1 flex w-fit gap-0.5 rounded-lg border bg-popover p-1 shadow-sm"
-                            role="group"
-                            aria-label="Escolher reação"
-                        >
-                            {QUICK.map((e) => (
-                                <button
-                                    key={e}
-                                    className="size-7 rounded hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring outline-none"
-                                    onClick={() => (act?.react(m.id, e), setPicker(false))}
-                                    aria-label={`Reagir com ${e}`}
-                                >
-                                    {e}
-                                </button>
-                            ))}
-                            <button
-                                className="size-7 rounded hover:bg-accent"
-                                onClick={() => setPicker(false)}
-                                aria-label="Fechar"
-                            >
-                                <X className="mx-auto size-3.5" />
-                            </button>
-                        </motion.div>
-                    )}
-                </AnimatePresence>
                 {!inThread && replies.length > 0 && (
                     <button
                         onClick={() => setPanel(`thread:${m.id}`)}
@@ -609,14 +581,18 @@ export function MessageRow({ m, compact, inThread }: { m: Message; compact?: boo
                 <div
                     className={cn(
                         'absolute top-1 right-4 z-20 hidden items-center rounded-lg border bg-popover p-0.5 shadow-sm group-focus-within:flex group-hover:flex',
-                        // The open menu is anchored here: hiding the bar would send it to the corner.
-                        menu && 'flex',
+                        // An open menu or picker is anchored here: hiding the bar would send it to the corner.
+                        (menu || reacting) && 'flex',
                     )}
                 >
                     {s.can('react') && (
-                        <IconAction label="Reagir" onClick={() => setPicker((p) => !p)}>
+                        <EmojiPicker
+                            onPick={(e) => act.react(m.id, e)}
+                            onOpenChange={setReacting}
+                            trigger={<Button variant="ghost" size="icon-sm" aria-label="Reagir" title="Reagir" />}
+                        >
                             <SmilePlus />
-                        </IconAction>
+                        </EmojiPicker>
                     )}
                     {!inThread && (
                         <IconAction label="Responder (Q)" onClick={() => setReplying(m)}>
@@ -816,7 +792,6 @@ export function Composer({
             ? s.members.filter((u) => u.name.toLowerCase().includes(mention.toLowerCase())).slice(0, 5)
             : [];
     const [hi, setHi] = useState(0);
-    const [emoji, setEmoji] = useState(false);
 
     const update = (v: string) => {
         setText(v);
@@ -986,20 +961,6 @@ export function Composer({
                         ))}
                     </div>
                 )}
-                {emoji && (
-                    <div className="flex w-fit gap-0.5 px-2 pb-1" role="group" aria-label="Inserir emoji">
-                        {QUICK.map((e) => (
-                            <button
-                                key={e}
-                                className="size-7 rounded outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
-                                onClick={() => (fmt(e, ''), setEmoji(false))}
-                                aria-label={`Inserir ${e}`}
-                            >
-                                {e}
-                            </button>
-                        ))}
-                    </div>
-                )}
                 <div
                     className={cn(
                         'flex items-center justify-between px-1.5 pb-1.5',
@@ -1018,9 +979,12 @@ export function Composer({
                                 <IconAction label="Mencionar" onClick={() => fmt('@', '')}>
                                     <AtSign />
                                 </IconAction>
-                                <IconAction label="Emoji" onClick={() => setEmoji((x) => !x)}>
+                                <EmojiPicker
+                                    onPick={(e) => fmt(e, '')}
+                                    trigger={<Button variant="ghost" size="icon-sm" aria-label="Emoji" title="Emoji" />}
+                                >
                                     <Smile />
-                                </IconAction>
+                                </EmojiPicker>
                             </span>
                         )}
                         <input
