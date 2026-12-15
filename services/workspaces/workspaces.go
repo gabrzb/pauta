@@ -80,6 +80,12 @@ func ForUser(ctx context.Context, userID int64) ([]models.Workspace, error) {
 		Get(ctx)
 }
 
+// Employee reports whether userID came in as an employee (Só mensagens) of
+// some workspace, even one that has since blocked or removed them.
+func Employee(ctx context.Context, userID int64) (bool, error) {
+	return model.Query[models.WorkspaceMember]().WhereEq("user_id", userID).WhereEq("role", models.RoleMessagesOnly).Exists(ctx)
+}
+
 // Membership finds the workspace slug names, and userID's membership in it.
 // It fails with a not-found error when either is missing, or the member is
 // removed, blocked or hasn't redeemed their access code yet, so a stranger can't tell a workspace exists.

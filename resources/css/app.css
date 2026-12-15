@@ -10,8 +10,22 @@
 @source inline("flex items-center justify-between gap-1 rounded-md border border-gray-200 border-gray-300 border-gray-900 bg-gray-900 hover:bg-gray-50 px-3 py-1.5 text-sm text-white text-gray-400 text-gray-700");
 
 @custom-variant dark (&:is(.dark *));
+@custom-variant comfortable (&:where([data-density="confortavel"] *));
 
 @theme inline {
+    --animate-typing: typing 1.2s ease-in-out infinite;
+    @keyframes typing {
+        0%,
+        60%,
+        100% {
+            opacity: 0.35;
+            transform: translateY(0);
+        }
+        30% {
+            opacity: 1;
+            transform: translateY(-3px);
+        }
+    }
     --font-heading: var(--font-sans);
     --font-sans: 'Inter Variable', system-ui, sans-serif;
     --font-mono: ui-monospace, 'JetBrains Mono', 'Cascadia Code', monospace;

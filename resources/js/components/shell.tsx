@@ -36,6 +36,7 @@ import {
     DropdownMenuItem,
     DropdownMenuSeparator,
     DropdownMenuTrigger,
+    DropdownMenuGroup,
     DropdownMenuLabel,
 } from '@/components/ui/dropdown-menu';
 import { Avatar, PresenceDot, fast } from '@/components/chat';
@@ -190,33 +191,37 @@ export function SidebarContent({ onSearch }: { onSearch: () => void }) {
                         <ChevronDown className="size-3.5 text-muted-foreground" />
                     </DropdownMenuTrigger>
                     <DropdownMenuContent className="w-60">
-                        <DropdownMenuLabel>{w.domain}</DropdownMenuLabel>
-                        {s.isAdmin && (
-                            <DropdownMenuItem onClick={() => router.visit(`${base}/admin`)}>
-                                <ShieldCheck />
-                                Administração
+                        <DropdownMenuGroup>
+                            <DropdownMenuLabel>{w.domain}</DropdownMenuLabel>
+                            {s.isAdmin && (
+                                <DropdownMenuItem onClick={() => router.visit(`${base}/admin`)}>
+                                    <ShieldCheck />
+                                    Administração
+                                </DropdownMenuItem>
+                            )}
+                            <DropdownMenuItem onClick={() => router.visit(`${base}/preferences`)}>
+                                <Settings />
+                                Preferências
                             </DropdownMenuItem>
-                        )}
-                        <DropdownMenuItem onClick={() => router.visit(`${base}/preferences`)}>
-                            <Settings />
-                            Preferências
-                        </DropdownMenuItem>
+                        </DropdownMenuGroup>
                         {!s.isRestricted && (
                             <>
                                 <DropdownMenuSeparator />
-                                <DropdownMenuLabel>Alternar workspace</DropdownMenuLabel>
-                                {s.workspaces
-                                    .filter((x) => x.id !== w.id)
-                                    .map((x) => (
-                                        <DropdownMenuItem key={x.id} onClick={() => router.visit(`/w/${x.id}`)}>
-                                            <ArrowLeftRight />
-                                            {x.name}
-                                        </DropdownMenuItem>
-                                    ))}
-                                <DropdownMenuItem onClick={() => router.visit('/onboarding/workspace')}>
-                                    <Plus />
-                                    Criar ou entrar em outro
-                                </DropdownMenuItem>
+                                <DropdownMenuGroup>
+                                    <DropdownMenuLabel>Alternar workspace</DropdownMenuLabel>
+                                    {s.workspaces
+                                        .filter((x) => x.id !== w.id)
+                                        .map((x) => (
+                                            <DropdownMenuItem key={x.id} onClick={() => router.visit(`/w/${x.id}`)}>
+                                                <ArrowLeftRight />
+                                                {x.name}
+                                            </DropdownMenuItem>
+                                        ))}
+                                    <DropdownMenuItem onClick={() => router.visit('/onboarding/workspace')}>
+                                        <Plus />
+                                        Criar ou entrar em outro
+                                    </DropdownMenuItem>
+                                </DropdownMenuGroup>
                             </>
                         )}
                     </DropdownMenuContent>

@@ -23,7 +23,7 @@ func TestGoogleLinksAnExistingAccountOnlyThroughAVerifiedEmail(t *testing.T) {
 	client.AssertDatabaseHas("users", db.Values{"id": user.ID, "provider_id": nil})
 
 	verified := client.NewBrowser().FakeSocial(social.Google, &social.Profile{ID: "g-1", Email: user.Email, EmailVerified: true})
-	verified.WithoutRedirects().Get("/auth/google/callback").AssertRedirect("/onboarding/workspace").AssertAuthenticatedAs(&user)
+	verified.WithoutRedirects().Get("/auth/google/callback").AssertRedirect("/home").AssertAuthenticatedAs(&user)
 	client.AssertDatabaseHas("users", db.Values{"id": user.ID, "provider": "google", "provider_id": "g-1"})
 }
 
@@ -32,7 +32,7 @@ func TestGoogleRemovesThePasswordOfAnUnverifiedAccountItTakesOver(t *testing.T) 
 	squatter := client.Create(factories.User.State(factories.Unverified))
 
 	client.FakeSocial(social.Google, &social.Profile{ID: "g-1", Email: squatter.Email, EmailVerified: true}).
-		WithoutRedirects().Get("/auth/google/callback").AssertRedirect("/onboarding/workspace")
+		WithoutRedirects().Get("/auth/google/callback").AssertRedirect("/home")
 
 	client.AssertDatabaseHas("users", db.Values{"id": squatter.ID, "password": nil})
 }

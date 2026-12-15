@@ -3,6 +3,8 @@ import { codeFor, createWorkspace, email, logIn, signUp } from './support';
 
 test('a new account creates a workspace and lands in #geral', async ({ page }) => {
     await signUp(page, 'Ana Souza', email('ana'));
+    await expect(page).toHaveURL(/\/home$/);
+    await page.getByRole('link', { name: 'Criar workspace' }).click();
     await expect(page).toHaveURL(/\/onboarding\/workspace$/);
 
     await createWorkspace(page, 'Atlas Logística');

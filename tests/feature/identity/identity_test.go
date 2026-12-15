@@ -75,7 +75,7 @@ func TestANewDeviceAsksForACodeOnlyTheFirstTime(t *testing.T) {
 
 	client.WithoutRedirects().Post("/logout", nil).AssertRedirect("/login")
 	client.WithoutRedirects().Post("/login", url.Values{"email": {user.Email}, "password": {"password"}}).
-		AssertRedirect("/onboarding/workspace").
+		AssertRedirect("/home").
 		AssertAuthenticatedAs(&user)
 	emails.AssertQueuedTimes[mails.Code](1)
 
@@ -102,7 +102,7 @@ func TestUnverifiedUsersConfirmTheirEmailWhenTheyLogIn(t *testing.T) {
 	user := client.Create(factories.User.State(factories.Unverified))
 
 	client.WithoutRedirects().Post("/login", url.Values{"email": {user.Email}, "password": {"password"}}).AssertRedirect("/verify").AssertGuest()
-	client.WithoutRedirects().Post("/verify", url.Values{"code": {tests.LastCode(t, emails)}}).AssertRedirect("/onboarding/workspace").AssertAuthenticatedAs(&user)
+	client.WithoutRedirects().Post("/verify", url.Values{"code": {tests.LastCode(t, emails)}}).AssertRedirect("/home").AssertAuthenticatedAs(&user)
 	client.AssertDatabaseMissing("users", db.Values{"id": user.ID, "email_verified_at": nil})
 }
 
@@ -173,7 +173,7 @@ func TestPeopleCanSignUpWithGoogle(t *testing.T) {
 	client := tests.New(t)
 	google := client.FakeSocial(social.Google, &social.Profile{ID: "g-1", Name: "Ana Souza", Email: "ana@empresa.com.br", EmailVerified: true})
 
-	google.WithoutRedirects().Get("/auth/google/callback").AssertRedirect("/onboarding/workspace")
+	google.WithoutRedirects().Get("/auth/google/callback").AssertRedirect("/home")
 
 	client.Get("/onboarding/workspace").AssertOK().AssertProp("auth.user.email", "ana@empresa.com.br")
 	client.AssertDatabaseHas("users", db.Values{"email": "ana@empresa.com.br", "provider": "google", "provider_id": "g-1", "password": nil})
@@ -212,7 +212,7 @@ func TestRememberMeSurvivesTheDeviceCodeStep(t *testing.T) {
 
 			// A trusted device logs in straight away, with the box as it is now.
 			client.WithoutRedirects().Post("/logout", nil)
-			res = client.WithoutRedirects().Post("/login", form).AssertRedirect("/onboarding/workspace")
+			res = client.WithoutRedirects().Post("/login", form).AssertRedirect("/home")
 			assertRemembered(t, res, remember)
 		})
 	}
@@ -229,7 +229,7 @@ func TestRememberMeSurvivesTheGoogleRoundTrip(t *testing.T) {
 			}
 
 			google.WithoutRedirects().Get(redirect).AssertRedirectContains("social.fake")
-			res := google.WithoutRedirects().Get("/auth/google/callback").AssertRedirect("/onboarding/workspace")
+			res := google.WithoutRedirects().Get("/auth/google/callback").AssertRedirect("/home")
 			assertRemembered(t, res, remember)
 		})
 	}

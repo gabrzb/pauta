@@ -7,10 +7,15 @@ import Shell from '@/components/shell';
 import AdminLayout from '@/layouts/admin-layout';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import type { Prefs } from '@/types';
 
 // Pages outside the workspace Shell.
 const standalone = (name: string) =>
-    name.startsWith('Auth/') || name === 'Workspaces/Create' || name === 'Workspaces/Invite' || name === 'Error';
+    name.startsWith('Auth/') ||
+    name === 'Workspaces/Create' ||
+    name === 'Workspaces/None' ||
+    name === 'Workspaces/Invite' ||
+    name === 'Error';
 
 // Pages of the admin area, inside the Shell and the admin menu.
 const admin = (name: string) =>
@@ -32,11 +37,22 @@ if (import.meta.env.VITE_REVERB_APP_KEY) {
     socketId.resolveUsing(() => echo().socketId());
 }
 
-// shortcut: the theme follows the system only; the person's theme preference arrives in Task 14
+// The root view paints the saved theme and density; these follow a change made on the Preferências page.
+const html = document.documentElement;
 const dark = matchMedia('(prefers-color-scheme: dark)');
-const applyTheme = () => document.documentElement.classList.toggle('dark', dark.matches);
-applyTheme();
+const applyTheme = () =>
+    html.classList.toggle(
+        'dark',
+        html.dataset.theme === 'escuro' || (html.dataset.theme === 'sistema' && dark.matches),
+    );
 dark.addEventListener('change', applyTheme);
+router.on('success', (event) => {
+    const prefs = (event.detail.page.props as { prefs?: Prefs }).prefs;
+    if (!prefs) return;
+    html.dataset.theme = prefs.theme;
+    html.dataset.density = prefs.density;
+    applyTheme();
+});
 
 void createInertiaApp({
     serverHead: true,

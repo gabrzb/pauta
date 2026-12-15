@@ -35,3 +35,14 @@ test('the search finds a message, a file and a person', async ({ page }) => {
     await box.fill('palavra-que-nao-existe');
     await expect(results.getByText(/Nada encontrado/)).toBeVisible();
 });
+
+test('the workspace menu opens and takes an admin to the groups', async ({ page }) => {
+    await signUp(page, 'Paula Reis', email('paula'));
+    await createWorkspace(page, 'Base Oeste');
+    await expect(page).toHaveURL(/\/w\/base-oeste\/c\/\d+$/);
+
+    await page.getByRole('button', { name: 'Base Oeste', exact: true }).last().click();
+    await page.getByRole('menuitem', { name: 'Administração' }).click();
+    await page.getByRole('navigation', { name: 'Administração' }).getByRole('link', { name: 'Grupos' }).click();
+    await expect(page.getByRole('heading', { name: 'Grupos' })).toBeVisible();
+});

@@ -12,6 +12,7 @@ import {
     DropdownMenu,
     DropdownMenuContent,
     DropdownMenuItem,
+    DropdownMenuGroup,
     DropdownMenuLabel,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
@@ -134,23 +135,25 @@ export default function GroupDetail({ group: g, groups, people }: Props) {
                                         Mover para outro grupo
                                     </DropdownMenuTrigger>
                                     <DropdownMenuContent>
-                                        <DropdownMenuLabel>Mover {picked.length} para…</DropdownMenuLabel>
-                                        {groups
-                                            .filter((x) => x.id !== g.id)
-                                            .map((x) => (
-                                                <DropdownMenuItem
-                                                    key={x.id}
-                                                    onClick={() =>
-                                                        router.post(
-                                                            `${path}/moves`,
-                                                            { user_ids: ids, to: Number(x.id) },
-                                                            { preserveScroll: true, onSuccess: done },
-                                                        )
-                                                    }
-                                                >
-                                                    {x.name}
-                                                </DropdownMenuItem>
-                                            ))}
+                                        <DropdownMenuGroup>
+                                            <DropdownMenuLabel>Mover {picked.length} para…</DropdownMenuLabel>
+                                            {groups
+                                                .filter((x) => x.id !== g.id)
+                                                .map((x) => (
+                                                    <DropdownMenuItem
+                                                        key={x.id}
+                                                        onClick={() =>
+                                                            router.post(
+                                                                `${path}/moves`,
+                                                                { user_ids: ids, to: Number(x.id) },
+                                                                { preserveScroll: true, onSuccess: done },
+                                                            )
+                                                        }
+                                                    >
+                                                        {x.name}
+                                                    </DropdownMenuItem>
+                                                ))}
+                                        </DropdownMenuGroup>
                                     </DropdownMenuContent>
                                 </DropdownMenu>
                             )}

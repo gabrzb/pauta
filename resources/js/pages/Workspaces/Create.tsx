@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { router, useForm } from '@inertiajs/react';
+import { Link, router, useForm } from '@inertiajs/react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowLeft, Hash } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -165,7 +165,7 @@ export default function Create() {
                     )}
                 </motion.form>
             </AnimatePresence>
-            {step > 0 && (
+            {step > 0 ? (
                 <button
                     onClick={() => setStep(step - 1)}
                     className="flex items-center gap-1 text-muted-foreground hover:text-foreground"
@@ -173,6 +173,11 @@ export default function Create() {
                     <ArrowLeft className="size-4" />
                     Voltar
                 </button>
+            ) : (
+                <Link href="/home" className="flex items-center gap-1 text-muted-foreground hover:text-foreground">
+                    <ArrowLeft className="size-4" />
+                    Agora não
+                </Link>
             )}
         </AuthLayout>
     );

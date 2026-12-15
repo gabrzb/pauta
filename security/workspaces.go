@@ -83,6 +83,11 @@ func (ResolveWorkspace) Handle(r *web.Request, next web.Next) *web.Response {
 	}
 	inertia.Share(r, "drafts", drafts)
 	inertia.Share(r, "saved", saved)
+	prefs := user.Prefs()
+	inertia.Share(r, "prefs", prefs)
+	// The root view paints the theme and density before the scripts load.
+	inertia.ViewData(r, "theme", prefs.Theme)
+	inertia.ViewData(r, "density", prefs.Density)
 
 	return next(r.WithContext(context.WithValue(r.Context(), actorKey{}, actor)))
 }

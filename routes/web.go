@@ -30,6 +30,7 @@ import (
 	"app/handlers/groupmessages"
 	"app/handlers/groupmoves"
 	"app/handlers/groups"
+	"app/handlers/home"
 	"app/handlers/invites"
 	"app/handlers/memberpasswords"
 	"app/handlers/members"
@@ -39,6 +40,7 @@ import (
 	"app/handlers/passwords"
 	"app/handlers/people"
 	"app/handlers/pins"
+	"app/handlers/preferences"
 	"app/handlers/profile"
 	"app/handlers/reactions"
 	"app/handlers/registrations"
@@ -64,7 +66,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/login/code/preview", codepreviews.Store)
 		route.Get("/login/code/password", codepasswords.Create).WithHead(head.Head{Title: "Crie sua senha"})
 		route.Post("/login/code/password", codepasswords.Store)
-		route.Inertia("/signup", "Auth/Signup").WithHead(head.Head{Title: "Criar sua conta"})
+		route.Get("/signup", registrations.Create).WithHead(head.Head{Title: "Criar sua conta"})
 		route.Post("/signup", registrations.Store).Middleware(middleware.ThrottlePerMinute(5).WithBucket("signup"))
 		route.Get("/verify", verifications.Show).WithHead(head.Head{Title: "Confira seu e-mail"})
 		route.Post("/verify", verifications.Store)
@@ -83,7 +85,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 
 	route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
 		route.Post("/logout", sessions.Destroy)
-		route.Inertia("/onboarding/workspace", "Workspaces/Create").Name("home").WithHead(head.Head{Title: "Criar workspace"})
+		route.Get("/home", home.Show).Name("home").WithHead(head.Head{Title: "Pauta"})
+		route.Inertia("/onboarding/workspace", "Workspaces/Create").WithHead(head.Head{Title: "Criar workspace"})
 		route.Post("/onboarding/workspace", workspaces.Store)
 		route.Post("/invite/{code}", memberships.Store).Middleware(middleware.ThrottlePerMinute(30).WithBucket("invite"))
 
@@ -125,6 +128,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 			route.Post("/profile/avatar", avatars.Store)
 			route.Get("/people/{user}/avatar", avatars.Show)
 			route.Inertia("/preferences", "Notifications/Preferences")
+			route.Put("/preferences", preferences.Update)
 
 			route.Prefix("/admin").Middleware(security.RequireAdmin{}).Group(func(route *routing.Router) {
 				route.Get("/", members.Index)

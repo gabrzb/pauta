@@ -187,6 +187,29 @@ export default function Show({ conversation: c, access, older = 0 }: Props) {
                     </div>
                 ) : (
                     <>
+                        {/* A fixed-height strip, so the composer doesn't jump when someone starts typing. */}
+                        <p
+                            className="flex h-5 items-center gap-1.5 px-1 text-[11px] text-muted-foreground"
+                            aria-live="polite"
+                        >
+                            {typists.length > 0 && (
+                                <>
+                                    <span className="flex gap-0.5" aria-hidden>
+                                        {[0, 200, 400].map((delay) => (
+                                            <span
+                                                key={delay}
+                                                className="size-1 rounded-full bg-muted-foreground motion-safe:animate-typing"
+                                                style={{ animationDelay: `${delay}ms` }}
+                                            />
+                                        ))}
+                                    </span>
+                                    <span>
+                                        <strong className="font-semibold text-foreground">{typists.join(', ')}</strong>{' '}
+                                        {typists.length === 1 ? 'está' : 'estão'} digitando…
+                                    </span>
+                                </>
+                            )}
+                        </p>
                         <Composer
                             key={id}
                             convId={id}
@@ -194,10 +217,6 @@ export default function Show({ conversation: c, access, older = 0 }: Props) {
                             placeholder={`Mensagem em ${label}`}
                             onSubmit={(t, f) => act?.send(id, t, undefined, f)}
                         />
-                        <p className="mt-1 text-[11px] text-muted-foreground empty:hidden" aria-live="polite">
-                            {typists.length > 0 &&
-                                `${typists.join(', ')} ${typists.length === 1 ? 'está' : 'estão'} digitando…`}
-                        </p>
                         <p className="mt-1 hidden text-[11px] text-muted-foreground md:block">
                             {s.prefs.enterSends ? 'Enter envia · Shift+Enter quebra linha' : 'Ctrl+Enter envia'} ·
                             Alt+↑↓ troca de conversa · Ctrl+K busca

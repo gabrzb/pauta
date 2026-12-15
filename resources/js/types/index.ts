@@ -97,6 +97,7 @@ export interface Prefs {
     quietFrom: string;
     quietTo: string;
     enterSends: boolean;
+    timezone?: string;
 }
 
 /** Props of the /w/{ws} pages. Each task starts sending its own; anything missing is treated as empty. */

@@ -69,13 +69,16 @@ export default function Invite() {
                 </>
             ) : (
                 <>
-                    <Button className="h-10 w-full" render={<Link href="/login" />}>
-                        Entrar para aceitar
+                    <Button
+                        className="h-10 w-full"
+                        render={<Link href={`/signup?invite=${encodeURIComponent(invite.code)}`} />}
+                    >
+                        Criar conta e aceitar
                     </Button>
                     <p className="text-xs text-muted-foreground">
-                        Ainda não tem conta?{' '}
-                        <Link href="/signup" className="font-semibold text-foreground underline">
-                            Criar conta
+                        Já tem conta?{' '}
+                        <Link href="/login" className="font-semibold text-foreground underline">
+                            Entrar para aceitar
                         </Link>
                     </p>
                 </>
