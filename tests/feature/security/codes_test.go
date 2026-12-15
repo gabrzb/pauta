@@ -94,7 +94,7 @@ func TestANewCodeInvalidatesThePreviousOne(t *testing.T) {
 	}
 
 	c.Post("/verify", url.Values{"code": {first}}).AssertInvalid("code").AssertGuest()
-	c.WithoutRedirects().Post("/verify", url.Values{"code": {second}}).AssertRedirect("/onboarding/workspace")
+	c.WithoutRedirects().Post("/verify", url.Values{"code": {second}}).AssertRedirect("/home")
 }
 
 type pendingLogin struct {

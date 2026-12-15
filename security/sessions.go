@@ -23,8 +23,8 @@ const (
 	rememberKey  = "auth.remember" // the checkbox, kept across the OAuth round-trip
 	intendedKey  = "url.intended"  // where auth.Authenticate keeps the page a guest asked for
 	deviceCookie = "pauta_device"
-	// OnboardingPath is where a login lands while the user has no workspace.
-	OnboardingPath = "/onboarding/workspace"
+	// HomePath is where a login lands while the user has no workspace.
+	HomePath = "/home"
 )
 
 // SessionEpoch logs a session out once identity.InvalidateSessions bumped the
@@ -166,7 +166,7 @@ func RedirectHome(r *web.Request, user *models.User) *web.Response {
 		return web.Fail(err)
 	}
 	if len(mine) == 0 {
-		return web.Redirect(OnboardingPath)
+		return web.Redirect(HomePath)
 	}
 
 	return web.Redirect("/w/" + mine[0].Slug)

@@ -11,7 +11,11 @@ import type { Prefs } from '@/types';
 
 // Pages outside the workspace Shell.
 const standalone = (name: string) =>
-    name.startsWith('Auth/') || name === 'Workspaces/Create' || name === 'Workspaces/Invite' || name === 'Error';
+    name.startsWith('Auth/') ||
+    name === 'Workspaces/Create' ||
+    name === 'Workspaces/None' ||
+    name === 'Workspaces/Invite' ||
+    name === 'Error';
 
 // Pages of the admin area, inside the Shell and the admin menu.
 const admin = (name: string) =>

@@ -137,7 +137,7 @@ func TestAnInviteForAnotherEmailDoesntLetASignUpIn(t *testing.T) {
 
 	guest.Post("/signup", url.Values{"name": {"Outra Pessoa"}, "email": {"outra@atlaslog.com.br"}, "password": {"segredo-forte1"}, "invite": {code}}).
 		AssertRedirect("/verify")
-	guest.Post("/verify", url.Values{"code": {tests.LastCode(t, emails)}}).AssertRedirect("/onboarding/workspace")
+	guest.Post("/verify", url.Values{"code": {tests.LastCode(t, emails)}}).AssertRedirect("/home")
 
 	client.AssertDatabaseCount("workspace_members", 1)
 }
