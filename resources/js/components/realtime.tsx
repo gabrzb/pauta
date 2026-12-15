@@ -17,7 +17,7 @@ interface Member {
 
 /** The open conversation's live updates: messages from others, and who is typing. */
 function OpenConversation({ id, me }: { id: string; me: string }) {
-    const reload = () => router.reload({ only: ['messages', 'older', 'pinned'] });
+    const reload = () => router.reload({ only: ['messages', 'older', 'newer', 'pinned'] });
     const { channel } = useEcho(`conversations.${id}`, 'ConversationChanged', reload);
 
     useEffect(() => {

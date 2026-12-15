@@ -3,7 +3,7 @@ import { router } from '@inertiajs/react';
 import { FileText, Hash, MessageSquare, SearchX, User as UserIcon } from 'lucide-react';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
-import { openDm, useWorkspace } from '@/lib/workspace';
+import { messagePath, openDm, useWorkspace } from '@/lib/workspace';
 import { cn } from '@/lib/utils';
 import { when } from '@/components/chat';
 import { formatSize } from '@/lib/uploads';
@@ -156,15 +156,7 @@ export function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChan
                                 {r.mensagens.map((m) => {
                                     const c = s.conv(m.convId);
                                     return (
-                                        <CommandItem
-                                            key={m.id}
-                                            value={m.id}
-                                            onSelect={() =>
-                                                go(
-                                                    `/w/${ws}/c/${m.convId}${m.parentId ? `?painel=thread:${m.parentId}` : ''}`,
-                                                )
-                                            }
-                                        >
+                                        <CommandItem key={m.id} value={m.id} onSelect={() => go(messagePath(ws, m))}>
                                             <MessageSquare />
                                             <span className="min-w-0 flex-1">
                                                 <span className="block truncate">

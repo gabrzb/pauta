@@ -43,3 +43,53 @@ test('a message from one tab shows up in the other without a reload, and offline
     await page.reload();
     await expect(page.getByRole('log').getByText('Chegando no pátio')).toHaveCount(1);
 });
+
+test('going back in time keeps the place, still gets new messages, and the search opens at the message', async ({
+    page,
+    context,
+}) => {
+    test.setTimeout(90_000);
+    await signUp(page, 'Bia Rocha', email('bia'));
+    await createWorkspace(page, 'Rede Sul');
+    await expect(page).toHaveURL(/\/w\/rede-sul\/c\/\d+$/);
+    const geral = new URL(page.url()).pathname;
+    const log = page.getByRole('log');
+    const composer = page.getByPlaceholder(/^Mensagem em/);
+
+    // Sent as soon as typed: the draft must not come back.
+    await composer.pressSequentially('Rota 1 saiu');
+    await composer.press('Enter');
+    await expect(log.getByText('Rota 1 saiu', { exact: true })).toBeVisible();
+    await page.waitForTimeout(1200);
+    await page.reload();
+    await expect(composer).toHaveValue('');
+
+    for (let i = 2; i <= 60; i++) await send(page, `Rota ${i} saiu`);
+    await expect(page.locator('[id^="m-local:"]')).toHaveCount(0);
+
+    await openLive(page, geral);
+    await expect(log.getByRole('article')).toHaveCount(50);
+    await log.evaluate((el) => el.scrollTo(0, 0));
+    await page.getByRole('button', { name: 'Mensagens anteriores' }).click();
+    await expect(log.getByText('Rota 1 saiu', { exact: true })).toBeAttached();
+    await expect(log.getByText('Rota 11 saiu', { exact: true })).toBeInViewport();
+
+    const other = await context.newPage();
+    await other.goto(geral);
+    await send(other, 'Chegou agora');
+    await expect(log.getByText('Chegou agora')).toBeAttached();
+    await expect(log.getByText('Rota 11 saiu', { exact: true })).toBeInViewport();
+    await send(page, 'Minha resposta');
+    await expect(log.getByText('Minha resposta')).toBeInViewport();
+    await page.reload();
+    await expect(log.getByText('Minha resposta')).toBeAttached();
+
+    await page.goto(geral);
+    await page.getByRole('button', { name: /Buscar em/ }).click();
+    await page.getByPlaceholder('Buscar mensagens, arquivos, canais e pessoas').fill('Rota 2 saiu');
+    await page
+        .getByRole('dialog')
+        .getByRole('option', { name: /Rota 2 saiu/ })
+        .click();
+    await expect(log.getByText('Rota 2 saiu', { exact: true })).toBeInViewport();
+});
