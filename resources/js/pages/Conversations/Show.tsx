@@ -44,6 +44,8 @@ export default function Show({ conversation: c, access, older = 0 }: Props) {
     const end = useRef<HTMLDivElement>(null);
     // Whether the reader is at the newest message, so a picture that loads late keeps them there.
     const atEnd = useRef(true);
+    // The message a link opened at, kept in view while pictures load until the reader scrolls.
+    const anchor = useRef<HTMLElement | null>(null);
     const id = c?.id ?? '';
     const list = s.messages.filter((m) => m.convId === id && !m.parentId);
     const pinned = list.filter((m) => m.pinned);
@@ -53,7 +55,13 @@ export default function Show({ conversation: c, access, older = 0 }: Props) {
 
     // scrollIntoView returns a Promise in recent Chromium; React would call it as the effect's cleanup.
     useEffect(() => {
-        end.current?.scrollIntoView({ block: 'end' });
+        // A copied link (#m-<id>) opens at its message instead of the newest.
+        const linked = location.hash.startsWith('#m-') && document.getElementById(location.hash.slice(1));
+        anchor.current = linked || null;
+        if (linked) {
+            linked.scrollIntoView({ block: 'center' });
+            linked.focus({ preventScroll: true });
+        } else end.current?.scrollIntoView({ block: 'end' });
     }, [list.length, id]);
 
     if (access === 'denied' || !c)
@@ -179,8 +187,11 @@ export default function Show({ conversation: c, access, older = 0 }: Props) {
                     atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
                 }}
                 onLoadCapture={() => {
-                    if (atEnd.current) end.current?.scrollIntoView({ block: 'end' });
+                    if (anchor.current) anchor.current.scrollIntoView({ block: 'center' });
+                    else if (atEnd.current) end.current?.scrollIntoView({ block: 'end' });
                 }}
+                onWheel={() => (anchor.current = null)}
+                onTouchStart={() => (anchor.current = null)}
             >
                 {older > 0 && (
                     <div className="flex justify-center pt-4">

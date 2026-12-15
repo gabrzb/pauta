@@ -414,6 +414,7 @@ export function MessageRow({ m, compact, inThread }: { m: Message; compact?: boo
     const [editing, setEditing] = useState(false);
     const [confirm, setConfirm] = useState(false);
     const [picker, setPicker] = useState(false);
+    const [menu, setMenu] = useState(false);
     const replies = s.messages.filter((r) => r.parentId === m.id);
     const mine = m.userId === s.me.id;
     const mentionsMe = m.text.includes(`@${s.me.name}`);
@@ -605,7 +606,13 @@ export function MessageRow({ m, compact, inThread }: { m: Message; compact?: boo
             </div>
 
             {!editing && act && (
-                <div className="absolute top-1 right-4 z-20 hidden items-center rounded-lg border bg-popover p-0.5 shadow-sm group-focus-within:flex group-hover:flex">
+                <div
+                    className={cn(
+                        'absolute top-1 right-4 z-20 hidden items-center rounded-lg border bg-popover p-0.5 shadow-sm group-focus-within:flex group-hover:flex',
+                        // The open menu is anchored here: hiding the bar would send it to the corner.
+                        menu && 'flex',
+                    )}
+                >
                     {s.can('react') && (
                         <IconAction label="Reagir" onClick={() => setPicker((p) => !p)}>
                             <SmilePlus />
@@ -627,7 +634,7 @@ export function MessageRow({ m, compact, inThread }: { m: Message; compact?: boo
                     >
                         {saved ? <BookmarkCheck className="text-primary" /> : <Bookmark />}
                     </IconAction>
-                    <DropdownMenu>
+                    <DropdownMenu open={menu} onOpenChange={setMenu}>
                         <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label="Mais ações" />}>
                             <MoreHorizontal />
                         </DropdownMenuTrigger>
@@ -649,7 +656,9 @@ export function MessageRow({ m, compact, inThread }: { m: Message; compact?: boo
                             )}
                             <DropdownMenuItem
                                 onClick={() =>
-                                    navigator.clipboard?.writeText(`${location.origin}/w/${s.ws}/c/${m.convId}#${m.id}`)
+                                    void navigator.clipboard
+                                        ?.writeText(`${location.origin}/w/${s.ws}/c/${m.convId}#m-${m.id}`)
+                                        .then(() => toast('Link copiado'))
                                 }
                             >
                                 <Link2 />
