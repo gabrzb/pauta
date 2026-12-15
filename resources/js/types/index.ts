@@ -52,6 +52,7 @@ export interface Conversation {
     muted?: boolean;
     archived?: boolean;
     unread?: number;
+    last?: string;
 }
 
 export interface Attachment {

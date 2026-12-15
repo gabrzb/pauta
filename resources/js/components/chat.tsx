@@ -667,9 +667,13 @@ export function Composer({
                     ))}
                 </ul>
             )}
-            <div className="relative rounded-lg border border-input bg-card focus-within:border-muted-foreground focus-within:ring-2 focus-within:ring-ring/25">
+            <div className="relative rounded-lg border border-input bg-card max-md:flex max-md:flex-wrap max-md:items-end max-md:gap-1.5 max-md:border-0 max-md:bg-transparent max-md:focus-within:ring-0 focus-within:border-muted-foreground focus-within:ring-2 focus-within:ring-ring/25">
                 {!compact && (
-                    <div className="flex gap-0.5 border-b px-1.5 py-1" role="toolbar" aria-label="Formatação">
+                    <div
+                        className="flex gap-0.5 border-b px-1.5 py-1 max-md:hidden"
+                        role="toolbar"
+                        aria-label="Formatação"
+                    >
                         <IconAction label="Negrito" onClick={() => fmt('**')}>
                             <Bold />
                         </IconAction>
@@ -737,6 +741,8 @@ export function Composer({
                     className={cn(
                         'block max-h-60 w-full resize-none bg-transparent px-3 py-2.5 text-[0.9375rem] outline-none placeholder:text-muted-foreground field-sizing-content',
                         compact && 'pr-20',
+                        !compact &&
+                            'max-md:order-2 max-md:w-auto max-md:flex-1 max-md:rounded-3xl max-md:border max-md:border-input max-md:bg-card max-md:px-4',
                     )}
                 />
                 {files.length > 0 && (
@@ -778,24 +784,25 @@ export function Composer({
                 <div
                     className={cn(
                         'flex items-center justify-between px-1.5 pb-1.5',
+                        !compact && 'max-md:contents',
                         compact && 'absolute right-1 bottom-0.5',
                     )}
                 >
-                    <div className="flex gap-0.5">
+                    <div className="flex gap-0.5 max-md:order-1 max-md:pb-1">
                         {convId && s.can('attachments') && (
                             <IconAction label="Anexar arquivo" onClick={() => fileRef.current?.click()}>
                                 <Plus />
                             </IconAction>
                         )}
                         {!compact && (
-                            <>
+                            <span className="contents max-md:hidden">
                                 <IconAction label="Mencionar" onClick={() => fmt('@', '')}>
                                     <AtSign />
                                 </IconAction>
                                 <IconAction label="Emoji" onClick={() => setEmoji((x) => !x)}>
                                     <Smile />
                                 </IconAction>
-                            </>
+                            </span>
                         )}
                         <input
                             ref={fileRef}
@@ -808,7 +815,7 @@ export function Composer({
                             }}
                         />
                     </div>
-                    <div className="flex gap-1.5">
+                    <div className="flex gap-1.5 max-md:order-3">
                         {onCancel && (
                             <Button variant="outline" size="sm" onClick={onCancel}>
                                 Cancelar
@@ -825,9 +832,15 @@ export function Composer({
                                 <SendHorizontal />
                             </Button>
                         ) : (
-                            <Button size="sm" onClick={submit} disabled={(!text.trim() && !files.length) || uploading}>
+                            <Button
+                                size="sm"
+                                className="max-md:size-11 max-md:rounded-full"
+                                aria-label={submitLabel}
+                                onClick={submit}
+                                disabled={(!text.trim() && !files.length) || uploading}
+                            >
                                 {submitLabel === 'Enviar' && <SendHorizontal />}
-                                {submitLabel}
+                                <span className={cn(submitLabel === 'Enviar' && 'max-md:sr-only')}>{submitLabel}</span>
                             </Button>
                         )}
                     </div>

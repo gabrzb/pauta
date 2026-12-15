@@ -26,6 +26,8 @@ type Summary struct {
 	CreatedAt   string                  `json:"createdAt"`
 	Muted       bool                    `json:"muted"`
 	Unread      int                     `json:"unread"`
+	// Last previews a DM's latest message, prefixed by its author in a group DM.
+	Last string `json:"last,omitempty"`
 }
 
 // Person is someone the actor shares a conversation with.
@@ -120,6 +122,11 @@ func summaries(ctx context.Context, actor *models.Actor, convs []models.Conversa
 		return nil, nil, err
 	}
 
+	last, err := lastMessages(ctx, convs)
+	if err != nil {
+		return nil, nil, err
+	}
+
 	members := map[int64][]int64{}
 	muted := map[int64]bool{}
 	var everyone []int64
@@ -163,10 +170,50 @@ func summaries(ctx context.Context, actor *models.Actor, convs []models.Conversa
 		if s.Muted {
 			s.Unread = 0
 		}
+		if m, ok := last[c.ID]; ok {
+			s.Last = m.Body
+			if c.Kind == models.KindGroupDM {
+				who := strings.Fields(nameOf[m.UserID] + " ?")[0]
+				if m.UserID == actor.UserID {
+					who = "Você"
+				}
+				s.Last = who + ": " + m.Body
+			}
+		}
 		list[i] = s
 	}
 
 	return list, everyone, nil
+}
+
+type lastMessage struct {
+	ConversationID int64
+	UserID         int64
+	Body           string
+}
+
+// lastMessages finds the latest message of each DM among convs.
+func lastMessages(ctx context.Context, convs []models.Conversation) (map[int64]lastMessage, error) {
+	var dms []int64
+	for _, c := range convs {
+		if c.Kind != models.KindChannel {
+			dms = append(dms, c.ID)
+		}
+	}
+	last := map[int64]lastMessage{}
+	if len(dms) == 0 {
+		return last, nil
+	}
+	rows, err := db.Table("messages").
+		SelectRaw("distinct on (conversation_id) conversation_id, user_id, left(body, 120) as body").
+		WhereIn("conversation_id", dms).WhereNull("parent_id").WhereNull("deleted_at").
+		OrderBy("conversation_id").OrderByDesc("id").
+		Get[lastMessage](ctx)
+	for _, r := range rows {
+		last[r.ConversationID] = r
+	}
+
+	return last, err
 }
 
 // unreadCounts counts, in each conversation, the messages after the last one

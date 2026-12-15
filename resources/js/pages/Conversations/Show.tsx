@@ -78,19 +78,24 @@ export default function Show({ conversation: c, access, older = 0 }: Props) {
                 >
                     <ArrowLeft />
                 </Button>
-                <h1 className="flex shrink-0 items-center gap-1 text-[0.95rem] font-bold">
-                    {c.kind === 'canal' ? (
-                        c.private ? (
-                            <Lock className="size-4" />
-                        ) : (
-                            <Hash className="size-4" />
-                        )
-                    ) : other ? (
-                        <PresenceDot presence={other.presence} className="mr-1" />
-                    ) : null}
-                    {c.name}
-                    {c.muted && <BellOff className="size-3.5 text-muted-foreground" aria-label="silenciado" />}
-                </h1>
+                <div className="min-w-0 shrink-0">
+                    <h1 className="flex shrink-0 items-center gap-1 text-[0.95rem] font-bold">
+                        {c.kind === 'canal' ? (
+                            c.private ? (
+                                <Lock className="size-4" />
+                            ) : (
+                                <Hash className="size-4" />
+                            )
+                        ) : other ? (
+                            <PresenceDot presence={other.presence} className="mr-1" />
+                        ) : null}
+                        {c.name}
+                        {c.muted && <BellOff className="size-3.5 text-muted-foreground" aria-label="silenciado" />}
+                    </h1>
+                    {c.kind !== 'dm' && (
+                        <p className="text-xs text-muted-foreground sm:hidden">{c.members.length} membros</p>
+                    )}
+                </div>
                 <p className="hidden min-w-0 flex-1 truncate text-muted-foreground sm:block">
                     {c.topic || other?.title || `${c.members.length} pessoas`}
                 </p>
@@ -98,6 +103,7 @@ export default function Show({ conversation: c, access, older = 0 }: Props) {
                     <Button
                         variant="outline"
                         size="sm"
+                        className="max-sm:hidden"
                         onClick={() => openPanel(`detalhes:${id}`)}
                         aria-label={`${c.members.length} membros`}
                     >
@@ -111,6 +117,7 @@ export default function Show({ conversation: c, access, older = 0 }: Props) {
                                     variant="ghost"
                                     size="icon-sm"
                                     aria-label="Fixadas"
+                                    className="max-sm:hidden"
                                     onClick={() => openPanel(`detalhes:${id}`)}
                                 />
                             }
@@ -139,7 +146,7 @@ export default function Show({ conversation: c, access, older = 0 }: Props) {
             {pinned.length > 0 && (
                 <button
                     onClick={() => openPanel(`detalhes:${id}`)}
-                    className="flex shrink-0 items-center gap-2 truncate border-b bg-muted px-4 py-1.5 text-left text-xs hover:bg-accent"
+                    className="flex shrink-0 items-center gap-2 truncate border-b bg-muted px-4 max-sm:hidden py-1.5 text-left text-xs hover:bg-accent"
                 >
                     <Pin className="size-3" />
                     <strong>
