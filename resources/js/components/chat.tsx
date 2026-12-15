@@ -14,6 +14,9 @@ import {
     Italic,
     Link2,
     List,
+    ListOrdered,
+    Plus,
+    Smile,
     MessageSquareReply,
     MoreHorizontal,
     Paperclip,
@@ -57,6 +60,10 @@ import {
 
 export const fast = { duration: 0.18, ease: [0.2, 0, 0, 1] as const };
 
+// The design's earthy tones, one per person, kept by their id.
+const AVATAR_COLORS = ['#9B6B4E', '#4E6580', '#6E5A88', '#5F6F5E', '#7A5A5E', '#7A6A4A', '#4F6B64', '#8A5A6E'];
+const avatarColor = (id: string) => AVATAR_COLORS[(Number(id) || id.length) % AVATAR_COLORS.length];
+
 export function Avatar({ user, size = 36, className }: { user: User; size?: number; className?: string }) {
     const ws = usePage().url.match(/^\/w\/([^/?#]+)/)?.[1];
     if (user.avatar && ws)
@@ -75,7 +82,7 @@ export function Avatar({ user, size = 36, className }: { user: User; size?: numb
                 'inline-flex shrink-0 items-center justify-center rounded-md font-bold text-white select-none',
                 className,
             )}
-            style={{ width: size, height: size, background: user.color, fontSize: size > 28 ? 13 : 10 }}
+            style={{ width: size, height: size, background: avatarColor(user.id), fontSize: size > 28 ? 13 : 10 }}
         >
             {user.initials}
         </span>
@@ -346,6 +353,15 @@ export function MessageRow({ m, compact, inThread }: { m: Message; compact?: boo
                                 </Tooltip>
                             );
                         })}
+                        {s.can('react') && act && (
+                            <button
+                                aria-label="Adicionar reação"
+                                onClick={() => setPicker((p) => !p)}
+                                className="flex size-6 items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+                            >
+                                <SmilePlus className="size-4" />
+                            </button>
+                        )}
                     </div>
                 )}
                 <AnimatePresence>
@@ -594,6 +610,7 @@ export function Composer({
             ? s.members.filter((u) => u.name.toLowerCase().includes(mention.toLowerCase())).slice(0, 5)
             : [];
     const [hi, setHi] = useState(0);
+    const [emoji, setEmoji] = useState(false);
 
     const update = (v: string) => {
         setText(v);
@@ -650,7 +667,7 @@ export function Composer({
                     ))}
                 </ul>
             )}
-            <div className="rounded-lg border border-input bg-card focus-within:border-muted-foreground focus-within:ring-2 focus-within:ring-ring/25">
+            <div className="relative rounded-lg border border-input bg-card focus-within:border-muted-foreground focus-within:ring-2 focus-within:ring-ring/25">
                 {!compact && (
                     <div className="flex gap-0.5 border-b px-1.5 py-1" role="toolbar" aria-label="Formatação">
                         <IconAction label="Negrito" onClick={() => fmt('**')}>
@@ -662,8 +679,14 @@ export function Composer({
                         <IconAction label="Riscado" onClick={() => fmt('~')}>
                             <Strikethrough />
                         </IconAction>
+                        <IconAction label="Link" onClick={() => fmt('https://', '')}>
+                            <Link2 />
+                        </IconAction>
                         <IconAction label="Lista" onClick={() => fmt('\n- ', '')}>
                             <List />
+                        </IconAction>
+                        <IconAction label="Lista numerada" onClick={() => fmt('\n1. ', '')}>
+                            <ListOrdered />
                         </IconAction>
                         <IconAction label="Código" onClick={() => fmt('`')}>
                             <Code />
@@ -711,7 +734,10 @@ export function Composer({
                             fmt('_');
                         }
                     }}
-                    className="block max-h-60 w-full resize-none bg-transparent px-3 py-2.5 text-[0.9375rem] outline-none placeholder:text-muted-foreground field-sizing-content"
+                    className={cn(
+                        'block max-h-60 w-full resize-none bg-transparent px-3 py-2.5 text-[0.9375rem] outline-none placeholder:text-muted-foreground field-sizing-content',
+                        compact && 'pr-20',
+                    )}
                 />
                 {files.length > 0 && (
                     <div className="flex flex-wrap gap-2 px-3 pb-2">
@@ -735,16 +761,42 @@ export function Composer({
                         ))}
                     </div>
                 )}
-                <div className="flex items-center justify-between px-1.5 pb-1.5">
+                {emoji && (
+                    <div className="flex w-fit gap-0.5 px-2 pb-1" role="group" aria-label="Inserir emoji">
+                        {QUICK.map((e) => (
+                            <button
+                                key={e}
+                                className="size-7 rounded outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+                                onClick={() => (fmt(e, ''), setEmoji(false))}
+                                aria-label={`Inserir ${e}`}
+                            >
+                                {e}
+                            </button>
+                        ))}
+                    </div>
+                )}
+                <div
+                    className={cn(
+                        'flex items-center justify-between px-1.5 pb-1.5',
+                        compact && 'absolute right-1 bottom-0.5',
+                    )}
+                >
                     <div className="flex gap-0.5">
                         {convId && s.can('attachments') && (
                             <IconAction label="Anexar arquivo" onClick={() => fileRef.current?.click()}>
-                                <Paperclip />
+                                <Plus />
                             </IconAction>
                         )}
-                        <IconAction label="Mencionar" onClick={() => fmt('@', '')}>
-                            <AtSign />
-                        </IconAction>
+                        {!compact && (
+                            <>
+                                <IconAction label="Mencionar" onClick={() => fmt('@', '')}>
+                                    <AtSign />
+                                </IconAction>
+                                <IconAction label="Emoji" onClick={() => setEmoji((x) => !x)}>
+                                    <Smile />
+                                </IconAction>
+                            </>
+                        )}
                         <input
                             ref={fileRef}
                             type="file"
@@ -762,10 +814,22 @@ export function Composer({
                                 Cancelar
                             </Button>
                         )}
-                        <Button size="sm" onClick={submit} disabled={(!text.trim() && !files.length) || uploading}>
-                            {submitLabel === 'Enviar' && <SendHorizontal />}
-                            {submitLabel}
-                        </Button>
+                        {compact ? (
+                            <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                aria-label={submitLabel}
+                                onClick={submit}
+                                disabled={(!text.trim() && !files.length) || uploading}
+                            >
+                                <SendHorizontal />
+                            </Button>
+                        ) : (
+                            <Button size="sm" onClick={submit} disabled={(!text.trim() && !files.length) || uploading}>
+                                {submitLabel === 'Enviar' && <SendHorizontal />}
+                                {submitLabel}
+                            </Button>
+                        )}
                     </div>
                 </div>
             </div>

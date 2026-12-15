@@ -60,7 +60,6 @@ const asUser = (m: Member): User => ({
     id: String(m.user_id),
     name: m.name,
     initials: initials(m.name),
-    color: '#78716C',
     title: m.title,
     email: m.email,
     presence: 'offline',

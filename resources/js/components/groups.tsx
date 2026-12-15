@@ -83,7 +83,6 @@ export const asUser = (p: Person): User => ({
     id: String(p.user_id),
     name: p.name,
     initials: initials(p.name),
-    color: '#78716C',
     title: p.title,
     email: p.email,
     presence: 'offline',

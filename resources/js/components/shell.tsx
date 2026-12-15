@@ -102,7 +102,7 @@ function Rail() {
                             <Link
                                 href="/onboarding/workspace"
                                 aria-label="Criar ou entrar em workspace"
-                                className="flex size-[38px] items-center justify-center rounded-lg border border-dashed border-muted-foreground/50 text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring outline-none"
+                                className="flex size-[38px] items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring outline-none"
                             />
                         }
                     >
@@ -254,7 +254,10 @@ export function SidebarContent({ onSearch }: { onSearch: () => void }) {
                     <span className="flex-1 text-left">
                         {s.isRestricted ? 'Buscar' : `Buscar em ${w.name.split(' ')[0]}`}
                     </span>
-                    <kbd className="font-mono text-[11px]">Ctrl K</kbd>
+                    <span className="flex gap-0.5 font-mono text-[10px] font-semibold">
+                        <kbd className="rounded border px-1">Ctrl</kbd>
+                        <kbd className="rounded border px-1">K</kbd>
+                    </span>
                 </button>
                 <Item to={`${base}/activity`} icon={Bell} label="Atividade" count={mentions} />
                 <Item to={`${base}/threads`} icon={MessagesSquare} label="Threads" />
@@ -306,21 +309,19 @@ export function SidebarContent({ onSearch }: { onSearch: () => void }) {
                     }
                 />
                 {dms.map((c) => {
-                    const other = s.user(c.members.find((m) => m !== s.me.id)!);
+                    const others = c.members.filter((m) => m !== s.me.id).map(s.user);
                     return (
                         <Item
                             key={c.id}
                             to={`${base}/c/${c.id}`}
-                            label={c.name}
+                            label={c.kind === 'grupo' ? others.map((u) => u.name.split(' ')[0]).join(', ') : c.name}
                             count={s.unread(c.id)}
                             dot={
-                                c.kind === 'grupo' ? (
-                                    <span className="flex size-4 items-center justify-center rounded bg-muted text-[9px] font-bold">
-                                        {c.members.length - 1}
-                                    </span>
-                                ) : (
-                                    <PresenceDot presence={other.presence} />
-                                )
+                                <PresenceDot
+                                    presence={
+                                        others.some((u) => u.presence === 'online') ? 'online' : others[0]?.presence
+                                    }
+                                />
                             }
                         />
                     );

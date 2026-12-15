@@ -18,6 +18,16 @@ interface Props {
 const longDate = (day?: string) =>
     day ? new Date(`${day}T12:00`).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
 
+function Kbd({ children, className }: { children: string; className?: string }) {
+    return (
+        <kbd
+            className={`rounded border bg-card px-1.5 py-px font-mono text-[10px] font-semibold text-foreground ${className ?? ''}`}
+        >
+            {children}
+        </kbd>
+    );
+}
+
 export default function Show({ conversation: c, access, older = 0 }: Props) {
     const s = useWorkspace();
     const act = useWorkspaceActions();
@@ -100,6 +110,21 @@ export default function Show({ conversation: c, access, older = 0 }: Props) {
                                 <Button
                                     variant="ghost"
                                     size="icon-sm"
+                                    aria-label="Fixadas"
+                                    onClick={() => openPanel(`detalhes:${id}`)}
+                                />
+                            }
+                        >
+                            <Pin />
+                        </TooltipTrigger>
+                        <TooltipContent>Mensagens fixadas</TooltipContent>
+                    </Tooltip>
+                    <Tooltip>
+                        <TooltipTrigger
+                            render={
+                                <Button
+                                    variant="ghost"
+                                    size="icon-sm"
                                     aria-label="Detalhes"
                                     onClick={() => openPanel(`detalhes:${id}`)}
                                 />
@@ -107,7 +132,7 @@ export default function Show({ conversation: c, access, older = 0 }: Props) {
                         >
                             <Info />
                         </TooltipTrigger>
-                        <TooltipContent>Detalhes e fixadas</TooltipContent>
+                        <TooltipContent>Detalhes do canal</TooltipContent>
                     </Tooltip>
                 </div>
             </header>
@@ -121,7 +146,7 @@ export default function Show({ conversation: c, access, older = 0 }: Props) {
                         {pinned.length} {pinned.length === 1 ? 'fixada' : 'fixadas'}
                     </strong>
                     <span className="truncate text-muted-foreground">
-                        · {pinned.map((m) => m.text.split('\n')[0].replace(/\*\*/g, '').slice(0, 48)).join('  ·  ')}
+                        · {pinned.map((m) => m.text.split(/\n|: /)[0].replace(/\*\*/g, '').slice(0, 48)).join('  ·  ')}
                     </span>
                 </button>
             )}
@@ -218,8 +243,16 @@ export default function Show({ conversation: c, access, older = 0 }: Props) {
                             onSubmit={(t, f) => act?.send(id, t, undefined, f)}
                         />
                         <p className="mt-1 hidden text-[11px] text-muted-foreground md:block">
-                            {s.prefs.enterSends ? 'Enter envia · Shift+Enter quebra linha' : 'Ctrl+Enter envia'} ·
-                            Alt+↑↓ troca de conversa · Ctrl+K busca
+                            {s.prefs.enterSends ? (
+                                <>
+                                    <Kbd>Enter</Kbd> envia <Kbd className="ml-2">Shift</Kbd> <Kbd>Enter</Kbd> quebra
+                                    linha
+                                </>
+                            ) : (
+                                <>
+                                    <Kbd>Ctrl</Kbd> <Kbd>Enter</Kbd> envia
+                                </>
+                            )}
                         </p>
                     </>
                 )}

@@ -33,7 +33,6 @@ type Person struct {
 	ID       int64  `json:"id,string"`
 	Name     string `json:"name"`
 	Initials string `json:"initials"`
-	Color    string `json:"color"`
 	Title    string `json:"title"`
 	Email    string `json:"email"`
 	Status   string `json:"status"`
@@ -208,7 +207,6 @@ func peopleByID(ctx context.Context, workspaceID int64, ids []int64) ([]Person, 
 		Get[Person](ctx)
 	for i := range people {
 		people[i].Initials = models.Initials(people[i].Name)
-		people[i].Color = "#78716C"
 		people[i].Presence = "offline"
 		people[i].Avatar = models.AvatarVersion(people[i].AvatarPath)
 	}

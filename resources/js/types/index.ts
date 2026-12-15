@@ -20,7 +20,6 @@ export interface User {
     id: string;
     name: string;
     initials: string;
-    color: string;
     title: string;
     email: string;
     role?: Role;

@@ -34,7 +34,6 @@ const fromAuthUser = (u: AuthUser | null): User => ({
     id: String(u?.id ?? ''),
     name: u?.name ?? '',
     initials: initials(u?.name ?? ''),
-    color: '#78716C',
     title: '',
     email: u?.email ?? '',
     presence: 'online',
@@ -45,7 +44,6 @@ const removedUser = (id: string): User => ({
     id,
     name: 'Pessoa removida',
     initials: '?',
-    color: '#78716C',
     title: '',
     email: '',
     presence: 'offline',
@@ -68,7 +66,13 @@ export function useWorkspace() {
     const outgoing = useOutbox()
         .filter((o) => o.ws === ws)
         .map((o) => o.msg);
-    const me = props.me ?? { ...fromAuthUser(props.auth.user), role: props.role };
+    const self = fromAuthUser(props.auth.user);
+    const me = props.me ?? {
+        ...self,
+        ...members.find((u) => u.id === self.id),
+        presence: 'online' as const,
+        role: props.role,
+    };
     const convs = props.conversations ?? [];
     const others = props.otherChannels ?? [];
     const all = [...convs, ...others];
