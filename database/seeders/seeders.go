@@ -312,20 +312,8 @@ func (w *world) messages() error {
 // employees adds the field team and their groups. Their codes land in
 // Mailpit: open one to try the first access.
 func (w *world) employees() error {
-	team := []people.NewEmployee{
-		{Name: "Roberto Nunes", EmployeeNumber: "20431", Email: "roberto.nunes@example.com"},
-		{Name: "Aline Costa", EmployeeNumber: "20311", Email: "aline.costa@example.com"},
-		{Name: "Diego Martins", EmployeeNumber: "19554", Email: "diego.martins@example.com"},
-		{Name: "Lucas Araújo", EmployeeNumber: "20902", Email: "lucas.araujo@example.com"},
-		{Name: "Patrícia Gomes", EmployeeNumber: "20955", Email: "patricia.gomes@example.com"},
-		{Name: "Thiago Santos", EmployeeNumber: "21003", Email: "thiago.santos@example.com"},
-	}
-	if _, _, err := people.AddEmployees(w.ctx, w.actors["gabriel"], 0, team); err != nil {
-		return err
-	}
-
 	owner := w.people["marcos"].ID
-	_, err := groups.Create(w.ctx, w.actors["gabriel"], groups.NewGroup{
+	drivers, err := groups.Create(w.ctx, w.actors["gabriel"], groups.NewGroup{
 		Name: "Motoristas Curitiba", Handle: "motoristas-cwb", Unit: "Curitiba", OwnerID: &owner,
 		Description: "Rotas do dia, ocorrências na estrada e trocas de escala.",
 		Profile:     models.RoleMessagesOnly, ChannelIDs: []int64{w.conv["operacoes-sul"].ID}, OwnChannel: true,
@@ -333,11 +321,35 @@ func (w *world) employees() error {
 	if err != nil {
 		return err
 	}
-	_, err = groups.Create(w.ctx, w.actors["gabriel"], groups.NewGroup{
-		Name: "Produto e Engenharia", Handle: "produto-eng", Profile: models.RoleMember,
-		UserIDs:    []int64{w.people["carla"].ID, w.people["tiago"].ID, w.people["rafael"].ID, w.people["juliana"].ID, w.people["pedro"].ID},
-		ChannelIDs: []int64{w.conv["produto"].ID},
-	})
+	if _, _, err := people.AddEmployees(w.ctx, w.actors["gabriel"], drivers.ID, []people.NewEmployee{
+		{Name: "Roberto Nunes", EmployeeNumber: "20431", Email: "roberto.nunes@example.com"},
+		{Name: "Aline Costa", EmployeeNumber: "20311", Email: "aline.costa@example.com"},
+		{Name: "Diego Martins", EmployeeNumber: "19554", Email: "diego.martins@example.com"},
+		{Name: "Lucas Araújo", EmployeeNumber: "20902", Email: "lucas.araujo@example.com"},
+	}); err != nil {
+		return err
+	}
+	// Left out of every group, for the "Pessoas sem grupo" list.
+	if _, _, err := people.AddEmployees(w.ctx, w.actors["gabriel"], 0, []people.NewEmployee{
+		{Name: "Patrícia Gomes", EmployeeNumber: "20955", Email: "patricia.gomes@example.com"},
+		{Name: "Thiago Santos", EmployeeNumber: "21003", Email: "thiago.santos@example.com"},
+	}); err != nil {
+		return err
+	}
 
-	return err
+	for _, g := range []groups.NewGroup{
+		{Name: "Atendimento N1", Handle: "atendimento", Profile: models.RoleMessagesOnly,
+			UserIDs: []int64{w.people["luana"].ID}, ChannelIDs: []int64{w.conv["suporte-clientes"].ID}},
+		{Name: "Produto e Engenharia", Handle: "produto-eng", Profile: models.RoleMember,
+			UserIDs:    []int64{w.people["carla"].ID, w.people["tiago"].ID, w.people["rafael"].ID, w.people["juliana"].ID, w.people["pedro"].ID},
+			ChannelIDs: []int64{w.conv["produto"].ID}},
+		{Name: "Liderança", Handle: "lideranca", Profile: models.RoleAdmin,
+			UserIDs: []int64{w.people["juliana"].ID, w.people["marcos"].ID}, ChannelIDs: []int64{w.conv["diretoria"].ID, w.conv["geral"].ID}},
+	} {
+		if _, err := groups.Create(w.ctx, w.actors["gabriel"], g); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }

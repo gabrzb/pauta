@@ -16,14 +16,14 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
     const base = `/w/${ws}/admin`;
     const path = url.split('?')[0].replace(/\/$/, '');
     return (
-        <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+        <div className="flex h-dvh flex-col md:flex-row">
             <nav
                 aria-label="Administração"
-                className="flex shrink-0 gap-1 overflow-x-auto border-b bg-sidebar p-2 md:w-52 md:flex-col md:overflow-visible md:border-r md:border-b-0 md:py-4"
+                className="flex shrink-0 gap-1 overflow-x-auto border-b bg-sidebar p-2 md:w-60 md:flex-col md:px-3 md:overflow-visible md:border-r md:border-b-0 md:py-4"
             >
                 <Link
                     href={`/w/${ws}`}
-                    className="hidden items-center gap-1.5 px-2.5 pb-3 text-muted-foreground hover:text-foreground md:flex"
+                    className="flex shrink-0 items-center gap-1.5 px-2.5 text-muted-foreground max-md:whitespace-nowrap md:pb-3 hover:text-foreground md:flex"
                 >
                     <ArrowLeft className="size-3.5" />
                     Voltar ao workspace
@@ -49,7 +49,9 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
                     );
                 })}
             </nav>
-            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">{children}</div>
+            <main id="conteudo" className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+                {children}
+            </main>
         </div>
     );
 }
