@@ -242,3 +242,23 @@ func TestAnArchivedChannelIsReadOnly(t *testing.T) {
 	r.client.ActingAs(&r.carla).PostJSON(msgPath(msg, "/reactions"), map[string]any{"emoji": "👍"}).AssertForbidden()
 	r.client.ActingAs(&r.carla).Get(r.convPath()).AssertProp("messages.0.id", fmt.Sprint(msg.ID))
 }
+
+func TestAReplyQuotesAMessageOfTheSameConversation(t *testing.T) {
+	r := newRoom(t)
+	r.send(&r.carla, map[string]any{"body": "Deploy hoje?"})
+	asked := last(t, r.client)
+	r.send(&r.owner, map[string]any{"body": "Sim, às 18h", "reply_to_id": asked.ID})
+
+	res := r.client.ActingAs(&r.carla).Get(r.convPath()).AssertOK()
+	res.AssertProp("messages.1.replyTo.id", fmt.Sprint(asked.ID))
+	res.AssertProp("messages.1.replyTo.userId", fmt.Sprint(r.carla.ID))
+	res.AssertProp("messages.1.replyTo.text", "Deploy hoje?")
+
+	r.client.ActingAs(&r.carla).From(r.convPath()).Delete(msgPath(asked, "")).AssertOK()
+	r.client.ActingAs(&r.carla).Get(r.convPath()).AssertProp("messages.0.replyTo.text", "")
+
+	elsewhere := tests.Channel(t, r.client, r.ws, "random", false, &r.owner, &r.carla)
+	other := tests.Message(t, r.client, elsewhere, &r.owner, nil)
+	r.client.ActingAs(&r.carla).From(r.convPath()).
+		PostJSON(r.convPath()+"/messages", map[string]any{"body": "Oi", "reply_to_id": other.ID}).AssertNotFound()
+}

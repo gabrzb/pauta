@@ -1,5 +1,6 @@
-import { Fragment, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Link, usePage } from '@inertiajs/react';
+import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
 import { toast } from 'sonner';
 import { AnimatePresence, motion } from 'motion/react';
 import {
@@ -18,6 +19,10 @@ import {
     Plus,
     Smile,
     MessageSquareReply,
+    Reply,
+    Share,
+    ZoomIn,
+    ZoomOut,
     MoreHorizontal,
     Paperclip,
     Pencil,
@@ -107,6 +112,46 @@ export function PresenceDot({ presence, className }: { presence: User['presence'
     );
 }
 
+// The message the conversation's composer answers, shared by the rows that start a reply and the composer.
+let replying: Message | null = null;
+const replyListeners = new Set<() => void>();
+export function setReplying(m: Message | null) {
+    replying = m;
+    replyListeners.forEach((l) => l());
+    if (m) requestAnimationFrame(() => document.getElementById(`c-${m.convId}`)?.focus());
+}
+export const useReplying = () =>
+    useSyncExternalStore(
+        (l) => (replyListeners.add(l), () => replyListeners.delete(l)),
+        () => replying,
+    );
+
+/** The quoted start of the message a reply answers; a click takes the reader to it. */
+export function Quote({ q, onClose }: { q: NonNullable<Message['replyTo']>; onClose?: () => void }) {
+    const s = useWorkspace();
+    const who = s.user(q.userId).name;
+    return (
+        <div className="mb-1 flex max-w-xl items-start gap-2 rounded-md border-l-[3px] border-primary bg-muted/70 px-2.5 py-1.5 text-[0.8rem]">
+            <button
+                className="min-w-0 flex-1 text-left outline-none focus-visible:underline"
+                onClick={() =>
+                    document.getElementById(`m-${q.id}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+                }
+            >
+                <span className="font-semibold">{onClose ? `Respondendo a ${who}` : who}</span>
+                <span className="line-clamp-2 text-muted-foreground">
+                    {q.text ? q.text.replace(/[`*_~]/g, '') : 'Mensagem apagada'}
+                </span>
+            </button>
+            {onClose && (
+                <button aria-label="Cancelar resposta" onClick={onClose} className="rounded p-0.5 hover:bg-accent">
+                    <X className="size-3.5" />
+                </button>
+            )}
+        </div>
+    );
+}
+
 export const hhmm = (ts: string) => new Date(ts).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 export function dayLabel(ts: string) {
     const d = new Date(ts),
@@ -181,19 +226,139 @@ export function RichText({ text }: { text: string }) {
 
 const fileIcon = { pdf: FileText, imagem: Image, planilha: FileSpreadsheet, texto: FileText };
 /** `sending` while the message isn't on the server yet: there's nothing to download. */
-export function AttachmentCard({ a, sending }: { a: Attachment; sending?: boolean }) {
+function ImageViewer({ a, m, onClose }: { a: Attachment; m: Message; onClose: () => void }) {
+    const s = useWorkspace();
+    const [zoom, setZoom] = useState(1);
+    const author = s.user(m.userId);
+    const conv = s.conv(m.convId);
+    const where = conv ? (conv.kind === 'canal' ? `#${conv.name}` : conv.name) : '';
+    const src = `/w/${s.ws}/files/${a.id}`;
+    const share = () => {
+        const url = `${location.origin}/w/${s.ws}/c/${m.convId}`;
+        if (navigator.share) navigator.share({ title: a.name, url }).catch(() => {});
+        else void navigator.clipboard?.writeText(url).then(() => toast('Link copiado'));
+    };
+    const tool =
+        'flex h-10 items-center gap-2 rounded-lg bg-white/10 px-3 text-sm font-semibold text-white outline-none hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-white/70';
+    return (
+        <DialogPrimitive.Root open onOpenChange={(o) => !o && onClose()}>
+            <DialogPrimitive.Portal>
+                <DialogPrimitive.Backdrop className="fixed inset-0 z-50 bg-stone-950/90" />
+                <DialogPrimitive.Popup className="fixed inset-0 z-50 flex flex-col text-white outline-none">
+                    <DialogPrimitive.Title className="sr-only">{a.name}</DialogPrimitive.Title>
+                    <header className="flex items-center gap-3 p-4">
+                        <DialogPrimitive.Close
+                            aria-label="Fechar"
+                            className={cn(tool, 'w-10 justify-center px-0 md:hidden')}
+                        >
+                            <X className="size-5" />
+                        </DialogPrimitive.Close>
+                        <Avatar user={author} size={40} />
+                        <div className="min-w-0 flex-1">
+                            <p className="truncate font-bold">{author.name}</p>
+                            <p className="truncate text-xs text-white/70">
+                                <span className="hidden md:inline">em </span>
+                                {where} · {when(m.ts)}
+                                <span className="hidden md:inline">
+                                    {' '}
+                                    · {a.name} · {formatSize(a.size)}
+                                </span>
+                            </p>
+                        </div>
+                        <div className="hidden items-center gap-2 md:flex">
+                            <button
+                                aria-label="Diminuir zoom"
+                                className={cn(tool, 'w-10 justify-center px-0')}
+                                onClick={() => setZoom((z) => Math.max(0.5, z - 0.25))}
+                            >
+                                <ZoomOut className="size-5" />
+                            </button>
+                            <button
+                                aria-label="Aumentar zoom"
+                                className={cn(tool, 'w-10 justify-center px-0')}
+                                onClick={() => setZoom((z) => Math.min(3, z + 0.25))}
+                            >
+                                <ZoomIn className="size-5" />
+                            </button>
+                            {!m.parentId && (
+                                <button className={tool} onClick={() => (onClose(), setReplying(m))}>
+                                    <Reply className="size-4" />
+                                    Responder
+                                </button>
+                            )}
+                            <button className={tool} onClick={share}>
+                                <Share className="size-4" />
+                                Compartilhar
+                            </button>
+                        </div>
+                        <a
+                            href={src}
+                            download={a.name}
+                            className={cn(tool, 'max-md:w-10 max-md:justify-center max-md:px-0')}
+                        >
+                            <Download className="size-4" />
+                            <span className="max-md:sr-only">Baixar</span>
+                        </a>
+                        <DialogPrimitive.Close
+                            aria-label="Fechar"
+                            className={cn(tool, 'hidden w-10 justify-center px-0 md:flex')}
+                        >
+                            <X className="size-5" />
+                        </DialogPrimitive.Close>
+                    </header>
+                    <div
+                        className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-2 md:px-16"
+                        onClick={(e) => e.target === e.currentTarget && onClose()}
+                    >
+                        <img
+                            src={src}
+                            alt={a.name}
+                            className="max-h-full max-w-full rounded-md object-contain transition-transform"
+                            style={{ transform: `scale(${zoom})` }}
+                        />
+                    </div>
+                    <footer className="flex flex-col items-center gap-3 p-4 text-sm text-white/80">
+                        1 de 1 · {Math.round(zoom * 100)}%
+                        <div className="flex gap-3 md:hidden">
+                            {!m.parentId && (
+                                <button className={tool} onClick={() => (onClose(), setReplying(m))}>
+                                    <Reply className="size-4" />
+                                    Responder
+                                </button>
+                            )}
+                            <button className={tool} onClick={share}>
+                                <Share className="size-4" />
+                                Compartilhar
+                            </button>
+                        </div>
+                    </footer>
+                </DialogPrimitive.Popup>
+            </DialogPrimitive.Portal>
+        </DialogPrimitive.Root>
+    );
+}
+
+export function AttachmentCard({ a, sending, m }: { a: Attachment; sending?: boolean; m?: Message }) {
     const { ws } = useWorkspace();
+    const [open, setOpen] = useState(false);
     const Icon = fileIcon[a.kind];
     if (a.kind === 'imagem' && !sending)
         return (
-            <figure className="mt-1.5 w-fit max-w-sm">
+            <figure className="mt-1.5 w-fit max-w-full sm:max-w-md">
+                {open && m && <ImageViewer a={a} m={m} onClose={() => setOpen(false)} />}
                 {/* The server checks access and sends the browser on to the bucket. */}
-                <a href={`/w/${ws}/files/${a.id}`} target="_blank" rel="noopener" aria-label={`Abrir ${a.name}`}>
+                <a
+                    href={`/w/${ws}/files/${a.id}`}
+                    target="_blank"
+                    rel="noopener"
+                    aria-label={`Abrir ${a.name}`}
+                    onClick={(e) => m && (e.preventDefault(), setOpen(true))}
+                >
                     <img
                         src={`/w/${ws}/files/${a.id}`}
                         alt={a.name}
                         loading="lazy"
-                        className="max-h-80 rounded-lg border bg-muted object-contain"
+                        className="max-h-80 max-w-full rounded-lg border bg-muted object-contain"
                     />
                 </a>
                 <figcaption className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -262,6 +427,7 @@ export function MessageRow({ m, compact, inThread }: { m: Message; compact?: boo
             exit={{ opacity: 0, height: 0 }}
             transition={fast}
             tabIndex={0}
+            id={`m-${m.id}`}
             aria-label={`${author.name}, ${hhmm(m.ts)}`}
             className={cn(
                 'group relative flex gap-2.5 px-4 outline-none hover:bg-accent/60 focus-visible:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset',
@@ -280,6 +446,10 @@ export function MessageRow({ m, compact, inThread }: { m: Message; compact?: boo
                     setPanel(`thread:${m.id}`);
                 }
                 if (e.key === 's') act?.toggleSave(m.id);
+                if (e.key === 'q' && !inThread) {
+                    e.preventDefault();
+                    setReplying(m);
+                }
             }}
         >
             {compact ? (
@@ -323,10 +493,13 @@ export function MessageRow({ m, compact, inThread }: { m: Message; compact?: boo
                         placeholder="Editar mensagem"
                     />
                 ) : (
-                    <RichText text={m.text} />
+                    <>
+                        {m.replyTo && <Quote q={m.replyTo} />}
+                        <RichText text={m.text} />
+                    </>
                 )}
                 {m.attachments?.map((a) => (
-                    <AttachmentCard key={a.id} a={a} sending={m.id.startsWith('local:')} />
+                    <AttachmentCard key={a.id} a={a} m={m} sending={m.id.startsWith('local:')} />
                 ))}
                 {m.status === 'erro' && act && (
                     <p className="mt-1 flex items-center gap-1.5 text-xs text-destructive" role="alert">
@@ -436,6 +609,11 @@ export function MessageRow({ m, compact, inThread }: { m: Message; compact?: boo
                     {s.can('react') && (
                         <IconAction label="Reagir" onClick={() => setPicker((p) => !p)}>
                             <SmilePlus />
+                        </IconAction>
+                    )}
+                    {!inThread && (
+                        <IconAction label="Responder (Q)" onClick={() => setReplying(m)}>
+                            <Reply />
                         </IconAction>
                     )}
                     {!inThread && (

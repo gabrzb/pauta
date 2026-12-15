@@ -79,6 +79,8 @@ export interface Message {
     attachments?: Attachment[];
     pinned?: boolean;
     parentId?: string;
+    /** The message this one answers in the conversation, outside a thread; text is empty once deleted. */
+    replyTo?: { id: string; userId: string; text: string };
     status?: 'fila' | 'erro';
 }
 

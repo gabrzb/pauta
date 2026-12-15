@@ -40,6 +40,7 @@ import {
     DropdownMenuLabel,
 } from '@/components/ui/dropdown-menu';
 import { Avatar, PresenceDot, fast } from '@/components/chat';
+import { CreateChannel } from '@/components/channels';
 import { SearchDialog } from '@/components/search';
 import { RightPanel } from '@/components/panel';
 import { Realtime } from '@/components/realtime';
@@ -297,17 +298,21 @@ export function SidebarContent({ onSearch }: { onSearch: () => void }) {
                     title="Canais"
                     note={s.isRestricted && s.myGroup ? `Definidos pelo grupo ${s.myGroup.name}` : undefined}
                     action={
-                        (s.can('browse_channels') || s.can('create_channels')) && (
-                            <Link
-                                href={`${base}/channels`}
-                                aria-label="Explorar ou criar canais"
-                                className="rounded p-0.5 hover:bg-accent hover:text-foreground"
+                        s.can('create_channels') && (
+                            <CreateChannel
+                                trigger={
+                                    <button
+                                        aria-label="Criar canal"
+                                        className="rounded p-0.5 hover:bg-accent hover:text-foreground"
+                                    />
+                                }
                             >
                                 <Plus className="size-3.5" />
-                            </Link>
+                            </CreateChannel>
                         )
                     }
                 />
+                {s.can('browse_channels') && <Item to={`${base}/channels`} icon={Compass} label="Explorar canais" />}
                 {channels.map((c) => (
                     <Item
                         key={c.id}
@@ -317,7 +322,6 @@ export function SidebarContent({ onSearch }: { onSearch: () => void }) {
                         count={c.muted ? 0 : s.unread(c.id)}
                     />
                 ))}
-                {s.can('browse_channels') && <Item to={`${base}/channels`} icon={Compass} label="Explorar canais" />}
                 <Section
                     title="Mensagens diretas"
                     action={

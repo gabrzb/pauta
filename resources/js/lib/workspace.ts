@@ -139,7 +139,13 @@ export const openDm = (ws: string, ...userIds: string[]) =>
 
 /** Actions that change data. */
 export interface WorkspaceActions {
-    send: (convId: string, text: string, parentId?: string, attachments?: Attachment[]) => void;
+    send: (
+        convId: string,
+        text: string,
+        parentId?: string,
+        attachments?: Attachment[],
+        replyTo?: Message['replyTo'],
+    ) => void;
     retry: (id: string) => void;
     edit: (id: string, text: string) => void;
     remove: (id: string) => void;
@@ -159,7 +165,7 @@ const draftTimers = new Map<string, ReturnType<typeof setTimeout>>();
 export function serverActions(ws: string, me: string, messages: Message[], saved: string[]): WorkspaceActions {
     const message = (id: string) => `/w/${ws}/messages/${id}`;
     return {
-        send: (convId, text, parentId, files) => {
+        send: (convId, text, parentId, files, replyTo) => {
             const clientId = crypto.randomUUID();
             enqueue(
                 ws,
@@ -168,6 +174,7 @@ export function serverActions(ws: string, me: string, messages: Message[], saved
                     convId,
                     userId: me,
                     parentId,
+                    replyTo,
                     ts: new Date().toISOString(),
                     text,
                     reactions: [],
@@ -177,6 +184,7 @@ export function serverActions(ws: string, me: string, messages: Message[], saved
                 {
                     body: text,
                     parent_id: parentId ? Number(parentId) : null,
+                    reply_to_id: replyTo ? Number(replyTo.id) : null,
                     client_id: clientId,
                     attachment_ids: (files ?? []).map((f) => Number(f.id)),
                 },

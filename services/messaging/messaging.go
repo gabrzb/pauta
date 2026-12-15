@@ -21,6 +21,8 @@ import (
 type Post struct {
 	Body     string
 	ParentID *int64
+	// ReplyToID quotes a message of the same conversation.
+	ReplyToID *int64
 	// ClientID makes sending idempotent: the same one twice is one message.
 	ClientID *string
 	// AttachmentIDs are the actor's uploads in the conversation the message takes.
@@ -42,6 +44,12 @@ func Send(ctx context.Context, actor *models.Actor, convID int64, p Post) (*mode
 			return nil, err
 		}
 	}
+	if p.ReplyToID != nil {
+		if _, err := model.Query[models.Message]().WhereEq("conversation_id", conv.ID).
+			WhereNull("deleted_at").Find(ctx, *p.ReplyToID); err != nil {
+			return nil, err
+		}
+	}
 	if sent, err := sentBefore(ctx, actor, p.ClientID); sent != nil || err != nil {
 		return sent, err
 	}
@@ -49,7 +57,7 @@ func Send(ctx context.Context, actor *models.Actor, convID int64, p Post) (*mode
 		return nil, err
 	}
 
-	msg := models.Message{ConversationID: conv.ID, UserID: actor.UserID, ParentID: p.ParentID, Body: p.Body, ClientID: p.ClientID}
+	msg := models.Message{ConversationID: conv.ID, UserID: actor.UserID, ParentID: p.ParentID, ReplyToID: p.ReplyToID, Body: p.Body, ClientID: p.ClientID}
 	err = db.Transaction(ctx, func(ctx context.Context) error {
 		if err := model.Create(ctx, &msg); err != nil {
 			return err

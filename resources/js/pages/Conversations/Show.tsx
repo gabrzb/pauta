@@ -3,7 +3,16 @@ import { Link, router } from '@inertiajs/react';
 import { Archive, ArrowLeft, BellOff, Hash, Info, Lock, Pin, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { Avatar, Composer, EmptyState, MessageList, PresenceDot } from '@/components/chat';
+import {
+    Avatar,
+    Composer,
+    EmptyState,
+    MessageList,
+    PresenceDot,
+    Quote,
+    setReplying,
+    useReplying,
+} from '@/components/chat';
 import { usePanel, useWorkspace, useWorkspaceActions } from '@/lib/workspace';
 import { useTypists } from '@/lib/realtime';
 import type { Conversation } from '@/types';
@@ -33,10 +42,14 @@ export default function Show({ conversation: c, access, older = 0 }: Props) {
     const act = useWorkspaceActions();
     const [, openPanel] = usePanel();
     const end = useRef<HTMLDivElement>(null);
+    // Whether the reader is at the newest message, so a picture that loads late keeps them there.
+    const atEnd = useRef(true);
     const id = c?.id ?? '';
     const list = s.messages.filter((m) => m.convId === id && !m.parentId);
     const pinned = list.filter((m) => m.pinned);
     const typists = useTypists(id);
+    const replying = useReplying();
+    const quote = replying?.convId === id ? replying : null;
 
     // scrollIntoView returns a Promise in recent Chromium; React would call it as the effect's cleanup.
     useEffect(() => {
@@ -161,6 +174,13 @@ export default function Show({ conversation: c, access, older = 0 }: Props) {
                 className="flex min-h-0 flex-1 flex-col overflow-y-auto"
                 role="log"
                 aria-label={`Mensagens em ${label}`}
+                onScroll={(e) => {
+                    const el = e.currentTarget;
+                    atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+                }}
+                onLoadCapture={() => {
+                    if (atEnd.current) end.current?.scrollIntoView({ block: 'end' });
+                }}
             >
                 {older > 0 && (
                     <div className="flex justify-center pt-4">
@@ -242,12 +262,27 @@ export default function Show({ conversation: c, access, older = 0 }: Props) {
                                 </>
                             )}
                         </p>
+                        {quote && (
+                            <Quote
+                                q={{ id: quote.id, userId: quote.userId, text: quote.text }}
+                                onClose={() => setReplying(null)}
+                            />
+                        )}
                         <Composer
                             key={id}
                             convId={id}
                             draftKey={id}
                             placeholder={`Mensagem em ${label}`}
-                            onSubmit={(t, f) => act?.send(id, t, undefined, f)}
+                            onSubmit={(t, f) => (
+                                act?.send(
+                                    id,
+                                    t,
+                                    undefined,
+                                    f,
+                                    quote ? { id: quote.id, userId: quote.userId, text: quote.text } : undefined,
+                                ),
+                                setReplying(null)
+                            )}
                         />
                         <p className="mt-1 hidden text-[11px] text-muted-foreground md:block">
                             {s.prefs.enterSends ? (
