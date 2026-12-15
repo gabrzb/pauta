@@ -27,6 +27,21 @@ test('an attachment goes to the bucket, comes back on download, and one over 25 
     expect(res.ok()).toBe(true);
     expect(await res.body()).toEqual(pdf);
 
+    // A pasted screenshot goes up too, and shows as a picture.
+    const gif = [...Buffer.from('R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==', 'base64')];
+    await page
+        .locator('textarea')
+        .first()
+        .evaluate((el, bytes) => {
+            const data = new DataTransfer();
+            data.items.add(new File([new Uint8Array(bytes)], 'print.gif', { type: 'image/gif' }));
+            el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+        }, gif);
+    await expect(page.getByLabel('Remover print.gif')).toBeVisible();
+    await expect(page.getByText(/enviando/)).toBeHidden();
+    await page.getByRole('button', { name: 'Enviar' }).click();
+    await expect(page.getByRole('log').getByRole('img', { name: 'print.gif' })).toBeVisible();
+
     await page.goto(page.url().replace(/\/c\/\d+$/, '/files'));
     await expect(page.getByRole('link', { name: 'Baixar escala.pdf' })).toBeVisible();
 });

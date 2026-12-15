@@ -184,6 +184,24 @@ const fileIcon = { pdf: FileText, imagem: Image, planilha: FileSpreadsheet, text
 export function AttachmentCard({ a, sending }: { a: Attachment; sending?: boolean }) {
     const { ws } = useWorkspace();
     const Icon = fileIcon[a.kind];
+    if (a.kind === 'imagem' && !sending)
+        return (
+            <figure className="mt-1.5 w-fit max-w-sm">
+                {/* The server checks access and sends the browser on to the bucket. */}
+                <a href={`/w/${ws}/files/${a.id}`} target="_blank" rel="noopener" aria-label={`Abrir ${a.name}`}>
+                    <img
+                        src={`/w/${ws}/files/${a.id}`}
+                        alt={a.name}
+                        loading="lazy"
+                        className="max-h-80 rounded-lg border bg-muted object-contain"
+                    />
+                </a>
+                <figcaption className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+                    <Image className="size-3.5" />
+                    {a.name} · {formatSize(a.size)}
+                </figcaption>
+            </figure>
+        );
     return (
         <div className="mt-1.5 flex w-full max-w-sm items-center gap-3 rounded-lg border bg-card p-2.5">
             <span className="flex size-9 items-center justify-center rounded-md bg-muted">
@@ -586,6 +604,7 @@ export function Composer({
     const [text, setText] = useState(draftKey ? (s.drafts[draftKey] ?? initial) : initial);
     const [files, setFiles] = useState<Pending[]>([]);
     const uploading = files.some((f) => !f.id);
+    const canAttach = !!convId && s.can('attachments');
     const add = (list: File[]) => {
         for (const f of list) {
             if (f.size > MAX_SIZE) {
@@ -667,7 +686,15 @@ export function Composer({
                     ))}
                 </ul>
             )}
-            <div className="relative rounded-lg border border-input bg-card max-md:flex max-md:flex-wrap max-md:items-end max-md:gap-1.5 max-md:border-0 max-md:bg-transparent max-md:focus-within:ring-0 focus-within:border-muted-foreground focus-within:ring-2 focus-within:ring-ring/25">
+            <div
+                onDragOver={(e) => canAttach && e.dataTransfer.types.includes('Files') && e.preventDefault()}
+                onDrop={(e) => {
+                    if (!canAttach || !e.dataTransfer.files.length) return;
+                    e.preventDefault();
+                    add([...e.dataTransfer.files]);
+                }}
+                className="relative rounded-lg border border-input bg-card max-md:flex max-md:flex-wrap max-md:items-end max-md:gap-1.5 max-md:border-0 max-md:bg-transparent max-md:focus-within:ring-0 focus-within:border-muted-foreground focus-within:ring-2 focus-within:ring-ring/25"
+            >
                 {!compact && (
                     <div
                         className="flex gap-0.5 border-b px-1.5 py-1 max-md:hidden"
@@ -711,6 +738,11 @@ export function Composer({
                     value={text}
                     placeholder={placeholder}
                     onChange={(e) => update(e.target.value)}
+                    onPaste={(e) => {
+                        if (!canAttach || !e.clipboardData.files.length) return;
+                        e.preventDefault();
+                        add([...e.clipboardData.files]);
+                    }}
                     onKeyDown={(e) => {
                         if (matches.length) {
                             if (e.key === 'ArrowDown')
@@ -789,7 +821,7 @@ export function Composer({
                     )}
                 >
                     <div className="flex gap-0.5 max-md:order-1 max-md:pb-1">
-                        {convId && s.can('attachments') && (
+                        {canAttach && (
                             <IconAction label="Anexar arquivo" onClick={() => fileRef.current?.click()}>
                                 <Plus />
                             </IconAction>

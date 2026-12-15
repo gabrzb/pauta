@@ -65,7 +65,7 @@ void createInertiaApp({
         <MotionConfig reducedMotion="user" transition={{ duration: 0.2 }}>
             <TooltipProvider delay={400}>
                 {app}
-                <Toaster position="bottom-right" duration={3000} />
+                <Toaster position="top-right" duration={3000} />
             </TooltipProvider>
         </MotionConfig>
     ),
