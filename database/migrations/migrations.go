@@ -26,4 +26,5 @@ var All = []db.Migration{
 	{Name: "2026_12_19_000000_add_search_index_to_messages_table", Run: addSearchIndexToMessagesTable},
 	{Name: "2026_12_20_000000_require_employee_emails", Run: requireEmployeeEmails},
 	{Name: "2026_12_21_000000_add_preferences_to_users_table", Run: addPreferencesToUsersTable},
+	{Name: "2026_12_22_000000_add_reply_to_to_messages_table", Run: addReplyToToMessagesTable},
 }

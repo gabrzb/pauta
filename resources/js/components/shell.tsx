@@ -40,6 +40,7 @@ import {
     DropdownMenuLabel,
 } from '@/components/ui/dropdown-menu';
 import { Avatar, PresenceDot, fast } from '@/components/chat';
+import { CreateChannel } from '@/components/channels';
 import { SearchDialog } from '@/components/search';
 import { RightPanel } from '@/components/panel';
 import { Realtime } from '@/components/realtime';
@@ -102,7 +103,7 @@ function Rail() {
                             <Link
                                 href="/onboarding/workspace"
                                 aria-label="Criar ou entrar em workspace"
-                                className="flex size-[38px] items-center justify-center rounded-lg border border-dashed border-muted-foreground/50 text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring outline-none"
+                                className="flex size-[38px] items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring outline-none"
                             />
                         }
                     >
@@ -128,6 +129,8 @@ function Item({
     count,
     bold,
     dot,
+    avatar,
+    sub,
 }: {
     to: string;
     icon?: typeof Hash;
@@ -135,6 +138,9 @@ function Item({
     count?: number;
     bold?: boolean;
     dot?: ReactNode;
+    /** On a phone, a DM shows the person and a preview instead of the dot. */
+    avatar?: ReactNode;
+    sub?: string;
 }) {
     const isActive = isCurrent(usePage().url, to);
     return (
@@ -142,7 +148,8 @@ function Item({
             href={to}
             aria-current={isActive ? 'page' : undefined}
             className={cn(
-                'relative flex h-[30px] items-center gap-2.5 rounded-md px-2.5 outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                'relative flex h-[30px] items-center gap-2.5 rounded-md px-2.5 outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:h-11 max-md:text-base',
+                avatar && 'max-md:h-13',
                 isActive
                     ? 'bg-sidebar-accent font-semibold text-primary'
                     : bold || count
@@ -157,8 +164,16 @@ function Item({
                     className="absolute top-1.5 left-0 h-[18px] w-[3px] rounded bg-primary"
                 />
             )}
-            {dot ?? (Icon && <Icon className="size-[15px] shrink-0" aria-hidden />)}
-            <span className="min-w-0 flex-1 truncate">{label}</span>
+            {avatar && <span className="md:hidden">{avatar}</span>}
+            <span className={cn('contents', avatar && 'max-md:hidden')}>
+                {dot ?? (Icon && <Icon className="size-[15px] shrink-0 max-md:size-5" aria-hidden />)}
+            </span>
+            <span className="min-w-0 flex-1 truncate">
+                {label}
+                {sub && (
+                    <span className="block truncate text-sm font-normal text-muted-foreground md:hidden">{sub}</span>
+                )}
+            </span>
             {!!count && (
                 <span
                     className="min-w-[18px] rounded-full bg-primary px-1.5 text-center text-[11px] leading-[18px] font-bold text-primary-foreground"
@@ -177,7 +192,7 @@ export function SidebarContent({ onSearch }: { onSearch: () => void }) {
     const base = `/w/${s.ws}`;
     const channels = s.convs.filter((c) => c.kind === 'canal');
     const dms = s.convs.filter((c) => c.kind !== 'canal');
-    const mentions = s.messages.filter((m) => m.text.includes(`@${s.me.name}`) && m.userId !== s.me.id).length;
+    const mentions = s.convs.reduce((n, c) => n + (c.mentions ?? 0), 0);
     return (
         <>
             <div className="flex h-13 shrink-0 items-center justify-between border-b border-sidebar-border px-3.5">
@@ -187,6 +202,12 @@ export function SidebarContent({ onSearch }: { onSearch: () => void }) {
                             <button className="flex items-center gap-1.5 rounded-md px-1 text-[0.95rem] font-bold outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring" />
                         }
                     >
+                        <span
+                            aria-hidden
+                            className="mr-1 flex size-8 items-center justify-center rounded-lg bg-primary text-xs text-primary-foreground md:hidden"
+                        >
+                            {w.initials}
+                        </span>
                         {w.name}
                         <ChevronDown className="size-3.5 text-muted-foreground" />
                     </DropdownMenuTrigger>
@@ -248,41 +269,50 @@ export function SidebarContent({ onSearch }: { onSearch: () => void }) {
             >
                 <button
                     onClick={onSearch}
-                    className="mb-2 flex h-8 items-center gap-2 rounded-md border bg-card px-2.5 text-muted-foreground outline-none hover:border-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                    className="mb-2 flex h-8 max-md:hidden items-center gap-2 rounded-md border bg-card px-2.5 text-muted-foreground outline-none hover:border-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
                 >
                     <Search className="size-3.5" />
                     <span className="flex-1 text-left">
                         {s.isRestricted ? 'Buscar' : `Buscar em ${w.name.split(' ')[0]}`}
                     </span>
-                    <kbd className="font-mono text-[11px]">Ctrl K</kbd>
+                    <span className="flex gap-0.5 font-mono text-[10px] font-semibold">
+                        <kbd className="rounded border px-1">Ctrl</kbd>
+                        <kbd className="rounded border px-1">K</kbd>
+                    </span>
                 </button>
-                <Item to={`${base}/activity`} icon={Bell} label="Atividade" count={mentions} />
-                <Item to={`${base}/threads`} icon={MessagesSquare} label="Threads" />
-                <Item
-                    to={`${base}/drafts`}
-                    icon={PencilLine}
-                    label="Rascunhos"
-                    count={0}
-                    bold={Object.keys(s.drafts).length > 0}
-                />
-                <Item to={`${base}/saved`} icon={Bookmark} label="Itens salvos" />
-                <Item to={`${base}/files`} icon={Paperclip} label="Arquivos" />
-                <Item to={`${base}/people`} icon={Users} label="Pessoas" />
+                <div className="contents max-md:hidden">
+                    <Item to={`${base}/activity`} icon={Bell} label="Atividade" count={mentions} />
+                    <Item to={`${base}/threads`} icon={MessagesSquare} label="Threads" />
+                    <Item
+                        to={`${base}/drafts`}
+                        icon={PencilLine}
+                        label="Rascunhos"
+                        count={0}
+                        bold={Object.keys(s.drafts).length > 0}
+                    />
+                    <Item to={`${base}/saved`} icon={Bookmark} label="Itens salvos" />
+                    <Item to={`${base}/files`} icon={Paperclip} label="Arquivos" />
+                    <Item to={`${base}/people`} icon={Users} label="Pessoas" />
+                </div>
                 <Section
                     title="Canais"
                     note={s.isRestricted && s.myGroup ? `Definidos pelo grupo ${s.myGroup.name}` : undefined}
                     action={
-                        (s.can('browse_channels') || s.can('create_channels')) && (
-                            <Link
-                                href={`${base}/channels`}
-                                aria-label="Explorar ou criar canais"
-                                className="rounded p-0.5 hover:bg-accent hover:text-foreground"
+                        s.can('create_channels') && (
+                            <CreateChannel
+                                trigger={
+                                    <button
+                                        aria-label="Criar canal"
+                                        className="rounded p-0.5 hover:bg-accent hover:text-foreground"
+                                    />
+                                }
                             >
                                 <Plus className="size-3.5" />
-                            </Link>
+                            </CreateChannel>
                         )
                     }
                 />
+                {s.can('browse_channels') && <Item to={`${base}/channels`} icon={Compass} label="Explorar canais" />}
                 {channels.map((c) => (
                     <Item
                         key={c.id}
@@ -292,7 +322,6 @@ export function SidebarContent({ onSearch }: { onSearch: () => void }) {
                         count={c.muted ? 0 : s.unread(c.id)}
                     />
                 ))}
-                {s.can('browse_channels') && <Item to={`${base}/channels`} icon={Compass} label="Explorar canais" />}
                 <Section
                     title="Mensagens diretas"
                     action={
@@ -306,27 +335,27 @@ export function SidebarContent({ onSearch }: { onSearch: () => void }) {
                     }
                 />
                 {dms.map((c) => {
-                    const other = s.user(c.members.find((m) => m !== s.me.id)!);
+                    const others = c.members.filter((m) => m !== s.me.id).map(s.user);
                     return (
                         <Item
                             key={c.id}
                             to={`${base}/c/${c.id}`}
-                            label={c.name}
+                            label={c.kind === 'grupo' ? others.map((u) => u.name.split(' ')[0]).join(', ') : c.name}
                             count={s.unread(c.id)}
+                            sub={c.last}
+                            avatar={<Avatar user={others[0]} size={36} />}
                             dot={
-                                c.kind === 'grupo' ? (
-                                    <span className="flex size-4 items-center justify-center rounded bg-muted text-[9px] font-bold">
-                                        {c.members.length - 1}
-                                    </span>
-                                ) : (
-                                    <PresenceDot presence={other.presence} />
-                                )
+                                <PresenceDot
+                                    presence={
+                                        others.some((u) => u.presence === 'online') ? 'online' : others[0]?.presence
+                                    }
+                                />
                             }
                         />
                     );
                 })}
             </nav>
-            <div className="flex h-13 shrink-0 items-center gap-2.5 border-t border-sidebar-border px-3">
+            <div className="flex h-13 shrink-0 items-center gap-2.5 border-t border-sidebar-border px-3 max-md:hidden">
                 <Link
                     href={`${base}/profile`}
                     className="flex min-w-0 flex-1 items-center gap-2.5 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -396,7 +425,7 @@ function Section({ title, action, note }: { title: string; action?: ReactNode; n
 function BottomNav({ onSearch }: { onSearch: () => void }) {
     const s = useWorkspace();
     const ws = s.ws;
-    const mentions = s.messages.filter((m) => m.text.includes(`@${s.me.name}`) && m.userId !== s.me.id).length;
+    const mentions = s.convs.reduce((n, c) => n + (c.mentions ?? 0), 0);
     const dmUnread = s.convs.filter((c) => c.kind !== 'canal').reduce((n, c) => n + s.unread(c.id), 0);
     const tabs = [
         {
@@ -408,6 +437,10 @@ function BottomNav({ onSearch }: { onSearch: () => void }) {
         ...(s.isRestricted ? [] : [{ to: `/w/${ws}/dms`, icon: MessageCircle, label: 'DMs', count: dmUnread }]),
         { to: `/w/${ws}/activity`, icon: Bell, label: 'Atividade', count: mentions },
     ];
+    const open = s.convs.find((c) => c.id === s.url.match(/\/c\/(\d+)/)?.[1]);
+    const current = (t: (typeof tabs)[number]) =>
+        isCurrent(s.url, t.to, t.end) ||
+        (!!open && (open.kind === 'canal' || s.isRestricted ? t.end : t.label === 'DMs'));
     const cls =
         'relative flex flex-1 flex-col items-center gap-0.5 pt-1.5 text-[11px] outline-none focus-visible:ring-2 focus-visible:ring-ring';
     return (
@@ -419,11 +452,8 @@ function BottomNav({ onSearch }: { onSearch: () => void }) {
                 <Link
                     key={t.label}
                     href={t.to}
-                    aria-current={isCurrent(s.url, t.to, t.end) ? 'page' : undefined}
-                    className={cn(
-                        cls,
-                        isCurrent(s.url, t.to, t.end) ? 'font-semibold text-primary' : 'text-muted-foreground',
-                    )}
+                    aria-current={current(t) ? 'page' : undefined}
+                    className={cn(cls, current(t) ? 'font-semibold text-primary' : 'text-muted-foreground')}
                 >
                     <t.icon className="size-5" />
                     {t.label}

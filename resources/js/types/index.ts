@@ -20,7 +20,6 @@ export interface User {
     id: string;
     name: string;
     initials: string;
-    color: string;
     title: string;
     email: string;
     role?: Role;
@@ -53,6 +52,9 @@ export interface Conversation {
     muted?: boolean;
     archived?: boolean;
     unread?: number;
+    /** Unread messages that mention me, @canal or a group of mine. */
+    mentions?: number;
+    last?: string;
 }
 
 export interface Attachment {
@@ -79,6 +81,8 @@ export interface Message {
     attachments?: Attachment[];
     pinned?: boolean;
     parentId?: string;
+    /** The message this one answers in the conversation, outside a thread; text is empty once deleted. */
+    replyTo?: { id: string; userId: string; text: string };
     status?: 'fila' | 'erro';
 }
 

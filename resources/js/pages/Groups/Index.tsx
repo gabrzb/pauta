@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, router } from '@inertiajs/react';
-import { Copy, Hash, MoreHorizontal, Pencil, Plus, Search, UserPlus, UsersRound } from 'lucide-react';
+import { Copy, Hash, Info, MoreHorizontal, Pencil, Plus, Search, UserPlus, UsersRound } from 'lucide-react';
 import { toast } from 'sonner';
 import { Avatar, EmptyState } from '@/components/chat';
 import { GroupIcon, ProfileBadge, PROFILES, asUser, type Group, type Person } from '@/components/groups';
@@ -41,8 +41,8 @@ export default function Groups({ groups, ungrouped, people }: Props) {
 
     return (
         <div className="flex-1 space-y-5 overflow-y-auto p-4 md:p-6">
-            <div className="flex flex-wrap items-end justify-between gap-3">
-                <div>
+            <div className="flex flex-wrap items-start justify-between gap-3 md:flex-nowrap">
+                <div className="min-w-0">
                     <h2 className="text-xl font-bold">Grupos</h2>
                     <p className="text-muted-foreground">
                         Agrupe pessoas por equipe, turno ou unidade. Um grupo entra nos canais dele automaticamente e
@@ -135,7 +135,7 @@ export default function Groups({ groups, ungrouped, people }: Props) {
                                         {g.channels.map((c) => (
                                             <span
                                                 key={c.id}
-                                                className="inline-flex items-center rounded border px-1.5 text-xs"
+                                                className="inline-flex items-center gap-0.5 rounded border px-2 py-0.5 text-xs"
                                             >
                                                 <Hash className="size-3" />
                                                 {c.name}
@@ -185,6 +185,18 @@ export default function Groups({ groups, ungrouped, people }: Props) {
                     </EmptyState>
                 )}
             </div>
+            {groups.length > 0 && (
+                <p className="flex flex-wrap items-center gap-x-2 text-muted-foreground">
+                    <Info className="size-4" />
+                    {new Set(groups.flatMap((g) => g.members)).size} pessoas em {groups.length}{' '}
+                    {groups.length === 1 ? 'grupo' : 'grupos'} · {loose.length} sem grupo
+                    {loose.length > 0 && (
+                        <a href="#sem-grupo" className="font-semibold text-primary hover:underline">
+                            Ver quem está sem grupo
+                        </a>
+                    )}
+                </p>
+            )}
 
             <section className="rounded-lg border bg-card" aria-labelledby="sem-grupo">
                 <header className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">

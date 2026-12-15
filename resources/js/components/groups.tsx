@@ -1,4 +1,4 @@
-import { ChevronRight, Crown, MessageSquareLock, ShieldCheck, User as UserIcon } from 'lucide-react';
+import { ChevronRight, Crown, MessageSquareLock, ShieldCheck, User as UserIcon, UsersRound } from 'lucide-react';
 import { Link } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import { ROLE_LABELS, initials } from '@/lib/workspace';
@@ -71,10 +71,10 @@ export function GroupIcon({ g, size = 32 }: { g: Group; size?: number }) {
     return (
         <span
             aria-hidden
-            className="grid shrink-0 place-items-center rounded-lg font-bold text-white"
-            style={{ background: g.color, width: size, height: size, fontSize: size * 0.38 }}
+            className="grid shrink-0 place-items-center rounded-lg text-white"
+            style={{ background: g.color, width: size, height: size }}
         >
-            {initials(g.name)}
+            <UsersRound style={{ width: size * 0.5, height: size * 0.5 }} />
         </span>
     );
 }
@@ -83,7 +83,6 @@ export const asUser = (p: Person): User => ({
     id: String(p.user_id),
     name: p.name,
     initials: initials(p.name),
-    color: '#78716C',
     title: p.title,
     email: p.email,
     presence: 'offline',

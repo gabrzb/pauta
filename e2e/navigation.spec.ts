@@ -46,3 +46,22 @@ test('the workspace menu opens and takes an admin to the groups', async ({ page 
     await page.getByRole('navigation', { name: 'Administração' }).getByRole('link', { name: 'Grupos' }).click();
     await expect(page.getByRole('heading', { name: 'Grupos' })).toBeVisible();
 });
+
+test('any emoji can be searched and picked, as a reaction or in a message', async ({ page }) => {
+    await signUp(page, 'Otávio Reis', email('otavio'));
+    await createWorkspace(page, 'Docas Sul');
+
+    const composer = page.getByRole('textbox', { name: /Mensagem em/ });
+    await page.getByRole('button', { name: 'Emoji', exact: true }).click();
+    await page.getByPlaceholder('Buscar emoji').fill('cafe');
+    await page.keyboard.press('Enter');
+    await expect(composer).toHaveValue('☕');
+    await composer.press('Enter');
+
+    const row = page.getByRole('log').getByRole('article').last();
+    await row.hover();
+    await row.getByRole('button', { name: 'Reagir' }).click();
+    await page.getByRole('navigation', { name: 'Categorias' }).getByRole('button', { name: 'Bandeiras' }).click();
+    await page.getByRole('button', { name: 'bandeira: Brasil' }).click();
+    await expect(row.getByRole('button', { name: '🇧🇷 1' })).toBeVisible();
+});

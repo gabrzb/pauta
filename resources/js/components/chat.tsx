@@ -1,5 +1,6 @@
-import { Fragment, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Link, usePage } from '@inertiajs/react';
+import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
 import { toast } from 'sonner';
 import { AnimatePresence, motion } from 'motion/react';
 import {
@@ -14,7 +15,14 @@ import {
     Italic,
     Link2,
     List,
+    ListOrdered,
+    Plus,
+    Smile,
     MessageSquareReply,
+    Reply,
+    Share,
+    ZoomIn,
+    ZoomOut,
     MoreHorizontal,
     Paperclip,
     Pencil,
@@ -31,6 +39,7 @@ import {
     X,
 } from 'lucide-react';
 import { usePanel, useWorkspace, useWorkspaceActions } from '@/lib/workspace';
+import { EmojiPicker } from '@/components/emoji';
 import { whisperTyping } from '@/lib/realtime';
 import { MAX_SIZE, formatSize, upload } from '@/lib/uploads';
 import type { Attachment, Message, User } from '@/types';
@@ -57,6 +66,10 @@ import {
 
 export const fast = { duration: 0.18, ease: [0.2, 0, 0, 1] as const };
 
+// The design's earthy tones, one per person, kept by their id.
+const AVATAR_COLORS = ['#9B6B4E', '#4E6580', '#6E5A88', '#5F6F5E', '#7A5A5E', '#7A6A4A', '#4F6B64', '#8A5A6E'];
+const avatarColor = (id: string) => AVATAR_COLORS[(Number(id) || id.length) % AVATAR_COLORS.length];
+
 export function Avatar({ user, size = 36, className }: { user: User; size?: number; className?: string }) {
     const ws = usePage().url.match(/^\/w\/([^/?#]+)/)?.[1];
     if (user.avatar && ws)
@@ -75,7 +88,7 @@ export function Avatar({ user, size = 36, className }: { user: User; size?: numb
                 'inline-flex shrink-0 items-center justify-center rounded-md font-bold text-white select-none',
                 className,
             )}
-            style={{ width: size, height: size, background: user.color, fontSize: size > 28 ? 13 : 10 }}
+            style={{ width: size, height: size, background: avatarColor(user.id), fontSize: size > 28 ? 13 : 10 }}
         >
             {user.initials}
         </span>
@@ -97,6 +110,46 @@ export function PresenceDot({ presence, className }: { presence: User['presence'
                 className,
             )}
         />
+    );
+}
+
+// The message the conversation's composer answers, shared by the rows that start a reply and the composer.
+let replying: Message | null = null;
+const replyListeners = new Set<() => void>();
+export function setReplying(m: Message | null) {
+    replying = m;
+    replyListeners.forEach((l) => l());
+    if (m) requestAnimationFrame(() => document.getElementById(`c-${m.convId}`)?.focus());
+}
+export const useReplying = () =>
+    useSyncExternalStore(
+        (l) => (replyListeners.add(l), () => replyListeners.delete(l)),
+        () => replying,
+    );
+
+/** The quoted start of the message a reply answers; a click takes the reader to it. */
+export function Quote({ q, onClose }: { q: NonNullable<Message['replyTo']>; onClose?: () => void }) {
+    const s = useWorkspace();
+    const who = s.user(q.userId).name;
+    return (
+        <div className="mb-1 flex max-w-xl items-start gap-2 rounded-md border-l-[3px] border-primary bg-muted/70 px-2.5 py-1.5 text-[0.8rem]">
+            <button
+                className="min-w-0 flex-1 text-left outline-none focus-visible:underline"
+                onClick={() =>
+                    document.getElementById(`m-${q.id}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+                }
+            >
+                <span className="font-semibold">{onClose ? `Respondendo a ${who}` : who}</span>
+                <span className="line-clamp-2 text-muted-foreground">
+                    {q.text ? q.text.replace(/[`*_~]/g, '') : 'Mensagem apagada'}
+                </span>
+            </button>
+            {onClose && (
+                <button aria-label="Cancelar resposta" onClick={onClose} className="rounded p-0.5 hover:bg-accent">
+                    <X className="size-3.5" />
+                </button>
+            )}
+        </div>
     );
 }
 
@@ -174,9 +227,147 @@ export function RichText({ text }: { text: string }) {
 
 const fileIcon = { pdf: FileText, imagem: Image, planilha: FileSpreadsheet, texto: FileText };
 /** `sending` while the message isn't on the server yet: there's nothing to download. */
-export function AttachmentCard({ a, sending }: { a: Attachment; sending?: boolean }) {
+function ImageViewer({ a, m, onClose }: { a: Attachment; m: Message; onClose: () => void }) {
+    const s = useWorkspace();
+    const [zoom, setZoom] = useState(1);
+    const author = s.user(m.userId);
+    const conv = s.conv(m.convId);
+    const where = conv ? (conv.kind === 'canal' ? `#${conv.name}` : conv.name) : '';
+    const src = `/w/${s.ws}/files/${a.id}`;
+    const share = () => {
+        const url = `${location.origin}/w/${s.ws}/c/${m.convId}`;
+        if (navigator.share) navigator.share({ title: a.name, url }).catch(() => {});
+        else void navigator.clipboard?.writeText(url).then(() => toast('Link copiado'));
+    };
+    const tool =
+        'flex h-10 items-center gap-2 rounded-lg bg-white/10 px-3 text-sm font-semibold text-white outline-none hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-white/70';
+    return (
+        <DialogPrimitive.Root open onOpenChange={(o) => !o && onClose()}>
+            <DialogPrimitive.Portal>
+                <DialogPrimitive.Backdrop className="fixed inset-0 z-50 bg-stone-950/90" />
+                <DialogPrimitive.Popup className="fixed inset-0 z-50 flex flex-col text-white outline-none">
+                    <DialogPrimitive.Title className="sr-only">{a.name}</DialogPrimitive.Title>
+                    <header className="flex items-center gap-3 p-4">
+                        <DialogPrimitive.Close
+                            aria-label="Fechar"
+                            className={cn(tool, 'w-10 justify-center px-0 md:hidden')}
+                        >
+                            <X className="size-5" />
+                        </DialogPrimitive.Close>
+                        <Avatar user={author} size={40} />
+                        <div className="min-w-0 flex-1">
+                            <p className="truncate font-bold">{author.name}</p>
+                            <p className="truncate text-xs text-white/70">
+                                <span className="hidden md:inline">em </span>
+                                {where} · {when(m.ts)}
+                                <span className="hidden md:inline">
+                                    {' '}
+                                    · {a.name} · {formatSize(a.size)}
+                                </span>
+                            </p>
+                        </div>
+                        <div className="hidden items-center gap-2 md:flex">
+                            <button
+                                aria-label="Diminuir zoom"
+                                className={cn(tool, 'w-10 justify-center px-0')}
+                                onClick={() => setZoom((z) => Math.max(0.5, z - 0.25))}
+                            >
+                                <ZoomOut className="size-5" />
+                            </button>
+                            <button
+                                aria-label="Aumentar zoom"
+                                className={cn(tool, 'w-10 justify-center px-0')}
+                                onClick={() => setZoom((z) => Math.min(3, z + 0.25))}
+                            >
+                                <ZoomIn className="size-5" />
+                            </button>
+                            {!m.parentId && (
+                                <button className={tool} onClick={() => (onClose(), setReplying(m))}>
+                                    <Reply className="size-4" />
+                                    Responder
+                                </button>
+                            )}
+                            <button className={tool} onClick={share}>
+                                <Share className="size-4" />
+                                Compartilhar
+                            </button>
+                        </div>
+                        <a
+                            href={src}
+                            download={a.name}
+                            className={cn(tool, 'max-md:w-10 max-md:justify-center max-md:px-0')}
+                        >
+                            <Download className="size-4" />
+                            <span className="max-md:sr-only">Baixar</span>
+                        </a>
+                        <DialogPrimitive.Close
+                            aria-label="Fechar"
+                            className={cn(tool, 'hidden w-10 justify-center px-0 md:flex')}
+                        >
+                            <X className="size-5" />
+                        </DialogPrimitive.Close>
+                    </header>
+                    <div
+                        className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-2 md:px-16"
+                        onClick={(e) => e.target === e.currentTarget && onClose()}
+                    >
+                        <img
+                            src={src}
+                            alt={a.name}
+                            className="max-h-full max-w-full rounded-md object-contain transition-transform"
+                            style={{ transform: `scale(${zoom})` }}
+                        />
+                    </div>
+                    <footer className="flex flex-col items-center gap-3 p-4 text-sm text-white/80">
+                        1 de 1 · {Math.round(zoom * 100)}%
+                        <div className="flex gap-3 md:hidden">
+                            {!m.parentId && (
+                                <button className={tool} onClick={() => (onClose(), setReplying(m))}>
+                                    <Reply className="size-4" />
+                                    Responder
+                                </button>
+                            )}
+                            <button className={tool} onClick={share}>
+                                <Share className="size-4" />
+                                Compartilhar
+                            </button>
+                        </div>
+                    </footer>
+                </DialogPrimitive.Popup>
+            </DialogPrimitive.Portal>
+        </DialogPrimitive.Root>
+    );
+}
+
+export function AttachmentCard({ a, sending, m }: { a: Attachment; sending?: boolean; m?: Message }) {
     const { ws } = useWorkspace();
+    const [open, setOpen] = useState(false);
     const Icon = fileIcon[a.kind];
+    if (a.kind === 'imagem' && !sending)
+        return (
+            <figure className="mt-1.5 w-fit max-w-full sm:max-w-md">
+                {open && m && <ImageViewer a={a} m={m} onClose={() => setOpen(false)} />}
+                {/* The server checks access and sends the browser on to the bucket. */}
+                <a
+                    href={`/w/${ws}/files/${a.id}`}
+                    target="_blank"
+                    rel="noopener"
+                    aria-label={`Abrir ${a.name}`}
+                    onClick={(e) => m && (e.preventDefault(), setOpen(true))}
+                >
+                    <img
+                        src={`/w/${ws}/files/${a.id}`}
+                        alt={a.name}
+                        loading="lazy"
+                        className="max-h-80 max-w-full rounded-lg border bg-muted object-contain"
+                    />
+                </a>
+                <figcaption className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+                    <Image className="size-3.5" />
+                    {a.name} · {formatSize(a.size)}
+                </figcaption>
+            </figure>
+        );
     return (
         <div className="mt-1.5 flex w-full max-w-sm items-center gap-3 rounded-lg border bg-card p-2.5">
             <span className="flex size-9 items-center justify-center rounded-md bg-muted">
@@ -203,8 +394,6 @@ export function AttachmentCard({ a, sending }: { a: Attachment; sending?: boolea
     );
 }
 
-const QUICK = ['👍', '✅', '👀', '🙌', '😂', '🚀'];
-
 function IconAction({ label, onClick, children }: { label: string; onClick?: () => void; children: ReactNode }) {
     return (
         <Tooltip>
@@ -223,7 +412,8 @@ export function MessageRow({ m, compact, inThread }: { m: Message; compact?: boo
     const [, setPanel] = usePanel();
     const [editing, setEditing] = useState(false);
     const [confirm, setConfirm] = useState(false);
-    const [picker, setPicker] = useState(false);
+    const [reacting, setReacting] = useState(false);
+    const [menu, setMenu] = useState(false);
     const replies = s.messages.filter((r) => r.parentId === m.id);
     const mine = m.userId === s.me.id;
     const mentionsMe = m.text.includes(`@${s.me.name}`);
@@ -237,6 +427,7 @@ export function MessageRow({ m, compact, inThread }: { m: Message; compact?: boo
             exit={{ opacity: 0, height: 0 }}
             transition={fast}
             tabIndex={0}
+            id={`m-${m.id}`}
             aria-label={`${author.name}, ${hhmm(m.ts)}`}
             className={cn(
                 'group relative flex gap-2.5 px-4 outline-none hover:bg-accent/60 focus-visible:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset',
@@ -255,6 +446,10 @@ export function MessageRow({ m, compact, inThread }: { m: Message; compact?: boo
                     setPanel(`thread:${m.id}`);
                 }
                 if (e.key === 's') act?.toggleSave(m.id);
+                if (e.key === 'q' && !inThread) {
+                    e.preventDefault();
+                    setReplying(m);
+                }
             }}
         >
             {compact ? (
@@ -298,10 +493,13 @@ export function MessageRow({ m, compact, inThread }: { m: Message; compact?: boo
                         placeholder="Editar mensagem"
                     />
                 ) : (
-                    <RichText text={m.text} />
+                    <>
+                        {m.replyTo && <Quote q={m.replyTo} />}
+                        <RichText text={m.text} />
+                    </>
                 )}
                 {m.attachments?.map((a) => (
-                    <AttachmentCard key={a.id} a={a} sending={m.id.startsWith('local:')} />
+                    <AttachmentCard key={a.id} a={a} m={m} sending={m.id.startsWith('local:')} />
                 ))}
                 {m.status === 'erro' && act && (
                     <p className="mt-1 flex items-center gap-1.5 text-xs text-destructive" role="alert">
@@ -316,7 +514,7 @@ export function MessageRow({ m, compact, inThread }: { m: Message; compact?: boo
                         <Clock className="size-3.5" /> Na fila, sai quando a conexão voltar
                     </p>
                 )}
-                {(m.reactions.length > 0 || picker) && (
+                {m.reactions.length > 0 && (
                     <div className="mt-1 flex flex-wrap items-center gap-1.5">
                         {m.reactions.map((r) => {
                             const on = r.users.includes(s.me.id);
@@ -346,39 +544,21 @@ export function MessageRow({ m, compact, inThread }: { m: Message; compact?: boo
                                 </Tooltip>
                             );
                         })}
+                        {s.can('react') && act && (
+                            <EmojiPicker
+                                onPick={(e) => act.react(m.id, e)}
+                                trigger={
+                                    <button
+                                        aria-label="Adicionar reação"
+                                        className="flex size-6 items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+                                    />
+                                }
+                            >
+                                <SmilePlus className="size-4" />
+                            </EmojiPicker>
+                        )}
                     </div>
                 )}
-                <AnimatePresence>
-                    {picker && (
-                        <motion.div
-                            initial={{ opacity: 0, y: -4 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            exit={{ opacity: 0 }}
-                            transition={fast}
-                            className="mt-1 flex w-fit gap-0.5 rounded-lg border bg-popover p-1 shadow-sm"
-                            role="group"
-                            aria-label="Escolher reação"
-                        >
-                            {QUICK.map((e) => (
-                                <button
-                                    key={e}
-                                    className="size-7 rounded hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring outline-none"
-                                    onClick={() => (act?.react(m.id, e), setPicker(false))}
-                                    aria-label={`Reagir com ${e}`}
-                                >
-                                    {e}
-                                </button>
-                            ))}
-                            <button
-                                className="size-7 rounded hover:bg-accent"
-                                onClick={() => setPicker(false)}
-                                aria-label="Fechar"
-                            >
-                                <X className="mx-auto size-3.5" />
-                            </button>
-                        </motion.div>
-                    )}
-                </AnimatePresence>
                 {!inThread && replies.length > 0 && (
                     <button
                         onClick={() => setPanel(`thread:${m.id}`)}
@@ -398,10 +578,25 @@ export function MessageRow({ m, compact, inThread }: { m: Message; compact?: boo
             </div>
 
             {!editing && act && (
-                <div className="absolute -top-3.5 right-4 hidden items-center rounded-lg border bg-popover p-0.5 shadow-sm group-focus-within:flex group-hover:flex">
+                <div
+                    className={cn(
+                        'absolute top-1 right-4 z-20 hidden items-center rounded-lg border bg-popover p-0.5 shadow-sm group-focus-within:flex group-hover:flex',
+                        // An open menu or picker is anchored here: hiding the bar would send it to the corner.
+                        (menu || reacting) && 'flex',
+                    )}
+                >
                     {s.can('react') && (
-                        <IconAction label="Reagir" onClick={() => setPicker((p) => !p)}>
+                        <EmojiPicker
+                            onPick={(e) => act.react(m.id, e)}
+                            onOpenChange={setReacting}
+                            trigger={<Button variant="ghost" size="icon-sm" aria-label="Reagir" title="Reagir" />}
+                        >
                             <SmilePlus />
+                        </EmojiPicker>
+                    )}
+                    {!inThread && (
+                        <IconAction label="Responder (Q)" onClick={() => setReplying(m)}>
+                            <Reply />
                         </IconAction>
                     )}
                     {!inThread && (
@@ -415,7 +610,7 @@ export function MessageRow({ m, compact, inThread }: { m: Message; compact?: boo
                     >
                         {saved ? <BookmarkCheck className="text-primary" /> : <Bookmark />}
                     </IconAction>
-                    <DropdownMenu>
+                    <DropdownMenu open={menu} onOpenChange={setMenu}>
                         <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label="Mais ações" />}>
                             <MoreHorizontal />
                         </DropdownMenuTrigger>
@@ -437,7 +632,9 @@ export function MessageRow({ m, compact, inThread }: { m: Message; compact?: boo
                             )}
                             <DropdownMenuItem
                                 onClick={() =>
-                                    navigator.clipboard?.writeText(`${location.origin}/w/${s.ws}/c/${m.convId}#${m.id}`)
+                                    void navigator.clipboard
+                                        ?.writeText(`${location.origin}/w/${s.ws}/c/${m.convId}#m-${m.id}`)
+                                        .then(() => toast('Link copiado'))
                                 }
                             >
                                 <Link2 />
@@ -570,6 +767,7 @@ export function Composer({
     const [text, setText] = useState(draftKey ? (s.drafts[draftKey] ?? initial) : initial);
     const [files, setFiles] = useState<Pending[]>([]);
     const uploading = files.some((f) => !f.id);
+    const canAttach = !!convId && s.can('attachments');
     const add = (list: File[]) => {
         for (const f of list) {
             if (f.size > MAX_SIZE) {
@@ -650,9 +848,21 @@ export function Composer({
                     ))}
                 </ul>
             )}
-            <div className="rounded-lg border border-input bg-card focus-within:border-muted-foreground focus-within:ring-2 focus-within:ring-ring/25">
+            <div
+                onDragOver={(e) => canAttach && e.dataTransfer.types.includes('Files') && e.preventDefault()}
+                onDrop={(e) => {
+                    if (!canAttach || !e.dataTransfer.files.length) return;
+                    e.preventDefault();
+                    add([...e.dataTransfer.files]);
+                }}
+                className="relative rounded-lg border border-input bg-card max-md:flex max-md:flex-wrap max-md:items-end max-md:gap-1.5 max-md:border-0 max-md:bg-transparent max-md:focus-within:ring-0 focus-within:border-muted-foreground focus-within:ring-2 focus-within:ring-ring/25"
+            >
                 {!compact && (
-                    <div className="flex gap-0.5 border-b px-1.5 py-1" role="toolbar" aria-label="Formatação">
+                    <div
+                        className="flex gap-0.5 border-b px-1.5 py-1 max-md:hidden"
+                        role="toolbar"
+                        aria-label="Formatação"
+                    >
                         <IconAction label="Negrito" onClick={() => fmt('**')}>
                             <Bold />
                         </IconAction>
@@ -662,8 +872,14 @@ export function Composer({
                         <IconAction label="Riscado" onClick={() => fmt('~')}>
                             <Strikethrough />
                         </IconAction>
+                        <IconAction label="Link" onClick={() => fmt('https://', '')}>
+                            <Link2 />
+                        </IconAction>
                         <IconAction label="Lista" onClick={() => fmt('\n- ', '')}>
                             <List />
+                        </IconAction>
+                        <IconAction label="Lista numerada" onClick={() => fmt('\n1. ', '')}>
+                            <ListOrdered />
                         </IconAction>
                         <IconAction label="Código" onClick={() => fmt('`')}>
                             <Code />
@@ -684,6 +900,11 @@ export function Composer({
                     value={text}
                     placeholder={placeholder}
                     onChange={(e) => update(e.target.value)}
+                    onPaste={(e) => {
+                        if (!canAttach || !e.clipboardData.files.length) return;
+                        e.preventDefault();
+                        add([...e.clipboardData.files]);
+                    }}
                     onKeyDown={(e) => {
                         if (matches.length) {
                             if (e.key === 'ArrowDown')
@@ -711,7 +932,12 @@ export function Composer({
                             fmt('_');
                         }
                     }}
-                    className="block max-h-60 w-full resize-none bg-transparent px-3 py-2.5 text-[0.9375rem] outline-none placeholder:text-muted-foreground field-sizing-content"
+                    className={cn(
+                        'block max-h-60 w-full resize-none bg-transparent px-3 py-2.5 text-[0.9375rem] outline-none placeholder:text-muted-foreground field-sizing-content',
+                        compact && 'pr-20',
+                        !compact &&
+                            'max-md:order-2 max-md:w-auto max-md:flex-1 max-md:rounded-3xl max-md:border max-md:border-input max-md:bg-card max-md:px-4',
+                    )}
                 />
                 {files.length > 0 && (
                     <div className="flex flex-wrap gap-2 px-3 pb-2">
@@ -735,16 +961,32 @@ export function Composer({
                         ))}
                     </div>
                 )}
-                <div className="flex items-center justify-between px-1.5 pb-1.5">
-                    <div className="flex gap-0.5">
-                        {convId && s.can('attachments') && (
+                <div
+                    className={cn(
+                        'flex items-center justify-between px-1.5 pb-1.5',
+                        !compact && 'max-md:contents',
+                        compact && 'absolute right-1 bottom-0.5',
+                    )}
+                >
+                    <div className="flex gap-0.5 max-md:order-1 max-md:pb-1">
+                        {canAttach && (
                             <IconAction label="Anexar arquivo" onClick={() => fileRef.current?.click()}>
-                                <Paperclip />
+                                <Plus />
                             </IconAction>
                         )}
-                        <IconAction label="Mencionar" onClick={() => fmt('@', '')}>
-                            <AtSign />
-                        </IconAction>
+                        {!compact && (
+                            <span className="contents max-md:hidden">
+                                <IconAction label="Mencionar" onClick={() => fmt('@', '')}>
+                                    <AtSign />
+                                </IconAction>
+                                <EmojiPicker
+                                    onPick={(e) => fmt(e, '')}
+                                    trigger={<Button variant="ghost" size="icon-sm" aria-label="Emoji" title="Emoji" />}
+                                >
+                                    <Smile />
+                                </EmojiPicker>
+                            </span>
+                        )}
                         <input
                             ref={fileRef}
                             type="file"
@@ -756,16 +998,34 @@ export function Composer({
                             }}
                         />
                     </div>
-                    <div className="flex gap-1.5">
+                    <div className="flex gap-1.5 max-md:order-3">
                         {onCancel && (
                             <Button variant="outline" size="sm" onClick={onCancel}>
                                 Cancelar
                             </Button>
                         )}
-                        <Button size="sm" onClick={submit} disabled={(!text.trim() && !files.length) || uploading}>
-                            {submitLabel === 'Enviar' && <SendHorizontal />}
-                            {submitLabel}
-                        </Button>
+                        {compact ? (
+                            <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                aria-label={submitLabel}
+                                onClick={submit}
+                                disabled={(!text.trim() && !files.length) || uploading}
+                            >
+                                <SendHorizontal />
+                            </Button>
+                        ) : (
+                            <Button
+                                size="sm"
+                                className="max-md:size-11 max-md:rounded-full"
+                                aria-label={submitLabel}
+                                onClick={submit}
+                                disabled={(!text.trim() && !files.length) || uploading}
+                            >
+                                {submitLabel === 'Enviar' && <SendHorizontal />}
+                                <span className={cn(submitLabel === 'Enviar' && 'max-md:sr-only')}>{submitLabel}</span>
+                            </Button>
+                        )}
                     </div>
                 </div>
             </div>

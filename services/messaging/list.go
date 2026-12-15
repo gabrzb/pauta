@@ -23,12 +23,20 @@ type Item struct {
 	ConvID      string       `json:"convId"`
 	UserID      string       `json:"userId"`
 	ParentID    string       `json:"parentId,omitempty"`
+	ReplyTo     *Quote       `json:"replyTo,omitempty"`
 	TS          time.Time    `json:"ts"`
 	Text        string       `json:"text"`
 	Edited      bool         `json:"edited"`
 	Pinned      bool         `json:"pinned"`
 	Reactions   []Reaction   `json:"reactions"`
 	Attachments []files.File `json:"attachments"`
+}
+
+// Quote is the start of the message a reply answers; Text is empty once it's deleted.
+type Quote struct {
+	ID     string `json:"id"`
+	UserID string `json:"userId"`
+	Text   string `json:"text"`
 }
 
 type Reaction struct {
@@ -91,6 +99,31 @@ func Saved(ctx context.Context, actor *models.Actor) ([]string, error) {
 	return saved, err
 }
 
+func quotesFor(ctx context.Context, messages []models.Message) (map[int64]*Quote, error) {
+	var ids []int64
+	for _, m := range messages {
+		if m.ReplyToID != nil {
+			ids = append(ids, *m.ReplyToID)
+		}
+	}
+	quotes := map[int64]*Quote{}
+	if len(ids) == 0 {
+		return quotes, nil
+	}
+	rows, err := db.Table("messages").WhereIn("id", ids).
+		SelectRaw("id, user_id, case when deleted_at is null then left(body, 200) else '' end as body").
+		Get[struct {
+		ID     int64
+		UserID int64
+		Body   string
+	}](ctx)
+	for _, r := range rows {
+		quotes[r.ID] = &Quote{ID: strconv.FormatInt(r.ID, 10), UserID: strconv.FormatInt(r.UserID, 10), Text: r.Body}
+	}
+
+	return quotes, err
+}
+
 func describe(ctx context.Context, messages []models.Message) ([]Item, error) {
 	items := make([]Item, len(messages))
 	if len(messages) == 0 {
@@ -110,6 +143,10 @@ func describe(ctx context.Context, messages []models.Message) ([]Item, error) {
 		return nil, err
 	}
 	attachments, err := files.ForMessages(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	quotes, err := quotesFor(ctx, messages)
 	if err != nil {
 		return nil, err
 	}
@@ -141,6 +178,9 @@ func describe(ctx context.Context, messages []models.Message) ([]Item, error) {
 		}
 		if m.ParentID != nil {
 			items[i].ParentID = strconv.FormatInt(*m.ParentID, 10)
+		}
+		if m.ReplyToID != nil {
+			items[i].ReplyTo = quotes[*m.ReplyToID]
 		}
 	}
 

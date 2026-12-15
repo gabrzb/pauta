@@ -439,7 +439,6 @@ export default function Employees({ employees, groups }: { employees: Employee[]
                                                     id: String(u.user_id),
                                                     name: u.name,
                                                     initials: initials(u.name),
-                                                    color: '#78716C',
                                                     title: 'Funcionário',
                                                     email: u.email,
                                                     presence: 'offline',

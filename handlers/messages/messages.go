@@ -17,6 +17,7 @@ import (
 type NewMessage struct {
 	Body          string  `json:"body"`
 	ParentID      *int64  `json:"parent_id"`
+	ReplyToID     *int64  `json:"reply_to_id"`
 	ClientID      *string `json:"client_id"`
 	AttachmentIDs []int64 `json:"attachment_ids"`
 }
@@ -47,7 +48,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	_, err = messaging.Send(r, security.CurrentActor(r), id, messaging.Post{
-		Body: strings.TrimSpace(form.Body), ParentID: form.ParentID, ClientID: form.ClientID, AttachmentIDs: form.AttachmentIDs,
+		Body: strings.TrimSpace(form.Body), ParentID: form.ParentID, ReplyToID: form.ReplyToID, ClientID: form.ClientID, AttachmentIDs: form.AttachmentIDs,
 	})
 	switch {
 	case errors.Is(err, files.ErrTooLarge), errors.Is(err, files.ErrForbidden), errors.Is(err, files.ErrRejected):

@@ -35,7 +35,6 @@ export default function Profile({ profile }: Props) {
                             avatar: profile.avatar,
                             name,
                             initials: initials(name),
-                            color: '#78716C',
                             title,
                             email: profile.email,
                             presence: 'online',

@@ -34,7 +34,6 @@ const fromAuthUser = (u: AuthUser | null): User => ({
     id: String(u?.id ?? ''),
     name: u?.name ?? '',
     initials: initials(u?.name ?? ''),
-    color: '#78716C',
     title: '',
     email: u?.email ?? '',
     presence: 'online',
@@ -45,7 +44,6 @@ const removedUser = (id: string): User => ({
     id,
     name: 'Pessoa removida',
     initials: '?',
-    color: '#78716C',
     title: '',
     email: '',
     presence: 'offline',
@@ -68,8 +66,16 @@ export function useWorkspace() {
     const outgoing = useOutbox()
         .filter((o) => o.ws === ws)
         .map((o) => o.msg);
-    const me = props.me ?? { ...fromAuthUser(props.auth.user), role: props.role };
-    const convs = props.conversations ?? [];
+    const self = fromAuthUser(props.auth.user);
+    const me = props.me ?? {
+        ...self,
+        ...members.find((u) => u.id === self.id),
+        presence: 'online' as const,
+        role: props.role,
+    };
+    // The open conversation is being read: the sidebar was counted before the server marked it.
+    const open = url.match(/\/c\/(\d+)/)?.[1];
+    const convs = (props.conversations ?? []).map((c) => (c.id === open ? { ...c, unread: 0, mentions: 0 } : c));
     const others = props.otherChannels ?? [];
     const all = [...convs, ...others];
 
@@ -135,7 +141,13 @@ export const openDm = (ws: string, ...userIds: string[]) =>
 
 /** Actions that change data. */
 export interface WorkspaceActions {
-    send: (convId: string, text: string, parentId?: string, attachments?: Attachment[]) => void;
+    send: (
+        convId: string,
+        text: string,
+        parentId?: string,
+        attachments?: Attachment[],
+        replyTo?: Message['replyTo'],
+    ) => void;
     retry: (id: string) => void;
     edit: (id: string, text: string) => void;
     remove: (id: string) => void;
@@ -155,7 +167,7 @@ const draftTimers = new Map<string, ReturnType<typeof setTimeout>>();
 export function serverActions(ws: string, me: string, messages: Message[], saved: string[]): WorkspaceActions {
     const message = (id: string) => `/w/${ws}/messages/${id}`;
     return {
-        send: (convId, text, parentId, files) => {
+        send: (convId, text, parentId, files, replyTo) => {
             const clientId = crypto.randomUUID();
             enqueue(
                 ws,
@@ -164,6 +176,7 @@ export function serverActions(ws: string, me: string, messages: Message[], saved
                     convId,
                     userId: me,
                     parentId,
+                    replyTo,
                     ts: new Date().toISOString(),
                     text,
                     reactions: [],
@@ -173,6 +186,7 @@ export function serverActions(ws: string, me: string, messages: Message[], saved
                 {
                     body: text,
                     parent_id: parentId ? Number(parentId) : null,
+                    reply_to_id: replyTo ? Number(replyTo.id) : null,
                     client_id: clientId,
                     attachment_ids: (files ?? []).map((f) => Number(f.id)),
                 },

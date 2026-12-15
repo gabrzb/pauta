@@ -3,7 +3,16 @@ import { Link, router } from '@inertiajs/react';
 import { Archive, ArrowLeft, BellOff, Hash, Info, Lock, Pin, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { Avatar, Composer, EmptyState, MessageList, PresenceDot } from '@/components/chat';
+import {
+    Avatar,
+    Composer,
+    EmptyState,
+    MessageList,
+    PresenceDot,
+    Quote,
+    setReplying,
+    useReplying,
+} from '@/components/chat';
 import { usePanel, useWorkspace, useWorkspaceActions } from '@/lib/workspace';
 import { useTypists } from '@/lib/realtime';
 import type { Conversation } from '@/types';
@@ -18,19 +27,41 @@ interface Props {
 const longDate = (day?: string) =>
     day ? new Date(`${day}T12:00`).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
 
+function Kbd({ children, className }: { children: string; className?: string }) {
+    return (
+        <kbd
+            className={`rounded border bg-card px-1.5 py-px font-mono text-[10px] font-semibold text-foreground ${className ?? ''}`}
+        >
+            {children}
+        </kbd>
+    );
+}
+
 export default function Show({ conversation: c, access, older = 0 }: Props) {
     const s = useWorkspace();
     const act = useWorkspaceActions();
     const [, openPanel] = usePanel();
     const end = useRef<HTMLDivElement>(null);
+    // Whether the reader is at the newest message, so a picture that loads late keeps them there.
+    const atEnd = useRef(true);
+    // The message a link opened at, kept in view while pictures load until the reader scrolls.
+    const anchor = useRef<HTMLElement | null>(null);
     const id = c?.id ?? '';
     const list = s.messages.filter((m) => m.convId === id && !m.parentId);
     const pinned = list.filter((m) => m.pinned);
     const typists = useTypists(id);
+    const replying = useReplying();
+    const quote = replying?.convId === id ? replying : null;
 
     // scrollIntoView returns a Promise in recent Chromium; React would call it as the effect's cleanup.
     useEffect(() => {
-        end.current?.scrollIntoView({ block: 'end' });
+        // A copied link (#m-<id>) opens at its message instead of the newest.
+        const linked = location.hash.startsWith('#m-') && document.getElementById(location.hash.slice(1));
+        anchor.current = linked || null;
+        if (linked) {
+            linked.scrollIntoView({ block: 'center' });
+            linked.focus({ preventScroll: true });
+        } else end.current?.scrollIntoView({ block: 'end' });
     }, [list.length, id]);
 
     if (access === 'denied' || !c)
@@ -68,19 +99,24 @@ export default function Show({ conversation: c, access, older = 0 }: Props) {
                 >
                     <ArrowLeft />
                 </Button>
-                <h1 className="flex shrink-0 items-center gap-1 text-[0.95rem] font-bold">
-                    {c.kind === 'canal' ? (
-                        c.private ? (
-                            <Lock className="size-4" />
-                        ) : (
-                            <Hash className="size-4" />
-                        )
-                    ) : other ? (
-                        <PresenceDot presence={other.presence} className="mr-1" />
-                    ) : null}
-                    {c.name}
-                    {c.muted && <BellOff className="size-3.5 text-muted-foreground" aria-label="silenciado" />}
-                </h1>
+                <div className="min-w-0 shrink-0">
+                    <h1 className="flex shrink-0 items-center gap-1 text-[0.95rem] font-bold">
+                        {c.kind === 'canal' ? (
+                            c.private ? (
+                                <Lock className="size-4" />
+                            ) : (
+                                <Hash className="size-4" />
+                            )
+                        ) : other ? (
+                            <PresenceDot presence={other.presence} className="mr-1" />
+                        ) : null}
+                        {c.name}
+                        {c.muted && <BellOff className="size-3.5 text-muted-foreground" aria-label="silenciado" />}
+                    </h1>
+                    {c.kind !== 'dm' && (
+                        <p className="text-xs text-muted-foreground sm:hidden">{c.members.length} membros</p>
+                    )}
+                </div>
                 <p className="hidden min-w-0 flex-1 truncate text-muted-foreground sm:block">
                     {c.topic || other?.title || `${c.members.length} pessoas`}
                 </p>
@@ -88,12 +124,29 @@ export default function Show({ conversation: c, access, older = 0 }: Props) {
                     <Button
                         variant="outline"
                         size="sm"
+                        className="max-sm:hidden"
                         onClick={() => openPanel(`detalhes:${id}`)}
                         aria-label={`${c.members.length} membros`}
                     >
                         <Users />
                         {c.members.length}
                     </Button>
+                    <Tooltip>
+                        <TooltipTrigger
+                            render={
+                                <Button
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    aria-label="Fixadas"
+                                    className="max-sm:hidden"
+                                    onClick={() => openPanel(`detalhes:${id}`)}
+                                />
+                            }
+                        >
+                            <Pin />
+                        </TooltipTrigger>
+                        <TooltipContent>Mensagens fixadas</TooltipContent>
+                    </Tooltip>
                     <Tooltip>
                         <TooltipTrigger
                             render={
@@ -107,21 +160,21 @@ export default function Show({ conversation: c, access, older = 0 }: Props) {
                         >
                             <Info />
                         </TooltipTrigger>
-                        <TooltipContent>Detalhes e fixadas</TooltipContent>
+                        <TooltipContent>Detalhes do canal</TooltipContent>
                     </Tooltip>
                 </div>
             </header>
             {pinned.length > 0 && (
                 <button
                     onClick={() => openPanel(`detalhes:${id}`)}
-                    className="flex shrink-0 items-center gap-2 truncate border-b bg-muted px-4 py-1.5 text-left text-xs hover:bg-accent"
+                    className="flex shrink-0 items-center gap-2 truncate border-b bg-muted px-4 max-sm:hidden py-1.5 text-left text-xs hover:bg-accent"
                 >
                     <Pin className="size-3" />
                     <strong>
                         {pinned.length} {pinned.length === 1 ? 'fixada' : 'fixadas'}
                     </strong>
                     <span className="truncate text-muted-foreground">
-                        · {pinned.map((m) => m.text.split('\n')[0].replace(/\*\*/g, '').slice(0, 48)).join('  ·  ')}
+                        · {pinned.map((m) => m.text.split(/\n|: /)[0].replace(/\*\*/g, '').slice(0, 48)).join('  ·  ')}
                     </span>
                 </button>
             )}
@@ -129,6 +182,16 @@ export default function Show({ conversation: c, access, older = 0 }: Props) {
                 className="flex min-h-0 flex-1 flex-col overflow-y-auto"
                 role="log"
                 aria-label={`Mensagens em ${label}`}
+                onScroll={(e) => {
+                    const el = e.currentTarget;
+                    atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+                }}
+                onLoadCapture={() => {
+                    if (anchor.current) anchor.current.scrollIntoView({ block: 'center' });
+                    else if (atEnd.current) end.current?.scrollIntoView({ block: 'end' });
+                }}
+                onWheel={() => (anchor.current = null)}
+                onTouchStart={() => (anchor.current = null)}
             >
                 {older > 0 && (
                     <div className="flex justify-center pt-4">
@@ -210,16 +273,39 @@ export default function Show({ conversation: c, access, older = 0 }: Props) {
                                 </>
                             )}
                         </p>
+                        {quote && (
+                            <Quote
+                                q={{ id: quote.id, userId: quote.userId, text: quote.text }}
+                                onClose={() => setReplying(null)}
+                            />
+                        )}
                         <Composer
                             key={id}
                             convId={id}
                             draftKey={id}
                             placeholder={`Mensagem em ${label}`}
-                            onSubmit={(t, f) => act?.send(id, t, undefined, f)}
+                            onSubmit={(t, f) => (
+                                act?.send(
+                                    id,
+                                    t,
+                                    undefined,
+                                    f,
+                                    quote ? { id: quote.id, userId: quote.userId, text: quote.text } : undefined,
+                                ),
+                                setReplying(null)
+                            )}
                         />
                         <p className="mt-1 hidden text-[11px] text-muted-foreground md:block">
-                            {s.prefs.enterSends ? 'Enter envia · Shift+Enter quebra linha' : 'Ctrl+Enter envia'} ·
-                            Alt+↑↓ troca de conversa · Ctrl+K busca
+                            {s.prefs.enterSends ? (
+                                <>
+                                    <Kbd>Enter</Kbd> envia <Kbd className="ml-2">Shift</Kbd> <Kbd>Enter</Kbd> quebra
+                                    linha
+                                </>
+                            ) : (
+                                <>
+                                    <Kbd>Ctrl</Kbd> <Kbd>Enter</Kbd> envia
+                                </>
+                            )}
                         </p>
                     </>
                 )}

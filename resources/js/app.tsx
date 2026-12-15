@@ -17,7 +17,7 @@ const standalone = (name: string) =>
     name === 'Workspaces/Invite' ||
     name === 'Error';
 
-// Pages of the admin area, inside the Shell and the admin menu.
+// Pages of the admin area: the admin menu takes the place of the workspace's.
 const admin = (name: string) =>
     name === 'People/Members' ||
     name === 'People/Employees' ||
@@ -59,13 +59,13 @@ void createInertiaApp({
     progress: {
         color: '#BE123C',
     },
-    layout: (name) => (standalone(name) ? undefined : admin(name) ? [Shell, AdminLayout] : Shell),
+    layout: (name) => (standalone(name) ? undefined : admin(name) ? AdminLayout : Shell),
     withApp: (app) => (
         // reducedMotion="user": Motion turns transforms off when the system asks for reduced motion
         <MotionConfig reducedMotion="user" transition={{ duration: 0.2 }}>
             <TooltipProvider delay={400}>
                 {app}
-                <Toaster position="bottom-right" duration={3000} />
+                <Toaster position="top-right" duration={3000} />
             </TooltipProvider>
         </MotionConfig>
     ),
