@@ -77,6 +77,8 @@ type Pending struct {
 	UserID  int64            `json:"user_id"`
 	Email   string           `json:"email"`
 	Purpose identity.Purpose `json:"purpose"`
+	// Invite is the invite a sign-up came from, accepted once the code is confirmed.
+	Invite string `json:"invite,omitempty"`
 	// Remember carries the login form's checkbox through the code step.
 	Remember bool `json:"remember"`
 	// SentAt is when the last code went out (or would have, for UserID 0),

@@ -65,7 +65,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/login/code/preview", codepreviews.Store)
 		route.Get("/login/code/password", codepasswords.Create).WithHead(head.Head{Title: "Crie sua senha"})
 		route.Post("/login/code/password", codepasswords.Store)
-		route.Inertia("/signup", "Auth/Signup").WithHead(head.Head{Title: "Criar sua conta"})
+		route.Get("/signup", registrations.Create).WithHead(head.Head{Title: "Criar sua conta"})
 		route.Post("/signup", registrations.Store).Middleware(middleware.ThrottlePerMinute(5).WithBucket("signup"))
 		route.Get("/verify", verifications.Show).WithHead(head.Head{Title: "Confira seu e-mail"})
 		route.Post("/verify", verifications.Store)

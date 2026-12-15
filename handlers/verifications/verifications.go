@@ -12,6 +12,7 @@ import (
 	"app/models"
 	"app/security"
 	"app/services/identity"
+	"app/services/workspaces"
 )
 
 const wrongCode = "Código incorreto ou expirado. Confira o último e-mail."
@@ -70,6 +71,21 @@ func Store(r *web.Request) *web.Response {
 	}
 
 	res := security.RedirectHome(r, &user)
+	// A sign-up that came from an invite lands in the workspace; an invite that
+	// went stale meanwhile leaves the person on its page, which says so.
+	if pending.Invite != "" {
+		ws, err := workspaces.Accept(r, &user, pending.Invite)
+		switch {
+		case err == nil:
+			path, err := workspaces.GeneralPath(r, ws)
+			if err != nil {
+				return web.Fail(err)
+			}
+			res = web.Redirect(path)
+		case !errors.Is(err, workspaces.ErrInvalidInvite):
+			return web.Fail(err)
+		}
+	}
 	if newCookie != nil {
 		res.WithCookie(newCookie)
 	}

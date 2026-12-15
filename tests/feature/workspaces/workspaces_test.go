@@ -105,6 +105,43 @@ func TestAnInviteeAcceptsAndLandsInGeneral(t *testing.T) {
 	client.ActingAs(&carla).Get(res.Header.Get("Location")).AssertOK().AssertInertia("Conversations/Show")
 }
 
+func TestSomeoneWithoutAnAccountSignsUpFromTheInviteAndLandsInGeneral(t *testing.T) {
+	client := tests.New(t)
+	emails := mailtest.New(client)
+	ana := client.Create(factories.User, func(u *models.User) { u.Name = "Ana Souza"; u.Email = "ana@atlaslog.com.br" })
+	tests.Workspace(t, client, &ana, "Atlas Logística", "carla@atlaslog.com.br")
+	code := tests.LastInvite(t, emails)
+	guest := client.WithoutRedirects()
+
+	client.Get("/signup?invite="+code).AssertOK().AssertInertia("Auth/Signup").
+		AssertProp("invite.workspace", "Atlas Logística").AssertProp("invite.inviter", "Ana Souza").
+		AssertProp("invite.email", "carla@atlaslog.com.br")
+	guest.Post("/signup", url.Values{"name": {"Carla Mendes"}, "email": {"carla@atlaslog.com.br"}, "password": {"segredo-forte1"}, "invite": {code}}).
+		AssertRedirect("/verify")
+
+	res := guest.Post("/verify", url.Values{"code": {tests.LastCode(t, emails)}})
+	if location := res.Header.Get("Location"); !landsOnGeneral.MatchString(location) {
+		t.Fatalf("landed on %q, want #geral", location)
+	}
+	client.AssertDatabaseHas("workspace_members", db.Values{"role": "member"})
+	client.AssertDatabaseCount("workspace_members", 2)
+}
+
+func TestAnInviteForAnotherEmailDoesntLetASignUpIn(t *testing.T) {
+	client := tests.New(t)
+	emails := mailtest.New(client)
+	ana := client.Create(factories.User, func(u *models.User) { u.Email = "ana@atlaslog.com.br" })
+	tests.Workspace(t, client, &ana, "Atlas Logística", "carla@atlaslog.com.br")
+	code := tests.LastInvite(t, emails)
+	guest := client.WithoutRedirects()
+
+	guest.Post("/signup", url.Values{"name": {"Outra Pessoa"}, "email": {"outra@atlaslog.com.br"}, "password": {"segredo-forte1"}, "invite": {code}}).
+		AssertRedirect("/verify")
+	guest.Post("/verify", url.Values{"code": {tests.LastCode(t, emails)}}).AssertRedirect("/onboarding/workspace")
+
+	client.AssertDatabaseCount("workspace_members", 1)
+}
+
 func TestOtherDomainsJoinAsGuests(t *testing.T) {
 	client := tests.New(t)
 	ana := client.Create(factories.User, func(u *models.User) { u.Email = "ana@atlaslog.com.br" })

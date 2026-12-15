@@ -1,12 +1,18 @@
 import { useState, type FormEvent } from 'react';
-import { Link, useForm } from '@inertiajs/react';
+import { Link, useForm, usePage } from '@inertiajs/react';
 import { Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { AuthLayout, Field, emailOk } from '@/layouts/auth-layout';
 import { cn } from '@/lib/utils';
 
+interface SignupProps {
+    invite: { code: string; workspace: string; inviter: string; email: string } | null;
+    [key: string]: unknown;
+}
+
 export default function Signup() {
-    const form = useForm({ name: '', email: '', password: '' });
+    const { invite } = usePage<SignupProps>().props;
+    const form = useForm({ name: '', email: invite?.email ?? '', password: '', invite: invite?.code ?? '' });
     const f = form.data;
     const [local, setErr] = useState<Record<string, string>>({});
     const err = {
@@ -31,8 +37,12 @@ export default function Signup() {
     };
     return (
         <AuthLayout
-            title="Criar sua conta"
-            sub="Leva um minuto. Depois você cria um workspace ou entra no da sua equipe."
+            title={invite ? `Criar conta para entrar em ${invite.workspace}` : 'Criar sua conta'}
+            sub={
+                invite
+                    ? `${invite.inviter} te convidou. Depois de confirmar o e-mail, você já entra no workspace.`
+                    : 'Leva um minuto. Depois você cria um workspace ou entra no da sua equipe.'
+            }
         >
             <form onSubmit={submit} className="space-y-4" noValidate>
                 <Field

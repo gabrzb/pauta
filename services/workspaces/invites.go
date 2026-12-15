@@ -32,8 +32,10 @@ const codeAlphabet = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
 type Preview struct {
 	Workspace models.Workspace
 	Inviter   string
-	Members   int
-	Channels  int
+	// Email is whom an e-mail invite went to; empty for the link invite.
+	Email    string
+	Members  int
+	Channels int
 }
 
 // InviteByEmail e-mails email a single-use invite to ws.
@@ -82,7 +84,12 @@ func Find(ctx context.Context, code string, user *models.User) (*Preview, error)
 		return nil, err
 	}
 
-	return &Preview{Workspace: ws, Inviter: inviter.Name, Members: members, Channels: channels}, nil
+	preview := &Preview{Workspace: ws, Inviter: inviter.Name, Members: members, Channels: channels}
+	if invite.Email != nil {
+		preview.Email = *invite.Email
+	}
+
+	return preview, nil
 }
 
 // Accept makes user a member of the workspace code invites to, and of its
