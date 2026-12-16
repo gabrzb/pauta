@@ -18,7 +18,6 @@ export default function Dms() {
             </PageHeader>
             <ul className="flex-1 overflow-y-auto">
                 {dms.map((c) => {
-                    const last = s.messages.filter((m) => m.convId === c.id).at(-1);
                     const other = s.user(c.members.find((m) => m !== s.me.id) ?? '');
                     const unread = s.unread(c.id);
                     return (
@@ -31,9 +30,7 @@ export default function Dms() {
                                 <span className="min-w-0 flex-1">
                                     <span className={cn('block', unread && 'font-bold')}>{c.name}</span>
                                     <span className="block truncate text-muted-foreground">
-                                        {last
-                                            ? `${last.userId === s.me.id ? 'Você: ' : ''}${last.text}`
-                                            : 'Sem mensagens'}
+                                        {c.last ?? 'Sem mensagens'}
                                     </span>
                                 </span>
                                 {!!unread && (

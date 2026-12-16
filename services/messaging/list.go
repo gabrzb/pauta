@@ -2,6 +2,7 @@ package messaging
 
 import (
 	"context"
+	"slices"
 	"strconv"
 	"time"
 
@@ -15,6 +16,9 @@ import (
 
 // PageSize is how many messages a conversation shows at a time.
 const PageSize = 50
+
+// MaxWindow is the most messages it shows once the reader goes back in time.
+const MaxWindow = 500
 
 // Item is a message as the frontend shows it. The body goes out raw, never
 // as HTML: the frontend renders the restricted Markdown itself.
@@ -44,43 +48,62 @@ type Reaction struct {
 	Users []string `json:"users"`
 }
 
-// Page returns up to PageSize messages of conversation convID before the
-// message before (the newest when 0), oldest first, followed by their thread
-// replies. Older is the cursor for the page before it, 0 when there's none.
-func Page(ctx context.Context, actor *models.Actor, convID, before int64) (items []Item, older int64, err error) {
+// Window is a run of a conversation's messages, oldest first, followed by
+// their thread replies.
+type Window struct {
+	Messages []Item
+	// Older is where the window starts once it takes one more page back, 0 when there's none.
+	Older int64
+	// Newer tells that the window ends before the newest message.
+	Newer bool
+}
+
+// Page returns conversation convID's messages since from, up to MaxWindow, and
+// never fewer than its newest PageSize (all it returns when from is 0).
+func Page(ctx context.Context, actor *models.Actor, convID, from int64) (*Window, error) {
 	conv, err := conversations.Member(ctx, actor, convID)
 	if err != nil {
-		return nil, 0, err
+		return nil, err
 	}
-	q := model.Query[models.Message]().WhereEq("conversation_id", conv.ID).WhereNull("parent_id").WhereNull("deleted_at")
-	if before > 0 {
-		q = q.WhereLt("id", before)
+	roots := func() *model.Builder[models.Message] {
+		return model.Query[models.Message]().WhereEq("conversation_id", conv.ID).WhereNull("parent_id").WhereNull("deleted_at")
 	}
-	top, err := q.OrderByDesc("id").Limit(PageSize + 1).Get(ctx)
+	top, err := roots().OrderByDesc("id").Limit(PageSize).Get(ctx)
 	if err != nil {
-		return nil, 0, err
+		return nil, err
 	}
-	if len(top) > PageSize {
-		top = top[:PageSize]
-		older = top[PageSize-1].ID
+	slices.Reverse(top)
+
+	w := &Window{}
+	if from > 0 && len(top) > 0 && from < top[0].ID {
+		if top, err = roots().WhereGe("id", from).OrderBy("id").Limit(MaxWindow + 1).Get(ctx); err != nil {
+			return nil, err
+		}
+		if len(top) > MaxWindow {
+			top, w.Newer = top[:MaxWindow], true
+		}
 	}
+	if len(top) > 0 {
+		before, err := roots().WhereLt("id", top[0].ID).OrderByDesc("id").Limit(PageSize).Get(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if len(before) > 0 {
+			w.Older = before[len(before)-1].ID
+		}
+	}
+
 	ids := make([]int64, len(top))
 	for i, m := range top {
 		ids[i] = m.ID
 	}
 	replies, err := model.Query[models.Message]().WhereIn("parent_id", ids).WhereNull("deleted_at").OrderBy("id").Get(ctx)
 	if err != nil {
-		return nil, 0, err
+		return nil, err
 	}
+	w.Messages, err = describe(ctx, append(top, replies...))
 
-	messages := make([]models.Message, 0, len(top)+len(replies))
-	for i := len(top) - 1; i >= 0; i-- {
-		messages = append(messages, top[i])
-	}
-	messages = append(messages, replies...)
-	items, err = describe(ctx, messages)
-
-	return items, older, err
+	return w, err
 }
 
 // Saved returns the IDs of the messages the actor saved in their workspace.

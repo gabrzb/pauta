@@ -1,6 +1,7 @@
 package access_test
 
 import (
+	"strconv"
 	"testing"
 
 	"go.laravel.com/db"
@@ -14,8 +15,11 @@ func TestTheAdminSeesEachProfile(t *testing.T) {
 	client := tests.New(t)
 	owner := client.Create(factories.User)
 	ws := tests.Workspace(t, client, &owner, "Atlas")
+	driver, _ := tests.Member(t, client, ws, models.RoleMessagesOnly)
 	tests.Member(t, client, ws, models.RoleMessagesOnly)
-	tests.Member(t, client, ws, models.RoleMessagesOnly)
+	client.ActingAs(&owner).PostJSON("/w/atlas/admin/groups", map[string]any{
+		"name": "Motoristas", "handle": "motoristas", "profile": models.RoleMessagesOnly, "user_ids": []int64{driver.ID},
+	})
 
 	client.ActingAs(&owner).Get("/w/atlas/admin/roles").AssertOK().
 		AssertInertia("Access/Profiles").
@@ -24,7 +28,9 @@ func TestTheAdminSeesEachProfile(t *testing.T) {
 		AssertProp("profiles.member", matrix[models.RoleMember]).
 		AssertPropMissing("profiles.admin").
 		AssertProp("counts", map[string]int{"owner": 1, "messages_only": 2}).
-		AssertProp("groups", []any{})
+		AssertProp("groups.0.name", "Motoristas").
+		AssertProp("groups.0.profile", models.RoleMessagesOnly).
+		AssertProp("groups.0.members", []string{strconv.FormatInt(driver.ID, 10)})
 }
 
 func TestTheAdminSavesAProfile(t *testing.T) {

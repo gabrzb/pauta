@@ -11,6 +11,7 @@ import (
 
 	"app/database/factories"
 	"app/models"
+	"app/services/messaging"
 	"app/tests"
 )
 
@@ -87,12 +88,37 @@ func TestAConversationPagesByCursor(t *testing.T) {
 		t.Fatalf("first page = %d messages, older = %v", len(page), older)
 	}
 
-	res = r.client.ActingAs(&r.carla).Get(fmt.Sprintf("%s?antes=%d", r.convPath(), int64(older))).AssertOK()
+	res = r.client.ActingAs(&r.carla).Get(fmt.Sprintf("%s?desde=%d", r.convPath(), int64(older))).AssertOK()
 	page = res.Prop[[]map[string]any]("messages")
-	if len(page) != 6 || page[0]["id"] != fmt.Sprint(first.ID) || page[5]["parentId"] != fmt.Sprint(first.ID) || page[5]["id"] != fmt.Sprint(reply.ID) {
-		t.Errorf("older page = %v", page)
+	if len(page) != 56 || page[0]["id"] != fmt.Sprint(first.ID) || page[55]["parentId"] != fmt.Sprint(first.ID) || page[55]["id"] != fmt.Sprint(reply.ID) {
+		t.Errorf("window = %d messages, want the older ones, the newest and the reply", len(page))
 	}
-	res.AssertProp("older", 0)
+	res.AssertProp("older", 0).AssertProp("newer", false)
+}
+
+func TestAConversationOpensAtAnOldMessageEvenFarFromTheNewest(t *testing.T) {
+	r := newRoom(t)
+	rows := make([]models.Message, messaging.MaxWindow+60)
+	for i := range rows {
+		rows[i] = models.Message{ConversationID: r.conv.ID, UserID: r.owner.ID, Body: "Rota"}
+	}
+	if err := model.InsertMany(r.client.Context(), rows); err != nil {
+		t.Fatal(err)
+	}
+	old := last(t, r.client).ID - messaging.MaxWindow - 5
+
+	res := r.client.ActingAs(&r.carla).Get(fmt.Sprintf("%s?desde=%d", r.convPath(), old)).AssertOK()
+	page := res.Prop[[]map[string]any]("messages")
+	if len(page) != messaging.MaxWindow || page[0]["id"] != fmt.Sprint(old) {
+		t.Errorf("window = %d messages", len(page))
+	}
+	res.AssertProp("newer", true).AssertProp("older", old-messaging.PageSize)
+
+	// A recent message opens among the usual page, with what came before it.
+	res = r.client.ActingAs(&r.carla).Get(fmt.Sprintf("%s?desde=%d", r.convPath(), last(t, r.client).ID)).AssertOK()
+	if page := res.Prop[[]map[string]any]("messages"); len(page) != messaging.PageSize {
+		t.Errorf("page = %d messages", len(page))
+	}
 }
 
 func TestEditingAndDeletingOwnMessagesFor15Minutes(t *testing.T) {

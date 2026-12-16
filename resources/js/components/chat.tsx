@@ -38,7 +38,7 @@ import {
     Clock,
     X,
 } from 'lucide-react';
-import { usePanel, useWorkspace, useWorkspaceActions } from '@/lib/workspace';
+import { messagePath, usePanel, useWorkspace, useWorkspaceActions } from '@/lib/workspace';
 import { EmojiPicker } from '@/components/emoji';
 import { whisperTyping } from '@/lib/realtime';
 import { MAX_SIZE, formatSize, upload } from '@/lib/uploads';
@@ -235,7 +235,7 @@ function ImageViewer({ a, m, onClose }: { a: Attachment; m: Message; onClose: ()
     const where = conv ? (conv.kind === 'canal' ? `#${conv.name}` : conv.name) : '';
     const src = `/w/${s.ws}/files/${a.id}`;
     const share = () => {
-        const url = `${location.origin}/w/${s.ws}/c/${m.convId}`;
+        const url = `${location.origin}${messagePath(s.ws, m)}`;
         if (navigator.share) navigator.share({ title: a.name, url }).catch(() => {});
         else void navigator.clipboard?.writeText(url).then(() => toast('Link copiado'));
     };
@@ -633,7 +633,7 @@ export function MessageRow({ m, compact, inThread }: { m: Message; compact?: boo
                             <DropdownMenuItem
                                 onClick={() =>
                                     void navigator.clipboard
-                                        ?.writeText(`${location.origin}/w/${s.ws}/c/${m.convId}#m-${m.id}`)
+                                        ?.writeText(`${location.origin}${messagePath(s.ws, m)}`)
                                         .then(() => toast('Link copiado'))
                                 }
                             >

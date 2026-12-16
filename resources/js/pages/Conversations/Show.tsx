@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { Link, router } from '@inertiajs/react';
 import { Archive, ArrowLeft, BellOff, Hash, Info, Lock, Pin, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -20,8 +20,10 @@ import type { Conversation } from '@/types';
 interface Props {
     conversation: Conversation | null;
     access: 'member' | 'outside' | 'denied';
-    /** The cursor of the messages before the ones shown; 0 when there are none. */
+    /** Where the messages shown start once one more page is loaded; 0 when there are none before. */
     older?: number;
+    /** Whether the messages shown stop before the newest. */
+    newer?: boolean;
 }
 
 const longDate = (day?: string) =>
@@ -37,7 +39,7 @@ function Kbd({ children, className }: { children: string; className?: string }) 
     );
 }
 
-export default function Show({ conversation: c, access, older = 0 }: Props) {
+export default function Show({ conversation: c, access, older = 0, newer = false }: Props) {
     const s = useWorkspace();
     const act = useWorkspaceActions();
     const [, openPanel] = usePanel();
@@ -46,6 +48,9 @@ export default function Show({ conversation: c, access, older = 0 }: Props) {
     const atEnd = useRef(true);
     // The message a link opened at, kept in view while pictures load until the reader scrolls.
     const anchor = useRef<HTMLElement | null>(null);
+    // The first message shown when older ones were asked for, and where it was.
+    const kept = useRef<{ el: HTMLElement; top: number } | null>(null);
+    const log = useRef<HTMLDivElement>(null);
     const id = c?.id ?? '';
     const list = s.messages.filter((m) => m.convId === id && !m.parentId);
     const pinned = list.filter((m) => m.pinned);
@@ -61,8 +66,23 @@ export default function Show({ conversation: c, access, older = 0 }: Props) {
         if (linked) {
             linked.scrollIntoView({ block: 'center' });
             linked.focus({ preventScroll: true });
+            atEnd.current = false;
         } else end.current?.scrollIntoView({ block: 'end' });
-    }, [list.length, id]);
+    }, [id]);
+
+    // Older messages come in above: the reader stays at the one they were reading.
+    const firstId = list[0]?.id;
+    useLayoutEffect(() => {
+        if (!kept.current || !log.current) return;
+        log.current.scrollTop += kept.current.el.offsetTop - kept.current.top;
+        kept.current = null;
+    }, [firstId]);
+
+    // A new message takes to the end who is already there, or who sent it.
+    const lastId = list.at(-1)?.id;
+    useEffect(() => {
+        if (atEnd.current || lastId?.startsWith('local:')) end.current?.scrollIntoView({ block: 'end' });
+    }, [lastId]);
 
     if (access === 'denied' || !c)
         return (
@@ -179,7 +199,8 @@ export default function Show({ conversation: c, access, older = 0 }: Props) {
                 </button>
             )}
             <div
-                className="flex min-h-0 flex-1 flex-col overflow-y-auto"
+                ref={log}
+                className="flex min-h-0 flex-1 flex-col overflow-y-auto [overflow-anchor:none]"
                 role="log"
                 aria-label={`Mensagens em ${label}`}
                 onScroll={(e) => {
@@ -198,12 +219,11 @@ export default function Show({ conversation: c, access, older = 0 }: Props) {
                         <Button
                             variant="outline"
                             size="sm"
-                            onClick={() =>
-                                router.reload({
-                                    data: { antes: older },
-                                    only: ['messages', 'older'],
-                                })
-                            }
+                            onClick={() => {
+                                const el = document.getElementById(`m-${firstId}`);
+                                kept.current = el && { el, top: el.offsetTop };
+                                router.reload({ data: { desde: older }, only: ['messages', 'older', 'newer'] });
+                            }}
                         >
                             Mensagens anteriores
                         </Button>
@@ -231,6 +251,13 @@ export default function Show({ conversation: c, access, older = 0 }: Props) {
                     <p className="px-4 pb-4 text-muted-foreground">Nenhuma mensagem ainda. Escreva a primeira.</p>
                 )}
                 <MessageList list={list} />
+                {newer && (
+                    <div className="flex justify-center py-4">
+                        <Button variant="outline" size="sm" render={<Link href={`/w/${s.ws}/c/${id}`} />}>
+                            Ir para as mensagens recentes
+                        </Button>
+                    </div>
+                )}
                 <div ref={end} className="h-2" />
             </div>
             <div className="shrink-0 px-3 pb-3 md:px-4 md:pb-4">
@@ -284,16 +311,16 @@ export default function Show({ conversation: c, access, older = 0 }: Props) {
                             convId={id}
                             draftKey={id}
                             placeholder={`Mensagem em ${label}`}
-                            onSubmit={(t, f) => (
-                                act?.send(
-                                    id,
-                                    t,
-                                    undefined,
-                                    f,
-                                    quote ? { id: quote.id, userId: quote.userId, text: quote.text } : undefined,
-                                ),
-                                setReplying(null)
-                            )}
+                            onSubmit={(t, f) => {
+                                const reply = quote
+                                    ? { id: quote.id, userId: quote.userId, text: quote.text }
+                                    : undefined;
+                                const send = () => act?.send(id, t, undefined, f, reply);
+                                // The message goes to the end, which isn't on the screen: go there first.
+                                if (newer) router.visit(`/w/${s.ws}/c/${id}`, { onSuccess: send });
+                                else send();
+                                setReplying(null);
+                            }}
                         />
                         <p className="mt-1 hidden text-[11px] text-muted-foreground md:block">
                             {s.prefs.enterSends ? (

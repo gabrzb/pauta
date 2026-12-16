@@ -174,6 +174,10 @@ func summaries(ctx context.Context, actor *models.Actor, convs []models.Conversa
 			s.Unread = 0
 		}
 		if m, ok := last[c.ID]; ok {
+			// A message without text carries only files.
+			if m.Body == "" {
+				m.Body = "Arquivo"
+			}
 			s.Last = m.Body
 			if c.Kind == models.KindGroupDM {
 				who := strings.Fields(nameOf[m.UserID] + " ?")[0]

@@ -125,15 +125,21 @@ export function seenAgo(at?: string | null) {
 export function usePanel() {
     const { url } = usePage();
     const { pathname, searchParams } = new URL(url, 'http://localhost');
-    const open = (spec: string | null) =>
-        router.get(pathname, spec ? { painel: spec } : {}, {
+    const open = (spec: string | null) => {
+        const { painel: _, ...rest } = Object.fromEntries(searchParams);
+        router.get(pathname, spec ? { ...rest, painel: spec } : rest, {
             preserveState: true,
             preserveScroll: true,
             replace: true,
         });
+    };
 
     return [searchParams.get('painel'), open] as const;
 }
+
+/** Where a message is read: its conversation loaded since it, with the thread open when it's a reply. */
+export const messagePath = (ws: string, m: { id: string; convId: string; parentId?: string | null }) =>
+    `/w/${ws}/c/${m.convId}?desde=${m.parentId ?? m.id}${m.parentId ? `&painel=thread:${m.parentId}` : ''}#m-${m.id}`;
 
 /** Opens the DM with these people (a group DM for several), creating it the first time. */
 export const openDm = (ws: string, ...userIds: string[]) =>
@@ -168,6 +174,8 @@ export function serverActions(ws: string, me: string, messages: Message[], saved
     const message = (id: string) => `/w/${ws}/messages/${id}`;
     return {
         send: (convId, text, parentId, files, replyTo) => {
+            // Sending drops the draft on the server: a save still waiting would bring it back.
+            clearTimeout(draftTimers.get(parentId ? `thread:${parentId}` : convId));
             const clientId = crypto.randomUUID();
             enqueue(
                 ws,
