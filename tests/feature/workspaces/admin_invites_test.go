@@ -2,7 +2,9 @@ package workspaces_test
 
 import (
 	"errors"
+	"fmt"
 	"testing"
+	"time"
 
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
@@ -137,4 +139,23 @@ func TestASuperadminCannotUseAnInvite(t *testing.T) {
 	}
 
 	client.AssertDatabaseMissing("workspace_members", db.Values{"user_id": root.ID})
+}
+
+func TestAnAdminInviteDoesNotUndoALaterBlock(t *testing.T) {
+	client := tests.New(t)
+	emails := mailtest.New(client)
+	root := superadmin(client)
+	owner := client.Create(factories.User)
+	ws := tests.Workspace(t, client, &owner, "Atlas")
+	rui, member := tests.Member(t, client, ws, models.RoleMessagesOnly)
+	if err := workspaces.InviteAdmin(client.Context(), ws, &root, rui.Email); err != nil {
+		t.Fatal(err)
+	}
+	code := tests.LastInvite(t, emails)
+	client.Travel(time.Minute)
+	client.ActingAs(&owner).Post(fmt.Sprintf("/w/atlas/admin/employees/%d/block", member.ID), nil).AssertOK()
+
+	client.ActingAs(&rui).WithoutRedirects().Post("/invite/"+code, nil).AssertRedirect("/invite/" + code)
+
+	client.AssertDatabaseHas("workspace_members", db.Values{"id": member.ID, "role": "messages_only", "access_state": "bloqueado"})
 }

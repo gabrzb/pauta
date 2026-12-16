@@ -78,8 +78,8 @@ type Row struct {
 	Name      string    `json:"name"`
 	CreatedAt time.Time `json:"created_at"`
 	Admins    []string  `json:"admins"`
-	// PendingAdmin is the e-mail of the last admin invite still waiting for an answer.
-	PendingAdmin string `json:"pending_admin"`
+	// PendingAdmins are the e-mails whose admin invite still works.
+	PendingAdmins []string `json:"pending_admins"`
 }
 
 // Overview lists every workspace by name, for a superadmin.
@@ -102,7 +102,7 @@ func Overview(ctx context.Context, user *models.User) ([]Row, error) {
 		return nil, err
 	}
 	invites, err := model.Query[models.Invite]().WhereEq("role", models.RoleAdmin).WhereNull("accepted_at").
-		WhereGt("expires_at", date.Now(ctx)).OrderBy("id").Get(ctx)
+		WhereGt("expires_at", date.Now(ctx)).OrderBy("email").Get(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -111,13 +111,15 @@ func Overview(ctx context.Context, user *models.User) ([]Row, error) {
 	for _, p := range people {
 		admins[p.WorkspaceID] = append(admins[p.WorkspaceID], p.Name)
 	}
-	pending := map[int64]string{}
+	pending := map[int64][]string{}
 	for _, invite := range invites {
-		pending[invite.WorkspaceID] = *invite.Email
+		if !slices.Contains(pending[invite.WorkspaceID], *invite.Email) {
+			pending[invite.WorkspaceID] = append(pending[invite.WorkspaceID], *invite.Email)
+		}
 	}
 	rows := make([]Row, len(all))
 	for i, ws := range all {
-		rows[i] = Row{ID: ws.ID, Name: ws.Name, CreatedAt: ws.CreatedAt, Admins: append([]string{}, admins[ws.ID]...), PendingAdmin: pending[ws.ID]}
+		rows[i] = Row{ID: ws.ID, Name: ws.Name, CreatedAt: ws.CreatedAt, Admins: append([]string{}, admins[ws.ID]...), PendingAdmins: append([]string{}, pending[ws.ID]...)}
 	}
 
 	return rows, nil

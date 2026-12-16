@@ -17,8 +17,8 @@ interface Row {
     name: string;
     created_at: string;
     admins: string[];
-    /** The e-mail of an admin invite nobody accepted yet; empty without one. */
-    pending_admin: string;
+    /** The e-mails whose admin invite still works. */
+    pending_admins: string[];
 }
 
 interface Props {
@@ -163,8 +163,10 @@ export default function Workspaces() {
                                             ? `Administração: ${w.admins.join(', ')}`
                                             : 'Sem administrador'}
                                     </p>
-                                    {w.pending_admin && (
-                                        <p className="text-muted-foreground">Convite enviado a {w.pending_admin}</p>
+                                    {w.pending_admins.length > 0 && (
+                                        <p className="text-muted-foreground">
+                                            Convite enviado a {w.pending_admins.join(', ')}
+                                        </p>
                                     )}
                                     <p className="text-xs text-muted-foreground">Criado em {day(w.created_at)}</p>
                                 </div>

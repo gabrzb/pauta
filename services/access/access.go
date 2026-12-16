@@ -71,8 +71,7 @@ func (e *AdministersElsewhere) Error() string {
 }
 
 // Administrators queries the memberships that run their workspace: owners,
-// admins, and whoever a group gives the admin profile. A removed member runs
-// nothing, even while their groups still list them.
+// admins, and whoever a group gives the admin profile.
 func Administrators() *db.Query {
 	return db.Table("workspace_members").
 		WhereNull("workspace_members.removed_at").
@@ -104,17 +103,6 @@ func MayAdminister(ctx context.Context, workspaceID int64, userIDs []int64) erro
 	}
 
 	return nil
-}
-
-// CheckReturn applies MayAdminister to a member who just came in or back, if
-// their role, or the groups they were in before, make them an admin.
-func CheckReturn(ctx context.Context, member *models.WorkspaceMember) error {
-	role, err := EffectiveRole(ctx, member)
-	if err != nil || !role.Administers() {
-		return err
-	}
-
-	return MayAdminister(ctx, member.WorkspaceID, []int64{member.UserID})
 }
 
 // Audit records an administrative action by actor on a target.

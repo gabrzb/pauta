@@ -107,7 +107,7 @@ func TestASuperadminCreatesAWorkspaceForItsAdmin(t *testing.T) {
 		AssertFlash("success", "Workspace Atlas Logística criado. Convite enviado a carla@atlaslog.com.br").
 		AssertProp("workspaces.0.name", "Atlas Logística").
 		AssertProp("workspaces.0.admins", []any{}).
-		AssertProp("workspaces.0.pending_admin", "carla@atlaslog.com.br")
+		AssertProp("workspaces.0.pending_admins", []any{"carla@atlaslog.com.br"})
 	client.AssertDatabaseHas("workspaces", db.Values{"slug": "atlas-logistica", "name": "Atlas Logística", "domain": "atlaslog.com.br", "created_by": root.ID})
 	client.AssertDatabaseCount("workspace_members", 0)
 
@@ -129,7 +129,7 @@ func TestASuperadminCreatesAWorkspaceForItsAdmin(t *testing.T) {
 	}
 	client.ActingAs(&root).Get("/superadmin").AssertOK().AssertDontSee(link.Code).
 		AssertProp("workspaces.0.admins", []any{"Carla Mendes"}).
-		AssertProp("workspaces.0.pending_admin", "")
+		AssertProp("workspaces.0.pending_admins", []any{})
 }
 
 func TestCreatingAWorkspaceValidatesTheForm(t *testing.T) {
@@ -166,6 +166,11 @@ func TestASuperadminInvitesAnotherAdmin(t *testing.T) {
 	invite(ws.ID, " Ana@atlas.com.br").AssertOK().AssertFlash("success", "Convite enviado a ana@atlas.com.br")
 	emails.AssertQueued(func(_ mails.Invite, email mail.QueuedEmail) bool { return email.HasTo("ana@atlas.com.br") })
 	client.AssertDatabaseHas("invites", db.Values{"workspace_id": ws.ID, "email": "ana@atlas.com.br", "role": "admin"})
+
+	// Both invites still work, so both show; one sent twice shows once.
+	invite(ws.ID, "errado@atlas.com.br").AssertOK()
+	invite(ws.ID, "ana@atlas.com.br").AssertOK().
+		AssertProp("workspaces.0.pending_admins", []any{"ana@atlas.com.br", "errado@atlas.com.br"})
 
 	invite(ws.ID, "").AssertInvalidMessage("email", "Informe o e-mail do administrador.")
 	invite(ws.ID, bruno.Email).AssertInvalidMessage("email", "Bruno Lima já administra outro workspace.")

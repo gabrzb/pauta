@@ -32,10 +32,10 @@ type twoWorkspaces struct {
 
 func newTwoWorkspaces(t *testing.T) twoWorkspaces {
 	client := tests.New(t)
-	w := twoWorkspaces{T: t, client: client, ana: client.Create(factories.User), bruno: client.Create(factories.User)}
+	w := twoWorkspaces{T: t, client: client, ana: client.Create(factories.User, func(u *models.User) { u.Email = "ana@atlas.com.br" }), bruno: client.Create(factories.User)}
 	w.atlas = tests.Workspace(t, client, &w.ana, "Atlas")
 	w.feira = tests.Workspace(t, client, &w.bruno, "Feira")
-	w.carla = client.Create(factories.User, func(u *models.User) { u.Name = "Carla Mendes" })
+	w.carla = client.Create(factories.User, func(u *models.User) { u.Name = "Carla Mendes"; u.Email = "carla@atlas.com.br" })
 	w.inAtlas = w.join(w.atlas, &w.carla, models.RoleMember)
 
 	return w
@@ -154,24 +154,19 @@ func TestARemovedAdminMayAdministerAnotherWorkspace(t *testing.T) {
 	w.assertRole(models.RoleAdmin)
 }
 
-func TestComingBackToAnAdminGroupChecksTheRule(t *testing.T) {
+func TestARemovedAdminComesBackAsAnOrdinaryMember(t *testing.T) {
 	w := newTwoWorkspaces(t)
 	emails := mailtest.New(w.client)
-	w.group(w.atlas, &w.ana, "diretoria", models.RoleAdmin, w.carla.ID)
+	board := w.group(w.atlas, &w.ana, "diretoria", models.RoleAdmin, w.carla.ID)
 	w.client.ActingAs(&w.ana).Delete(fmt.Sprintf("/w/atlas/admin/members/%d", w.inAtlas.ID)).AssertOK()
+	w.client.AssertDatabaseMissing("group_members", db.Values{"group_id": board.ID, "user_id": w.carla.ID})
 	w.join(w.feira, &w.carla, models.RoleAdmin)
 	w.client.ActingAs(&w.ana).PostJSON("/w/atlas/admin/invites", map[string]any{"emails": []string{w.carla.Email}}).AssertOK()
-	code := tests.LastInvite(t, emails)
 
-	w.client.ActingAs(&w.carla).From("/invite/"+code).Post("/invite/"+code, nil).AssertInvalidMessage("invite", administersElsewhere)
+	w.client.ActingAs(&w.carla).Post("/invite/"+tests.LastInvite(t, emails), nil).AssertOK()
 
-	w.client.AssertDatabaseMissing("workspace_members", db.Values{"id": w.inAtlas.ID, "removed_at": nil})
-	w.client.AssertDatabaseHas("invites", db.Values{"code": code, "accepted_at": nil})
-
-	w.client.ActingAs(&w.ana).From("/w/atlas/admin/employees").PostJSON("/w/atlas/admin/employees", map[string]any{
-		"lines": []people.NewEmployee{{Name: w.carla.Name, EmployeeNumber: "1234", Email: w.carla.Email}},
-	}).AssertInvalidMessage("group_id", administersElsewhere)
-	w.client.AssertDatabaseMissing("workspace_members", db.Values{"id": w.inAtlas.ID, "removed_at": nil})
+	w.client.ActingAs(&w.carla).Get("/w/atlas/activity").AssertOK().AssertProp("role", "member")
+	w.client.ActingAs(&w.carla).Get("/w/atlas/admin").AssertForbidden()
 }
 
 func TestWhoeverAlreadyAdministersTwoKeepsBoth(t *testing.T) {

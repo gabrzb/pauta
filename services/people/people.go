@@ -123,7 +123,7 @@ func ChangeRole(ctx context.Context, actor *models.Actor, id int64, role models.
 	})
 }
 
-// Remove takes member id out of the workspace and ends their sessions. Their
+// Remove takes member id out of the workspace and its groups and ends their sessions. Their
 // messages stay, under their name; coming back takes a new invite.
 func Remove(ctx context.Context, actor *models.Actor, id int64) (*models.User, error) {
 	return db.TransactionValue(ctx, func(ctx context.Context) (*models.User, error) {
@@ -136,6 +136,11 @@ func Remove(ctx context.Context, actor *models.Actor, id int64) (*models.User, e
 		}
 
 		if err := model.Update(ctx, member, db.Values{"removed_at": date.Now(ctx)}); err != nil {
+			return nil, err
+		}
+		// A group left behind could make them an admin again on coming back.
+		if _, err := db.Table("group_members").WhereEq("user_id", user.ID).
+			WhereIn("group_id", db.Table("groups").Select("id").WhereEq("workspace_id", actor.WorkspaceID)).Delete(ctx); err != nil {
 			return nil, err
 		}
 		if _, err := identity.InvalidateSessions(ctx, user.ID); err != nil {

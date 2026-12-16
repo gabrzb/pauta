@@ -188,12 +188,10 @@ func Accept(ctx context.Context, user *models.User, code string) (*models.Worksp
 				return nil, err
 			}
 		}
-		if joined || invite.Role != nil {
-			if err := access.CheckReturn(ctx, &member); err != nil {
+		if invite.Role != nil {
+			if err := access.MayAdminister(ctx, ws.ID, []int64{user.ID}); err != nil {
 				return nil, err
 			}
-		}
-		if invite.Role != nil {
 			// An invite sent again is answered too, so the superadmin's page stops waiting for it.
 			if _, err := model.Query[models.Invite]().WhereEq("workspace_id", ws.ID).WhereEq("email", invite.Email).
 				WhereEq("role", invite.Role).WhereNull("accepted_at").Update(ctx, db.Values{"accepted_at": date.Now(ctx)}); err != nil {
@@ -242,8 +240,13 @@ func usableInvite(query *model.Builder[models.Invite], ctx context.Context, code
 }
 
 // barred reports whether member was removed and invite doesn't bring them
-// back: the open link and invites sent before the removal don't.
+// back: the open link and invites sent before the removal don't. An admin
+// invite sent before a block doesn't undo it either.
 func barred(invite *models.Invite, member *models.WorkspaceMember) bool {
+	if invite.Role != nil && member.BlockedAt != nil && invite.CreatedAt.Before(*member.BlockedAt) {
+		return true
+	}
+
 	return member.RemovedAt != nil && (invite.Email == nil || invite.CreatedAt.Before(*member.RemovedAt))
 }
 

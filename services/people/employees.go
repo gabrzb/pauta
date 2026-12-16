@@ -137,9 +137,6 @@ func AddEmployees(ctx context.Context, actor *models.Actor, groupID int64, lines
 			if err != nil {
 				return nil, err
 			}
-			if err := access.CheckReturn(ctx, member); err != nil {
-				return nil, err
-			}
 			if err := issue(ctx, &ws, member, &user); err != nil {
 				return nil, err
 			}
