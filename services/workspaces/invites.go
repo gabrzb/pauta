@@ -17,6 +17,7 @@ import (
 
 	"app/mails"
 	"app/models"
+	"app/services/access"
 )
 
 const InviteLifetime = 7 * 24 * time.Hour
@@ -129,6 +130,9 @@ func Accept(ctx context.Context, user *models.User, code string) (*models.Worksp
 			joined = true
 		}
 		if joined {
+			if err := access.CheckReturn(ctx, &member); err != nil {
+				return nil, err
+			}
 			general, err := GeneralChannelID(ctx, ws.ID)
 			if err != nil {
 				return nil, err

@@ -3,6 +3,7 @@
 package employees
 
 import (
+	"errors"
 	"fmt"
 
 	"go.laravel.com/inertia"
@@ -11,6 +12,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/security"
+	"app/services/access"
 	"app/services/groups"
 	"app/services/people"
 )
@@ -46,6 +48,9 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	added, failed, err := people.AddEmployees(r, security.CurrentActor(r), form.GroupID, form.Lines)
+	if elsewhere, ok := errors.AsType[*access.AdministersElsewhere](err); ok {
+		return web.Invalid("group_id", elsewhere.Error())
+	}
 	if err != nil {
 		return web.Fail(err)
 	}

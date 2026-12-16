@@ -108,6 +108,11 @@ func ChangeRole(ctx context.Context, actor *models.Actor, id int64, role models.
 		if err := auth.AuthorizeFor(ctx, actor, policies.ChangeRole(member, role)); err != nil {
 			return nil, err
 		}
+		if role.Administers() {
+			if err := access.MayAdminister(ctx, actor.WorkspaceID, []int64{user.ID}); err != nil {
+				return nil, err
+			}
+		}
 
 		from := member.Role
 		if err := model.Update(ctx, member, db.Values{"role": role}); err != nil {

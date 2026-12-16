@@ -1,6 +1,7 @@
 package members
 
 import (
+	"errors"
 	"strings"
 
 	"go.laravel.com/inertia"
@@ -11,6 +12,7 @@ import (
 
 	"app/models"
 	"app/security"
+	"app/services/access"
 	"app/services/people"
 	"app/services/workspaces"
 )
@@ -57,6 +59,11 @@ func Update(r *web.Request) *web.Response {
 	}
 
 	user, err := people.ChangeRole(r, security.CurrentActor(r), id, form.Role)
+	if elsewhere, ok := errors.AsType[*access.AdministersElsewhere](err); ok {
+		inertia.Flash(r, "toast", elsewhere.Error())
+
+		return web.Back()
+	}
 	if err != nil {
 		return web.Fail(err)
 	}

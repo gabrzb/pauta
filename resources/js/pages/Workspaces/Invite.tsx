@@ -35,6 +35,7 @@ export default function Invite() {
             </AuthLayout>
         );
     const ws = invite.workspace;
+    const error = (form.errors as { invite?: string }).invite;
     return (
         <AuthLayout
             title={`${invite.inviter} te convidou`}
@@ -62,6 +63,11 @@ export default function Invite() {
                     >
                         Aceitar e entrar
                     </Button>
+                    {error && (
+                        <p role="alert" className="text-xs text-destructive">
+                            {error}
+                        </p>
+                    )}
                     <p className="text-xs text-muted-foreground">
                         Você entra como {invite.role === 'member' ? 'membro' : 'convidado'}. Seu nome e e-mail ficam
                         visíveis para a equipe.
