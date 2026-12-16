@@ -13,6 +13,7 @@ import (
 	"app/policies"
 	"app/services/access"
 	"app/services/conversations"
+	"app/services/groups"
 	"app/services/messaging"
 	"app/services/workspaces"
 )
@@ -83,6 +84,15 @@ func (ResolveWorkspace) Handle(r *web.Request, next web.Next) *web.Response {
 	}
 	inertia.Share(r, "drafts", drafts)
 	inertia.Share(r, "saved", saved)
+	handles, err := groups.Handles(r, actor)
+	if err != nil {
+		return web.Fail(err)
+	}
+	inertia.Share(r, "groupHandles", handles)
+	// Whom a people picker lists, asked for when it opens.
+	inertia.Share(r, "findable", inertia.Optional(func(ctx context.Context) ([]conversations.Person, error) {
+		return conversations.Directory(ctx, actor)
+	}))
 	prefs := user.Prefs()
 	inertia.Share(r, "prefs", prefs)
 	// The root view paints the theme and density before the scripts load.

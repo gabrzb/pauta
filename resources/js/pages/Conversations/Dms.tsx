@@ -1,6 +1,7 @@
 import { Link } from '@inertiajs/react';
 import { Plus } from 'lucide-react';
 import { Avatar, PageHeader } from '@/components/chat';
+import { NewMessage } from '@/components/people-picker';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useWorkspace } from '@/lib/workspace';
@@ -11,10 +12,10 @@ export default function Dms() {
     return (
         <>
             <PageHeader title="Mensagens diretas">
-                <Button size="sm" render={<Link href={`/w/${s.ws}/people`} />}>
+                <NewMessage trigger={<Button size="sm" />}>
                     <Plus />
                     Nova
-                </Button>
+                </NewMessage>
             </PageHeader>
             <ul className="flex-1 overflow-y-auto">
                 {dms.map((c) => {

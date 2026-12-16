@@ -137,6 +137,23 @@ func idStrings(ids []int64) []string {
 	return out
 }
 
+// Handle is a group as the composer suggests it after an "@".
+type Handle struct {
+	Name   string `json:"name"`
+	Handle string `json:"handle"`
+}
+
+// Handles lists the groups the actor may find: all of them with the directory
+// permission, otherwise their own.
+func Handles(ctx context.Context, actor *models.Actor) ([]Handle, error) {
+	q := db.Table("groups").WhereEq("workspace_id", actor.WorkspaceID)
+	if !actor.Can(models.PermDirectory) {
+		q = q.WhereIn("id", db.Table("group_members").Select("group_id").WhereEq("user_id", actor.UserID))
+	}
+
+	return q.Select("name", "handle").OrderBy("name").Get[Handle](ctx)
+}
+
 // ChannelChoices returns the workspace's open channels a group may enter.
 func ChannelChoices(ctx context.Context, actor *models.Actor) ([]Channel, error) {
 	if err := auth.AuthorizeFor(ctx, actor, policies.Administer()); err != nil {

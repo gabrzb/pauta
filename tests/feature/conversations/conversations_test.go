@@ -2,12 +2,15 @@ package conversations_test
 
 import (
 	"fmt"
+	"slices"
 	"testing"
 
+	"go.laravel.com/broadcasttest"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
 	"app/database/factories"
+	"app/events"
 	"app/models"
 	"app/tests"
 )
@@ -268,4 +271,74 @@ func TestUnreadMentionsCountUntilRead(t *testing.T) {
 
 	client.ActingAs(&carla).Get(path(produto, "")).AssertOK()
 	client.ActingAs(&carla).Get("/w/atlas/channels").AssertProp("conversations.0.mentions", 0)
+}
+
+func TestAddingPeopleToAPrivateChannel(t *testing.T) {
+	client := tests.New(t)
+	broadcasts := broadcasttest.New(client)
+	owner := client.Create(factories.User)
+	ws := tests.Workspace(t, client, &owner, "Atlas")
+	carla, _ := tests.Member(t, client, ws, models.RoleMember)
+	rafael, _ := tests.Member(t, client, ws, models.RoleMember)
+	guest, _ := tests.Member(t, client, ws, models.RoleGuest)
+	roberto, _ := tests.Member(t, client, ws, models.RoleMessagesOnly)
+	stranger := client.Create(factories.User)
+	diretoria := tests.Channel(t, client, ws, "diretoria", true, &owner, &guest)
+	people := path(diretoria, "/people")
+	add := func(ids ...int64) map[string]any { return map[string]any{"user_ids": ids} }
+
+	client.ActingAs(&rafael).PostJSON(people, add(rafael.ID)).AssertNotFound()
+	client.ActingAs(&guest).PostJSON(people, add(carla.ID)).AssertForbidden()
+	client.ActingAs(&owner).PostJSON(people, add(carla.ID, stranger.ID)).AssertNotFound()
+	client.ActingAs(&owner).PostJSON(people, add(roberto.ID)).AssertNotFound()
+	client.AssertDatabaseMissing("conversation_members", db.Values{"conversation_id": diretoria.ID, "user_id": carla.ID})
+
+	client.ActingAs(&owner).From(path(diretoria, "")).PostJSON(people, add(carla.ID, guest.ID)).AssertOK()
+	client.ActingAs(&carla).Get(path(diretoria, "")).AssertProp("access", "member")
+	broadcasts.AssertBroadcasted(func(e events.InboxChanged, _ broadcasttest.Broadcast) bool {
+		return e.Joined && slices.Equal(e.UserIDs, []int64{carla.ID})
+	})
+}
+
+func TestTheConversationTellsWhereTheUnreadStart(t *testing.T) {
+	client := tests.New(t)
+	owner := client.Create(factories.User)
+	ws := tests.Workspace(t, client, &owner, "Atlas")
+	carla, _ := tests.Member(t, client, ws, models.RoleMember)
+	produto := tests.Channel(t, client, ws, "produto", false, &owner, &carla)
+	tests.Message(t, client, produto, &owner, nil)
+	client.ActingAs(&carla).Get(path(produto, "")).AssertOK()
+
+	tests.Message(t, client, produto, &carla, nil)
+	first := tests.Message(t, client, produto, &owner, nil)
+	tests.Message(t, client, produto, &owner, nil)
+
+	client.ActingAs(&carla).Get(path(produto, "")).AssertProp("unread", first.ID)
+	client.ActingAs(&carla).Get(path(produto, "")).AssertProp("unread", 0)
+}
+
+func TestThePeoplePickerAndGroupHandlesFollowTheDirectory(t *testing.T) {
+	client := tests.New(t)
+	owner := client.Create(factories.User)
+	ws := tests.Workspace(t, client, &owner, "Atlas")
+	carla, _ := tests.Member(t, client, ws, models.RoleMember)
+	roberto, _ := tests.Member(t, client, ws, models.RoleMessagesOnly)
+	for handle, user := range map[string]models.User{"lideranca": carla, "motoristas": roberto} {
+		client.ActingAs(&owner).PostJSON("/w/atlas/admin/groups", map[string]any{
+			"name": handle, "handle": handle, "profile": models.RoleMessagesOnly, "user_ids": []int64{user.ID},
+		})
+	}
+
+	page := client.ActingAs(&owner).Get("/w/atlas/channels").AssertPropMissing("findable")
+	if all := page.Prop[[]any]("groupHandles"); len(all) != 2 {
+		t.Errorf("groupHandles = %v", all)
+	}
+	if found := page.ReloadOnly("findable").Prop[[]any]("findable"); len(found) != 3 {
+		t.Errorf("findable = %v", found)
+	}
+
+	page = client.ActingAs(&roberto).Get("/w/atlas/channels")
+	if own := page.Prop[[]map[string]any]("groupHandles"); len(own) != 1 || own[0]["handle"] != "motoristas" {
+		t.Errorf("groupHandles = %v", own)
+	}
 }

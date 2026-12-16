@@ -1,7 +1,7 @@
-import { Link, usePage } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
 import { useState, type ReactNode } from 'react';
 import type { Message } from '@/types';
-import { Check, Mail, MessageCircle, MessageSquareLock, Minus, Pin, Settings, Users } from 'lucide-react';
+import { Check, Mail, MessageCircle, MessageSquareLock, Minus, Pin, Settings, UserPlus, Users } from 'lucide-react';
 import { ROLE_LABELS, openDm, useWorkspace, useWorkspaceActions } from '@/lib/workspace';
 import { Button } from '@/components/ui/button';
 import {
@@ -14,6 +14,7 @@ import {
     RichText,
     hhmm,
 } from '@/components/chat';
+import { PeoplePicker } from '@/components/people-picker';
 import { CloseButton } from '@/components/shell';
 import { Checkbox } from '@/components/ui/checkbox';
 
@@ -143,6 +144,8 @@ function Details({ id, onClose }: { id: string; onClose: () => void }) {
     // The page sends every pinned message, not only those among the loaded ones.
     const sent = usePage<{ pinned?: Message[] }>().props.pinned;
     const pinned = sent ?? s.messages.filter((m) => m.convId === id && m.pinned);
+    const canAdd =
+        c.kind === 'canal' && !c.archived && c.members.includes(s.me.id) && s.me.role !== 'guest' && !s.isRestricted;
     const files = s.messages.filter((m) => m.convId === id && m.attachments).flatMap((m) => m.attachments!);
     return (
         <>
@@ -179,7 +182,28 @@ function Details({ id, onClose }: { id: string; onClose: () => void }) {
                     )}
                 </section>
                 <section>
-                    <h3 className="mb-2 text-xs font-semibold text-muted-foreground">Membros · {c.members.length}</h3>
+                    <div className="mb-2 flex items-center justify-between">
+                        <h3 className="text-xs font-semibold text-muted-foreground">Membros · {c.members.length}</h3>
+                        {canAdd && (
+                            <PeoplePicker
+                                trigger={<Button variant="outline" size="xs" />}
+                                title={`Adicionar pessoas a #${c.name}`}
+                                description="Elas veem o histórico do canal."
+                                submitLabel={() => 'Adicionar'}
+                                allow={(u) => u.role !== 'messages_only' && !c.members.includes(u.id)}
+                                onSubmit={(ids) =>
+                                    router.post(
+                                        `/w/${s.ws}/c/${id}/people`,
+                                        { user_ids: ids.map(Number) },
+                                        { preserveScroll: true, preserveState: true },
+                                    )
+                                }
+                            >
+                                <UserPlus />
+                                Adicionar
+                            </PeoplePicker>
+                        )}
+                    </div>
                     <ul className="space-y-1">
                         {c.members.map((m) => {
                             const u = s.user(m);

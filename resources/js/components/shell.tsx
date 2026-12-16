@@ -41,6 +41,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Avatar, PresenceDot, fast } from '@/components/chat';
 import { CreateChannel } from '@/components/channels';
+import { NewMessage } from '@/components/people-picker';
 import { SearchDialog } from '@/components/search';
 import { RightPanel } from '@/components/panel';
 import { Realtime } from '@/components/realtime';
@@ -276,21 +277,13 @@ export function SidebarContent({ onSearch }: { onSearch: () => void }) {
                         {name}
                     </p>
                 )}
-                <Tooltip>
-                    <TooltipTrigger
-                        render={
-                            <Button
-                                variant="outline"
-                                size="icon-sm"
-                                aria-label="Nova mensagem"
-                                onClick={() => router.visit(`${base}/people`)}
-                            />
-                        }
-                    >
-                        <SquarePen />
-                    </TooltipTrigger>
-                    <TooltipContent>Nova mensagem</TooltipContent>
-                </Tooltip>
+                <NewMessage
+                    trigger={
+                        <Button variant="outline" size="icon-sm" aria-label="Nova mensagem" title="Nova mensagem" />
+                    }
+                >
+                    <SquarePen />
+                </NewMessage>
             </div>
             <nav
                 aria-label="Navegação do workspace"
@@ -344,13 +337,16 @@ export function SidebarContent({ onSearch }: { onSearch: () => void }) {
                 <Section
                     title="Mensagens diretas"
                     action={
-                        <Link
-                            href={`${base}/people`}
-                            aria-label="Nova mensagem direta"
-                            className="rounded p-0.5 hover:bg-accent hover:text-foreground"
+                        <NewMessage
+                            trigger={
+                                <button
+                                    aria-label="Nova mensagem direta"
+                                    className="rounded p-0.5 hover:bg-accent hover:text-foreground"
+                                />
+                            }
                         >
                             <Plus className="size-3.5" />
-                        </Link>
+                        </NewMessage>
                     }
                 />
                 {dms.map((c) => {

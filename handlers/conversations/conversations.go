@@ -74,6 +74,10 @@ func Show(r *web.Request) *web.Response {
 	if access != conversations.AccessMember {
 		return inertia.Render("Conversations/Show", inertia.Props{"conversation": conv, "access": access, "messages": []any{}})
 	}
+	unread, err := conversations.FirstUnread(r, actor, id)
+	if err != nil {
+		return web.Fail(err)
+	}
 	if err := conversations.MarkRead(r, actor, id); err != nil {
 		return web.Fail(err)
 	}
@@ -88,7 +92,7 @@ func Show(r *web.Request) *web.Response {
 	}
 
 	return inertia.Render("Conversations/Show", inertia.Props{
-		"conversation": conv, "access": access, "pinned": pinned,
+		"conversation": conv, "access": access, "pinned": pinned, "unread": unread,
 		"messages": window.Messages, "older": window.Older, "newer": window.Newer,
 	})
 }
