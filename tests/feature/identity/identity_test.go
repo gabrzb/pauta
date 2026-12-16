@@ -30,13 +30,13 @@ func TestSigningUpVerifiesTheEmailWithACode(t *testing.T) {
 	emails.AssertQueued(func(m mails.Code, email mail.QueuedEmail) bool {
 		return !m.NewDevice && email.HasTo("ana@empresa.com.br")
 	})
-	client.Get("/onboarding/workspace").AssertGuest()
+	client.Get("/join").AssertGuest()
 
 	guest.Post("/verify", url.Values{"code": {tests.LastCode(t, emails)}}).
-		AssertRedirect("/onboarding/workspace").
+		AssertRedirect("/join").
 		AssertCookieMissing("remember_web")
 
-	client.Get("/onboarding/workspace").AssertOK().AssertInertia("Workspaces/Create").AssertProp("auth.user.name", "Ana Souza")
+	client.Get("/join").AssertOK().AssertInertia("Workspaces/Join").AssertProp("auth.user.name", "Ana Souza")
 	client.AssertDatabaseCount("trusted_devices", 1)
 	client.AssertDatabaseMissing("users", db.Values{"email": "ana@empresa.com.br", "email_verified_at": nil})
 }
@@ -130,7 +130,7 @@ func TestPasswordResetLogsOutTheOtherSessions(t *testing.T) {
 	emails := mailtest.New(client)
 	user := client.Create(factories.User)
 	tests.LogIn(t, client, emails, &user)
-	client.Get("/onboarding/workspace").AssertOK()
+	client.Get("/join").AssertOK()
 
 	other := client.NewBrowser()
 	other.From("/forgot-password").Post("/forgot-password", url.Values{"email": {user.Email}}).
@@ -150,7 +150,7 @@ func TestPasswordResetLogsOutTheOtherSessions(t *testing.T) {
 		"token": {token}, "email": {user.Email}, "password": {"nova-senha-1"}, "password_confirmation": {"nova-senha-1"},
 	}).AssertOK().AssertInertia("Auth/ResetPassword").AssertFlash("reset", true)
 
-	client.WithoutRedirects().Get("/onboarding/workspace").AssertRedirect("/login")
+	client.WithoutRedirects().Get("/join").AssertRedirect("/login")
 	client.AssertDatabaseHas("users", db.Values{"id": user.ID, "session_epoch": 1})
 }
 
@@ -175,7 +175,7 @@ func TestPeopleCanSignUpWithGoogle(t *testing.T) {
 
 	google.WithoutRedirects().Get("/auth/google/callback").AssertRedirect("/home")
 
-	client.Get("/onboarding/workspace").AssertOK().AssertProp("auth.user.email", "ana@empresa.com.br")
+	client.Get("/join").AssertOK().AssertProp("auth.user.email", "ana@empresa.com.br")
 	client.AssertDatabaseHas("users", db.Values{"email": "ana@empresa.com.br", "provider": "google", "provider_id": "g-1", "password": nil})
 }
 
@@ -192,7 +192,7 @@ func TestLoggingOutForgetsTheRememberCookie(t *testing.T) {
 	tests.LogIn(t, client, emails, &user)
 
 	client.WithoutRedirects().Post("/logout", nil).AssertRedirect("/login").AssertCookieExpired("remember_web").AssertGuest()
-	client.WithoutRedirects().Get("/onboarding/workspace").AssertRedirect("/login")
+	client.WithoutRedirects().Get("/join").AssertRedirect("/login")
 }
 
 func TestRememberMeSurvivesTheDeviceCodeStep(t *testing.T) {

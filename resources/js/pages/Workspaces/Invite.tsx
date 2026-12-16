@@ -30,8 +30,8 @@ export default function Invite() {
                 title="Convite inválido"
                 sub="Esse link expirou ou já foi usado. Peça um novo a quem te convidou."
             >
-                <Button className="w-full" render={<Link href="/onboarding/workspace" />}>
-                    Criar um workspace
+                <Button className="w-full" render={<Link href="/home" />}>
+                    Ir para o início
                 </Button>
             </AuthLayout>
         );

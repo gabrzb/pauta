@@ -8,12 +8,15 @@ import (
 	"strings"
 	"time"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/str"
 
 	"app/models"
+	"app/policies"
+	"app/services/access"
 )
 
 // GeneralChannel is the channel every workspace starts with and everyone joins.
@@ -66,6 +69,58 @@ func Create(ctx context.Context, creator *models.User, name, adminEmail string) 
 
 		return ws, InviteAdmin(ctx, ws, creator, adminEmail)
 	})
+}
+
+// Row is a workspace as the superadmin sees it: who runs it, and nothing of
+// what is inside.
+type Row struct {
+	ID        int64     `json:"id"`
+	Name      string    `json:"name"`
+	CreatedAt time.Time `json:"created_at"`
+	Admins    []string  `json:"admins"`
+	// PendingAdmin is the e-mail of the last admin invite still waiting for an answer.
+	PendingAdmin string `json:"pending_admin"`
+}
+
+// Overview lists every workspace by name, for a superadmin.
+func Overview(ctx context.Context, user *models.User) ([]Row, error) {
+	if err := auth.AuthorizeFor(ctx, user, policies.ManageWorkspaces()); err != nil {
+		return nil, err
+	}
+	all, err := model.Query[models.Workspace]().OrderBy("name").OrderBy("id").Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	type administrator struct {
+		WorkspaceID int64
+		Name        string
+	}
+	people, err := access.Administrators().Join("users", "users.id", "=", "workspace_members.user_id").
+		Select("workspace_members.workspace_id", "users.name").OrderBy("users.name").
+		Get[administrator](ctx)
+	if err != nil {
+		return nil, err
+	}
+	invites, err := model.Query[models.Invite]().WhereEq("role", models.RoleAdmin).WhereNull("accepted_at").
+		WhereGt("expires_at", date.Now(ctx)).OrderBy("id").Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	admins := map[int64][]string{}
+	for _, p := range people {
+		admins[p.WorkspaceID] = append(admins[p.WorkspaceID], p.Name)
+	}
+	pending := map[int64]string{}
+	for _, invite := range invites {
+		pending[invite.WorkspaceID] = *invite.Email
+	}
+	rows := make([]Row, len(all))
+	for i, ws := range all {
+		rows[i] = Row{ID: ws.ID, Name: ws.Name, CreatedAt: ws.CreatedAt, Admins: append([]string{}, admins[ws.ID]...), PendingAdmin: pending[ws.ID]}
+	}
+
+	return rows, nil
 }
 
 // ForUser lists the workspaces userID belongs to, oldest membership first.

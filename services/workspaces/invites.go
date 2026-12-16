@@ -194,6 +194,11 @@ func Accept(ctx context.Context, user *models.User, code string) (*models.Worksp
 			}
 		}
 		if invite.Role != nil {
+			// An invite sent again is answered too, so the superadmin's page stops waiting for it.
+			if _, err := model.Query[models.Invite]().WhereEq("workspace_id", ws.ID).WhereEq("email", invite.Email).
+				WhereEq("role", invite.Role).WhereNull("accepted_at").Update(ctx, db.Values{"accepted_at": date.Now(ctx)}); err != nil {
+				return nil, err
+			}
 			if err := startLink(ctx, &ws, user); err != nil {
 				return nil, err
 			}
