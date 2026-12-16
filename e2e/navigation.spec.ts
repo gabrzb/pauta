@@ -65,3 +65,30 @@ test('any emoji can be searched and picked, as a reaction or in a message', asyn
     await page.getByRole('button', { name: 'bandeira: Brasil' }).click();
     await expect(row.getByRole('button', { name: '🇧🇷 1' })).toBeVisible();
 });
+
+test('on a phone, "Você" leads to the personal pages and logs out', async ({ page }) => {
+    await signUp(page, 'Rita Campos', email('rita'));
+    await createWorkspace(page, 'Doca Norte');
+    await expect(page).toHaveURL(/\/w\/doca-norte\/c\/\d+$/);
+    await page.setViewportSize({ width: 390, height: 844 });
+
+    for (const [label, path] of [
+        ['Threads', 'threads'],
+        ['Rascunhos', 'drafts'],
+        ['Itens salvos', 'saved'],
+        ['Arquivos', 'files'],
+        ['Preferências', 'preferences'],
+    ]) {
+        await page.getByRole('navigation', { name: 'Navegação principal' }).getByRole('link', { name: 'Você' }).click();
+        await page.getByRole('navigation', { name: 'Você' }).getByRole('link', { name: label }).click();
+        await expect(page).toHaveURL(new RegExp(`/${path}$`));
+    }
+
+    await page.goto('/w/doca-norte/admin/groups/new');
+    await expect(page.getByRole('link', { name: 'Perfis de acesso' })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByLabel('Nome do grupo')).toBeInViewport({ ratio: 1 });
+
+    await page.goto('/w/doca-norte/profile');
+    await page.getByRole('navigation', { name: 'Você' }).getByRole('button', { name: 'Sair' }).click();
+    await expect(page).toHaveURL(/\/login$/);
+});

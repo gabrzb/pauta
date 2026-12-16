@@ -83,8 +83,7 @@ export function AuthLayout({
                         Conversas por canal, decisões que ficam registradas.
                     </p>
                     <p className="text-[15px] leading-relaxed text-[#A8A29E]">
-                        Threads, busca com filtros e arquivos no mesmo lugar. 412 equipes no Brasil usam a Pauta para
-                        tirar o trabalho do e-mail.
+                        Threads, busca com filtros e arquivos no mesmo lugar.
                     </p>
                 </aside>
             )}

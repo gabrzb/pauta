@@ -1,7 +1,7 @@
 import { Link, usePage } from '@inertiajs/react';
 import { useState, type ReactNode } from 'react';
 import type { Message } from '@/types';
-import { Check, Clock, Mail, MessageCircle, MessageSquareLock, Minus, Pin, Settings, Users } from 'lucide-react';
+import { Check, Mail, MessageCircle, MessageSquareLock, Minus, Pin, Settings, Users } from 'lucide-react';
 import { ROLE_LABELS, openDm, useWorkspace, useWorkspaceActions } from '@/lib/workspace';
 import { Button } from '@/components/ui/button';
 import {
@@ -80,7 +80,6 @@ function Thread({ id, onClose }: { id: string; onClose: () => void }) {
 function Profile({ id, onClose }: { id: string; onClose: () => void }) {
     const s = useWorkspace();
     const u = s.user(id);
-    const local = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
     return (
         <>
             <Head title="Perfil" onClose={onClose} />
@@ -116,13 +115,6 @@ function Profile({ id, onClose }: { id: string; onClose: () => void }) {
                                     {u.email}
                                 </a>
                             </dd>
-                        </div>
-                    </div>
-                    <div className="flex gap-3">
-                        <Clock className="mt-0.5 size-4 text-muted-foreground" />
-                        <div>
-                            <dt className="text-xs text-muted-foreground">Horário local</dt>
-                            <dd>{local} (Brasília)</dd>
                         </div>
                     </div>
                     <div className="flex gap-3">
