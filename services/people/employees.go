@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -299,6 +300,11 @@ func checkLines(ctx context.Context, workspaceID int64, lines []NewEmployee) ([]
 		present[e] = true
 	}
 
+	superadmins, err := model.Query[models.User]().WhereEq("superadmin", true).WhereIn("email", emails).Pluck[string](ctx, "email")
+	if err != nil {
+		return nil, nil, err
+	}
+
 	var valid []NewEmployee
 	var failed []LineError
 	for i, line := range lines {
@@ -312,6 +318,8 @@ func checkLines(ctx context.Context, workspaceID int64, lines []NewEmployee) ([]
 			message = "Informe o e-mail da pessoa: o código vai para lá."
 		case len(line.Email) > 255 || !emailForm.MatchString(line.Email):
 			message = "E-mail inválido."
+		case slices.Contains(superadmins, line.Email):
+			message = "Este e-mail não pode ser usado."
 		case seen[line.EmployeeNumber]:
 			message = "Matrícula já cadastrada."
 		case present[line.Email]:
