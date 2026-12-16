@@ -24,7 +24,7 @@ test('an invitee accepts by e-mail and switches between two workspaces', async (
 
     const rail = invitee.getByRole('navigation', { name: 'Workspaces' });
     await rail.getByRole('button', { name: 'Coletivo Lume' }).click();
-    await expect(invitee).toHaveURL(/\/w\/coletivo-lume$/);
+    await expect(invitee).toHaveURL(/\/w\/coletivo-lume\/c\/\d+$/);
     await expect(rail.getByRole('button', { name: 'Coletivo Lume' })).toHaveAttribute('aria-current', 'page');
     await expect(rail.getByRole('button', { name: 'Feira Viva' })).toBeVisible();
 });

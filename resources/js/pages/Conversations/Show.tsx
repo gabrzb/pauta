@@ -1,6 +1,6 @@
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, router } from '@inertiajs/react';
-import { Archive, ArrowLeft, BellOff, Hash, Info, Lock, Pin, Users } from 'lucide-react';
+import { Archive, ArrowDown, ArrowLeft, BellOff, Hash, Info, Lock, Pin, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
     Avatar,
@@ -12,7 +12,7 @@ import {
     setReplying,
     useReplying,
 } from '@/components/chat';
-import { usePanel, useWorkspace, useWorkspaceActions } from '@/lib/workspace';
+import { lastConversation, usePanel, useWorkspace, useWorkspaceActions } from '@/lib/workspace';
 import { useTypists } from '@/lib/realtime';
 import type { Conversation } from '@/types';
 
@@ -23,6 +23,8 @@ interface Props {
     older?: number;
     /** Whether the messages shown stop before the newest. */
     newer?: boolean;
+    /** The first message unread before this visit; 0 when there's none. */
+    unread?: number;
 }
 
 const longDate = (day?: string) =>
@@ -38,7 +40,7 @@ function Kbd({ children, className }: { children: string; className?: string }) 
     );
 }
 
-export default function Show({ conversation: c, access, older = 0, newer = false }: Props) {
+export default function Show({ conversation: c, access, older = 0, newer = false, unread = 0 }: Props) {
     const s = useWorkspace();
     const act = useWorkspaceActions();
     const [, openPanel] = usePanel();
@@ -47,6 +49,10 @@ export default function Show({ conversation: c, access, older = 0, newer = false
     const atEnd = useRef(true);
     // The message a link opened at, kept in view while pictures load until the reader scrolls.
     const anchor = useRef<HTMLElement | null>(null);
+    // Kept from the opening: any later answer from the server already finds everything read.
+    const [firstUnread] = useState(unread);
+    const [away, setAway] = useState(false);
+    const [missed, setMissed] = useState(false);
     // The first message shown when older ones were asked for, and where it was.
     const kept = useRef<{ el: HTMLElement; top: number } | null>(null);
     const log = useRef<HTMLDivElement>(null);
@@ -57,16 +63,33 @@ export default function Show({ conversation: c, access, older = 0, newer = false
     const replying = useReplying();
     const quote = replying?.convId === id ? replying : null;
 
+    const measure = () => {
+        const el = log.current;
+        if (!el) return;
+        const left = el.scrollHeight - el.scrollTop - el.clientHeight;
+        atEnd.current = left < 80;
+        setAway(left > 300);
+        if (atEnd.current) setMissed(false);
+    };
+    const toEnd = () => {
+        anchor.current = null;
+        end.current?.scrollIntoView({ block: 'end' });
+    };
+
     // scrollIntoView returns a Promise in recent Chromium; React would call it as the effect's cleanup.
     useEffect(() => {
         // A copied link (#m-<id>) opens at its message instead of the newest.
         const linked = location.hash.startsWith('#m-') && document.getElementById(location.hash.slice(1));
-        anchor.current = linked || null;
-        if (linked) {
-            linked.scrollIntoView({ block: 'center' });
-            linked.focus({ preventScroll: true });
-            atEnd.current = false;
+        // Otherwise it opens where the unread messages start.
+        const target = linked || document.getElementById('novas');
+        anchor.current = target;
+        if (target) {
+            target.scrollIntoView({ block: 'center' });
+            if (linked) linked.focus({ preventScroll: true });
+            // Where it opens may take no scrolling, so no scroll event either.
+            measure();
         } else end.current?.scrollIntoView({ block: 'end' });
+        if (access === 'member' && id) lastConversation.set(s.ws, id);
     }, [id]);
 
     // Older messages come in above: the reader stays at the one they were reading.
@@ -79,8 +102,11 @@ export default function Show({ conversation: c, access, older = 0, newer = false
 
     // A new message takes to the end who is already there, or who sent it.
     const lastId = list.at(-1)?.id;
+    const newest = useRef(0);
     useEffect(() => {
-        if (atEnd.current || lastId?.startsWith('local:')) end.current?.scrollIntoView({ block: 'end' });
+        if (atEnd.current || lastId?.startsWith('local:')) toEnd();
+        else if (newest.current && Number(lastId) > newest.current) setMissed(true);
+        newest.current = Math.max(newest.current, Number(lastId) || 0);
     }, [lastId]);
 
     if (access === 'denied' || !c)
@@ -181,16 +207,14 @@ export default function Show({ conversation: c, access, older = 0, newer = false
                 className="flex min-h-0 flex-1 flex-col overflow-y-auto [overflow-anchor:none]"
                 role="log"
                 aria-label={`Mensagens em ${label}`}
-                onScroll={(e) => {
-                    const el = e.currentTarget;
-                    atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
-                }}
+                onScroll={measure}
                 onLoadCapture={() => {
                     if (anchor.current) anchor.current.scrollIntoView({ block: 'center' });
                     else if (atEnd.current) end.current?.scrollIntoView({ block: 'end' });
                 }}
                 onWheel={() => (anchor.current = null)}
-                onTouchStart={() => (anchor.current = null)}
+                onPointerDown={() => (anchor.current = null)}
+                onKeyDown={() => (anchor.current = null)}
             >
                 {older > 0 && (
                     <div className="flex justify-center pt-4">
@@ -228,7 +252,7 @@ export default function Show({ conversation: c, access, older = 0, newer = false
                 {list.length === 0 && (
                     <p className="px-4 pb-4 text-muted-foreground">Nenhuma mensagem ainda. Escreva a primeira.</p>
                 )}
-                <MessageList list={list} />
+                <MessageList list={list} unread={firstUnread} />
                 {newer && (
                     <div className="flex justify-center py-4">
                         <Button variant="outline" size="sm" render={<Link href={`/w/${s.ws}/c/${id}`} />}>
@@ -238,7 +262,18 @@ export default function Show({ conversation: c, access, older = 0, newer = false
                 )}
                 <div ref={end} className="h-2" />
             </div>
-            <div className="shrink-0 px-3 pb-3 md:px-4 md:pb-4">
+            <div className="relative shrink-0 px-3 pb-3 md:px-4 md:pb-4">
+                {!newer && (away || missed) && (
+                    <Button
+                        variant={missed ? 'default' : 'outline'}
+                        size="sm"
+                        className="absolute -top-9 left-1/2 z-10 -translate-x-1/2 shadow-sm"
+                        onClick={toEnd}
+                    >
+                        <ArrowDown />
+                        {missed ? 'Novas mensagens' : 'Ir para o fim'}
+                    </Button>
+                )}
                 {c.archived ? (
                     <div className="flex items-center gap-3 rounded-lg border bg-muted px-3 py-2.5 text-muted-foreground">
                         <Archive className="size-4" />

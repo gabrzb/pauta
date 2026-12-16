@@ -98,6 +98,7 @@ export function useWorkspace() {
         myGroup: props.myGroup,
         drafts: props.drafts ?? {},
         saved: props.saved ?? [],
+        groupHandles: props.groupHandles ?? [],
         prefs: props.prefs ?? DEFAULT_PREFS,
         isAdmin: me.role === 'owner' || me.role === 'admin',
         isRestricted: me.role === 'messages_only',
@@ -140,6 +141,12 @@ export function usePanel() {
 /** Where a message is read: its conversation loaded since it, with the thread open when it's a reply. */
 export const messagePath = (ws: string, m: { id: string; convId: string; parentId?: string | null }) =>
     `/w/${ws}/c/${m.convId}?desde=${m.parentId ?? m.id}${m.parentId ? `&painel=thread:${m.parentId}` : ''}#m-${m.id}`;
+
+/** The conversation last open in each workspace, kept in this browser. */
+export const lastConversation = {
+    get: (ws: string) => localStorage.getItem(`last-conversation:${ws}`),
+    set: (ws: string, id: string) => localStorage.setItem(`last-conversation:${ws}`, id),
+};
 
 /** Opens the DM with these people (a group DM for several), creating it the first time. */
 export const openDm = (ws: string, ...userIds: string[]) =>

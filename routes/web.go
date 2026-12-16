@@ -20,6 +20,7 @@ import (
 	"app/handlers/codepreviews"
 	"app/handlers/codes"
 	"app/handlers/conversationmembers"
+	"app/handlers/conversationpeople"
 	"app/handlers/conversations"
 	"app/handlers/dms"
 	"app/handlers/drafts"
@@ -106,6 +107,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 			route.Post("/drafts", drafts.Store)
 			route.Post("/c/{id}/members", conversationmembers.Store)
 			route.Delete("/c/{id}/members", conversationmembers.Destroy)
+			route.Post("/c/{id}/people", conversationpeople.Store)
 			route.Post("/c/{id}/mute", mutes.Store)
 			route.Delete("/c/{id}/mute", mutes.Destroy)
 			route.Post("/c/{id}/archive", archives.Store)

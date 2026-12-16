@@ -1,6 +1,6 @@
 /// <reference types="node" />
 import { execSync } from 'node:child_process';
-import { expect, type Page } from '@playwright/test';
+import { expect, type Browser, type Page } from '@playwright/test';
 
 const mailpit = process.env.MAILPIT_URL ?? 'http://127.0.0.1:8025';
 const run = Date.now().toString(36);
@@ -76,4 +76,17 @@ export async function createWorkspace(page: Page, name: string, invite = '') {
     await page.getByRole('button', { name: 'Continuar' }).click();
     await page.getByLabel('E-mails, separados por vírgula').fill(invite);
     await page.getByRole('button', { name: invite ? 'Enviar convites e abrir' : 'Abrir workspace' }).click();
+}
+
+/** Signs up from the invite e-mailed to `address` and enters the workspace, in a browser of their own. */
+export async function joinFromInvite(browser: Browser, name: string, address: string) {
+    const link = (await lastMail(address, 'convidou você')).match(/https?:\/\/\S+\/invite\/[A-Z0-9-]+/)?.[0];
+    expect(link, 'invite link in the e-mail').toBeTruthy();
+    const page = await (await browser.newContext()).newPage();
+    await page.goto(new URL(link!).pathname);
+    await page.getByRole('link', { name: 'Criar conta' }).click();
+    await signUp(page, name, address);
+    await page.getByRole('button', { name: 'Aceitar e entrar' }).click();
+    await expect(page).toHaveURL(/\/c\/\d+$/);
+    return page;
 }

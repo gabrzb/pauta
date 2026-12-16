@@ -119,4 +119,8 @@ export type WorkspaceProps = {
     role?: Role;
     can?: Partial<Record<PermKey, boolean>>;
     prefs?: Prefs;
+    /** The groups the composer suggests after an "@". */
+    groupHandles?: { name: string; handle: string }[];
+    /** Whom a people picker lists; only there once one opened. */
+    findable?: User[];
 };

@@ -8,6 +8,7 @@ import { useWorkspace } from '@/lib/workspace';
 interface Inbox {
     conversationId: string;
     mentioned: string[];
+    joined?: boolean;
 }
 
 interface Member {
@@ -59,6 +60,7 @@ export function Realtime() {
         'InboxChanged',
         (e) => {
             if (e.conversationId !== openId) router.reload({ only: ['conversations', 'otherChannels', 'members'] });
+            if (e.joined) return void toast('Adicionaram você a um canal');
             const c = s.conv(e.conversationId);
             const where = c ? (c.kind === 'canal' ? `#${c.name}` : c.name) : '';
             const mentioned = e.mentioned.includes(s.me.id);
