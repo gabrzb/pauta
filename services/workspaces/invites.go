@@ -148,6 +148,11 @@ func Find(ctx context.Context, code string, user *models.User) (*Preview, error)
 // an e-mail invite sent after the removal.
 func Accept(ctx context.Context, user *models.User, code string) (*models.Workspace, error) {
 	return db.TransactionValue(ctx, func(ctx context.Context) (*models.Workspace, error) {
+		// The person's account is locked before anything else, so two accepts of
+		// theirs take turns instead of each waiting for rows the other holds.
+		if _, err := model.Query[models.User]().LockForUpdate().Find(ctx, user.ID); err != nil {
+			return nil, err
+		}
 		// The lock makes two accepts of one e-mail invite take turns, so only the first passes.
 		invite, err := usableInvite(model.Query[models.Invite]().LockForUpdate(), ctx, code)
 		if err != nil {
