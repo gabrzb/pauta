@@ -2,7 +2,6 @@ import { useEffect, useLayoutEffect, useRef } from 'react';
 import { Link, router } from '@inertiajs/react';
 import { Archive, ArrowLeft, BellOff, Hash, Info, Lock, Pin, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import {
     Avatar,
     Composer,
@@ -146,42 +145,21 @@ export default function Show({ conversation: c, access, older = 0, newer = false
                         size="sm"
                         className="max-sm:hidden"
                         onClick={() => openPanel(`detalhes:${id}`)}
-                        aria-label={`${c.members.length} membros`}
+                        aria-label={`Detalhes, ${c.members.length} membros`}
+                        title="Detalhes: membros, fixadas e arquivos"
                     >
                         <Users />
                         {c.members.length}
                     </Button>
-                    <Tooltip>
-                        <TooltipTrigger
-                            render={
-                                <Button
-                                    variant="ghost"
-                                    size="icon-sm"
-                                    aria-label="Fixadas"
-                                    className="max-sm:hidden"
-                                    onClick={() => openPanel(`detalhes:${id}`)}
-                                />
-                            }
-                        >
-                            <Pin />
-                        </TooltipTrigger>
-                        <TooltipContent>Mensagens fixadas</TooltipContent>
-                    </Tooltip>
-                    <Tooltip>
-                        <TooltipTrigger
-                            render={
-                                <Button
-                                    variant="ghost"
-                                    size="icon-sm"
-                                    aria-label="Detalhes"
-                                    onClick={() => openPanel(`detalhes:${id}`)}
-                                />
-                            }
-                        >
-                            <Info />
-                        </TooltipTrigger>
-                        <TooltipContent>Detalhes do canal</TooltipContent>
-                    </Tooltip>
+                    <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        className="sm:hidden"
+                        aria-label="Detalhes"
+                        onClick={() => openPanel(`detalhes:${id}`)}
+                    >
+                        <Info />
+                    </Button>
                 </div>
             </header>
             {pinned.length > 0 && (

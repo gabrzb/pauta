@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, router } from '@inertiajs/react';
-import { Hash, Lock, MessageSquareReply, Plus, Search } from 'lucide-react';
+import { Hash, Lock, Plus, Search } from 'lucide-react';
 import { EmptyState, PageHeader } from '@/components/chat';
 import { CreateChannel } from '@/components/channels';
 import { Button } from '@/components/ui/button';
@@ -39,11 +39,14 @@ export default function Browse() {
                 {all.map((c) => {
                     const joined = s.convs.includes(c);
                     return (
-                        <li key={c.id} className="flex items-center gap-3 border-b px-4 py-3">
+                        <li
+                            key={c.id}
+                            className="relative flex items-center gap-3 border-b px-4 py-3 hover:bg-accent/60"
+                        >
                             <div className="min-w-0 flex-1">
                                 <Link
                                     href={`/w/${s.ws}/c/${c.id}`}
-                                    className="flex items-center gap-1 font-semibold hover:underline"
+                                    className="flex items-center gap-1 font-semibold outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
                                 >
                                     {c.private ? <Lock className="size-3.5" /> : <Hash className="size-3.5" />}
                                     {c.name}
@@ -53,13 +56,12 @@ export default function Browse() {
                                     {c.members.length} membros · {c.topic}
                                 </p>
                             </div>
-                            {joined ? (
-                                <Button size="sm" variant="outline" render={<Link href={`/w/${s.ws}/c/${c.id}`} />}>
-                                    <MessageSquareReply />
-                                    Abrir
-                                </Button>
-                            ) : (
-                                <Button size="sm" onClick={() => router.post(`/w/${s.ws}/c/${c.id}/members`)}>
+                            {!joined && (
+                                <Button
+                                    size="sm"
+                                    className="relative"
+                                    onClick={() => router.post(`/w/${s.ws}/c/${c.id}/members`)}
+                                >
                                     Entrar
                                 </Button>
                             )}
