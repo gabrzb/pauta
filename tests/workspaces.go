@@ -18,9 +18,22 @@ import (
 // Workspace creates a workspace owned by owner, inviting emails.
 func Workspace(t testing.TB, client *laraveltest.Client, owner *models.User, name string, emails ...string) *models.Workspace {
 	t.Helper()
-	ws, err := workspaces.Create(client.Context(), owner, name, nil, emails)
-	if err != nil {
-		t.Fatal(err)
+	ctx := client.Context()
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	ws, err := workspaces.Open(ctx, owner, name, workspaces.MemberDomain(owner.Email))
+	must(err)
+	general, err := workspaces.GeneralChannelID(ctx, ws.ID)
+	must(err)
+	must(model.Create(ctx, &models.WorkspaceMember{WorkspaceID: ws.ID, UserID: owner.ID, Role: models.RoleOwner}))
+	must(model.Create(ctx, &models.ConversationMember{ConversationID: general, UserID: owner.ID, JoinedAt: time.Now()}))
+	must(workspaces.CreateLink(ctx, ws, owner.ID))
+	for _, email := range emails {
+		must(workspaces.InviteByEmail(ctx, ws, owner, email))
 	}
 
 	return ws

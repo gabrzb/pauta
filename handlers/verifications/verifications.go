@@ -11,6 +11,7 @@ import (
 
 	"app/models"
 	"app/security"
+	"app/services/access"
 	"app/services/identity"
 	"app/services/workspaces"
 )
@@ -75,6 +76,7 @@ func Store(r *web.Request) *web.Response {
 	// went stale meanwhile leaves the person on its page, which says so.
 	if pending.Invite != "" {
 		ws, err := workspaces.Accept(r, &user, pending.Invite)
+		_, elsewhere := errors.AsType[*access.AdministersElsewhere](err)
 		switch {
 		case err == nil:
 			path, err := workspaces.GeneralPath(r, ws)
@@ -82,7 +84,7 @@ func Store(r *web.Request) *web.Response {
 				return web.Fail(err)
 			}
 			res = web.Redirect(path)
-		case !errors.Is(err, workspaces.ErrInvalidInvite):
+		case !errors.Is(err, workspaces.ErrInvalidInvite) && !elsewhere:
 			return web.Fail(err)
 		}
 	}

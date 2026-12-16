@@ -102,15 +102,15 @@ function Rail() {
                     <TooltipTrigger
                         render={
                             <Link
-                                href="/onboarding/workspace"
-                                aria-label="Criar ou entrar em workspace"
+                                href="/join"
+                                aria-label="Entrar em outro workspace"
                                 className="flex size-[38px] items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring outline-none"
                             />
                         }
                     >
                         <Plus className="size-4" />
                     </TooltipTrigger>
-                    <TooltipContent side="right">Criar ou entrar em workspace</TooltipContent>
+                    <TooltipContent side="right">Entrar em outro workspace</TooltipContent>
                 </Tooltip>
             )}
         </nav>
@@ -259,9 +259,9 @@ export function SidebarContent({ onSearch }: { onSearch: () => void }) {
                                             {x.name}
                                         </DropdownMenuItem>
                                     ))}
-                                <DropdownMenuItem onClick={() => router.visit('/onboarding/workspace')}>
+                                <DropdownMenuItem onClick={() => router.visit('/join')}>
                                     <Plus />
-                                    Criar ou entrar em outro
+                                    Entrar em outro workspace
                                 </DropdownMenuItem>
                             </DropdownMenuGroup>
                         </DropdownMenuContent>

@@ -24,13 +24,13 @@ func TestALoggedInUserWithAWorkspaceNeverLandsOnTheOnboarding(t *testing.T) {
 	}
 }
 
-func TestWithoutAWorkspaceTheHomeOffersAChoiceInsteadOfTheOnboarding(t *testing.T) {
+func TestWithoutAWorkspaceTheHomeAsksForAnInvite(t *testing.T) {
 	client := tests.New(t)
 	ana := client.Create(factories.User)
 
 	client.ActingAs(&ana).Get("/login").AssertOK().AssertInertia("Workspaces/None").AssertProp("employee", false)
-	// The onboarding is still there for whoever chooses it.
-	client.ActingAs(&ana).Get("/onboarding/workspace").AssertOK().AssertInertia("Workspaces/Create")
+	// The page that takes an invite code is there too.
+	client.ActingAs(&ana).Get("/join").AssertOK().AssertInertia("Workspaces/Join")
 }
 
 func TestAnEmployeeWithoutAnActiveWorkspaceIsToldToAskForACode(t *testing.T) {

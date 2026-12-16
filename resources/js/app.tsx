@@ -12,7 +12,8 @@ import type { Prefs } from '@/types';
 // Pages outside the workspace Shell.
 const standalone = (name: string) =>
     name.startsWith('Auth/') ||
-    name === 'Workspaces/Create' ||
+    name.startsWith('Superadmin/') ||
+    name === 'Workspaces/Join' ||
     name === 'Workspaces/None' ||
     name === 'Workspaces/Invite' ||
     name === 'Error';

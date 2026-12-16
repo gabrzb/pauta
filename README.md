@@ -21,6 +21,16 @@ laravel dev               # app, queue worker and Vite
 laravel reverb:start      # WebSockets, in another terminal
 ```
 
+### Superadmin
+
+Only a superadmin creates workspaces, and only this command makes one. Sign up at `/signup`, confirm the e-mail, then run:
+
+```bash
+laravel superadmin you@example.com            # --revoke takes it away
+```
+
+A superadmin creates each workspace at `/superadmin` and invites its admin by e-mail, but can't get into any workspace. The account can't be in one already, so use a separate e-mail from the one you chat with. In production, run it (`./app superadmin you@example.com`) right after the first deploy: until then nobody can create a workspace.
+
 End-to-end tests (Playwright) run against their own `pauta_e2e` database, rebuilt on every run, and read e-mails from Mailpit:
 
 ```bash

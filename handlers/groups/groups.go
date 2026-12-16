@@ -16,6 +16,7 @@ import (
 	"app/jobs"
 	"app/models"
 	"app/security"
+	"app/services/access"
 	"app/services/groups"
 	"app/services/people"
 )
@@ -101,6 +102,9 @@ func Store(r *web.Request) *web.Response {
 	})
 	if errors.Is(err, groups.ErrHandleTaken) {
 		return web.Invalid("handle", err.Error())
+	}
+	if elsewhere, ok := errors.AsType[*access.AdministersElsewhere](err); ok {
+		return web.Invalid("user_ids", elsewhere.Error())
 	}
 	if err != nil {
 		return web.Fail(err)

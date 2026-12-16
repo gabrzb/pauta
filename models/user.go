@@ -25,6 +25,8 @@ type User struct {
 	SessionEpoch    int64                 `json:"-" db:",default"`
 	AvatarPath      *string               `json:"-"`
 	Preferences     *db.JSON[Preferences] `json:"-"`
+	// Superadmin creates workspaces and belongs to none; only commands.Superadmin grants it.
+	Superadmin bool `json:"superadmin"`
 	// DigestedMessageID is the newest mention an e-mail digest already carried.
 	DigestedMessageID *int64    `json:"-"`
 	CreatedAt         time.Time `json:"created_at"`
