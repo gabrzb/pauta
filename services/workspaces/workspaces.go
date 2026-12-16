@@ -33,39 +33,38 @@ var freeMailDomains = []string{
 	"yahoo.com.br", "icloud.com", "uol.com.br", "bol.com.br", "terra.com.br", "proton.me",
 }
 
-// Create opens a workspace owned by owner, with its channels (always
-// including #geral) and the e-mail invites.
-func Create(ctx context.Context, owner *models.User, name string, channels, emails []string) (*models.Workspace, error) {
+// Open makes an empty workspace: its profiles and its #geral, with nobody in
+// it. People with an e-mail at domain join as members.
+func Open(ctx context.Context, creator *models.User, name, domain string) (*models.Workspace, error) {
 	return db.TransactionValue(ctx, func(ctx context.Context) (*models.Workspace, error) {
 		slug, err := uniqueSlug(ctx, name)
 		if err != nil {
 			return nil, err
 		}
-		ws := models.Workspace{Slug: slug, Name: name, Domain: memberDomain(owner.Email), CreatedBy: owner.ID}
+		ws := models.Workspace{Slug: slug, Name: name, Domain: domain, CreatedBy: creator.ID}
 		if err := model.Create(ctx, &ws); err != nil {
-			return nil, err
-		}
-		if err := model.Create(ctx, &models.WorkspaceMember{WorkspaceID: ws.ID, UserID: owner.ID, Role: models.RoleOwner}); err != nil {
 			return nil, err
 		}
 		if err := seedProfiles(ctx, ws.ID); err != nil {
 			return nil, err
 		}
 
-		if err := createChannels(ctx, &ws, owner.ID, channels); err != nil {
+		return &ws, model.Create(ctx, &models.Conversation{
+			WorkspaceID: ws.ID, Kind: models.KindChannel, Name: new(GeneralChannel), CreatedBy: creator.ID,
+		})
+	})
+}
+
+// Create opens a workspace and invites adminEmail to run it. The creator
+// doesn't join.
+func Create(ctx context.Context, creator *models.User, name, adminEmail string) (*models.Workspace, error) {
+	return db.TransactionValue(ctx, func(ctx context.Context) (*models.Workspace, error) {
+		ws, err := Open(ctx, creator, name, MemberDomain(adminEmail))
+		if err != nil {
 			return nil, err
 		}
 
-		if _, err := createInvite(ctx, &ws, owner.ID, nil); err != nil {
-			return nil, err
-		}
-		for _, email := range emails {
-			if err := InviteByEmail(ctx, &ws, owner, email); err != nil {
-				return nil, err
-			}
-		}
-
-		return &ws, nil
+		return ws, InviteAdmin(ctx, ws, creator, adminEmail)
 	})
 }
 
@@ -142,8 +141,10 @@ func uniqueSlug(ctx context.Context, name string) (string, error) {
 	}
 }
 
-func memberDomain(email string) string {
-	_, domain, _ := strings.Cut(strings.ToLower(email), "@")
+// MemberDomain is the domain whose people are members of a workspace run by
+// email: none for a free mail provider.
+func MemberDomain(email string) string {
+	_, domain, _ := strings.Cut(strings.ToLower(strings.TrimSpace(email)), "@")
 	if slices.Contains(freeMailDomains, domain) {
 		return ""
 	}
@@ -160,24 +161,6 @@ func seedProfiles(ctx context.Context, workspaceID int64) error {
 	}
 
 	return model.InsertMany(ctx, rows)
-}
-
-func createChannels(ctx context.Context, ws *models.Workspace, ownerID int64, names []string) error {
-	names = slices.Insert(slices.Clone(names), 0, GeneralChannel)
-	for i, name := range names {
-		if slices.Index(names, name) < i {
-			continue
-		}
-		conv := models.Conversation{WorkspaceID: ws.ID, Kind: models.KindChannel, Name: &name, CreatedBy: ownerID}
-		if err := model.Create(ctx, &conv); err != nil {
-			return err
-		}
-		if err := model.Create(ctx, &models.ConversationMember{ConversationID: conv.ID, UserID: ownerID, JoinedAt: date.Now(ctx)}); err != nil {
-			return err
-		}
-	}
-
-	return nil
 }
 
 // Touch records that member is using the workspace now, at most once a minute.

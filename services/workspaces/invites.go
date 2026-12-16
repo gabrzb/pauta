@@ -37,18 +37,62 @@ type Preview struct {
 	Email    string
 	Members  int
 	Channels int
+	// Role is what accepting makes of the person looking; empty for a guest
+	// whose e-mail would decide it.
+	Role models.Role
 }
 
 // InviteByEmail e-mails email a single-use invite to ws.
 func InviteByEmail(ctx context.Context, ws *models.Workspace, inviter *models.User, email string) error {
+	return inviteByEmail(ctx, ws, inviter, email, nil)
+}
+
+func inviteByEmail(ctx context.Context, ws *models.Workspace, inviter *models.User, email string, role *models.Role) error {
 	email = strings.ToLower(email)
-	invite, err := createInvite(ctx, ws, inviter.ID, &email)
+	invite, err := createInvite(ctx, ws, inviter.ID, &email, role)
 	if err != nil {
 		return err
 	}
 
 	return db.AfterCommit(ctx, func(ctx context.Context) error {
 		return mail.To(mail.Addr(email)).Queue(ctx, mails.Invite{Code: invite.Code, Workspace: ws.Name, Inviter: inviter.Name})
+	})
+}
+
+// CreateLink makes the workspace's open invite link, in inviterID's name.
+func CreateLink(ctx context.Context, ws *models.Workspace, inviterID int64) error {
+	_, err := createInvite(ctx, ws, inviterID, nil, nil)
+
+	return err
+}
+
+// ErrSuperadmin refuses an invite to a superadmin's account.
+var ErrSuperadmin = errors.New("Esta conta é de superadmin e não participa de workspaces.")
+
+// InviteAdmin e-mails email an invite to run ws. It is refused right away to
+// an account that couldn't accept it: a superadmin's, or one that already
+// administers another workspace.
+func InviteAdmin(ctx context.Context, ws *models.Workspace, inviter *models.User, email string) error {
+	email = strings.ToLower(strings.TrimSpace(email))
+
+	return db.Transaction(ctx, func(ctx context.Context) error {
+		invitee, err := model.Query[models.User]().WhereEq("email", email).First(ctx)
+		switch {
+		case db.IsNotFound(err):
+		case err != nil:
+			return err
+		case invitee.Superadmin:
+			return ErrSuperadmin
+		default:
+			if err := access.MayAdminister(ctx, ws.ID, []int64{invitee.ID}); err != nil {
+				return err
+			}
+		}
+		if err := inviteByEmail(ctx, ws, inviter, email, new(models.RoleAdmin)); err != nil {
+			return err
+		}
+
+		return access.Audit(ctx, &models.Actor{UserID: inviter.ID, WorkspaceID: ws.ID}, "admin.invited", "workspace", ws.ID, map[string]any{"email": email})
 	})
 }
 
@@ -64,7 +108,7 @@ func Find(ctx context.Context, code string, user *models.User) (*Preview, error)
 		if err != nil && !db.IsNotFound(err) {
 			return nil, err
 		}
-		if !invites(&invite, user) || barred(&invite, &member) {
+		if user.Superadmin || !invites(&invite, user) || barred(&invite, &member) {
 			return nil, ErrInvalidInvite
 		}
 	}
@@ -89,13 +133,17 @@ func Find(ctx context.Context, code string, user *models.User) (*Preview, error)
 	if invite.Email != nil {
 		preview.Email = *invite.Email
 	}
+	if user != nil || invite.Role != nil {
+		preview.Role = roleFor(&invite, &ws, user)
+	}
 
 	return preview, nil
 }
 
 // Accept makes user a member of the workspace code invites to, and of its
-// #geral: a member when their e-mail has the workspace's domain, a guest
-// otherwise. Accepting a workspace one already belongs to changes nothing; a
+// #geral: an admin when the invite says so, a member when their e-mail has the
+// workspace's domain, a guest otherwise. Accepting a workspace one already
+// belongs to changes nothing, unless the invite makes them an admin; a
 // removed member comes back, with the role a newcomer would get, only through
 // an e-mail invite sent after the removal.
 func Accept(ctx context.Context, user *models.User, code string) (*models.Workspace, error) {
@@ -105,7 +153,7 @@ func Accept(ctx context.Context, user *models.User, code string) (*models.Worksp
 		if err != nil {
 			return nil, err
 		}
-		if !invites(&invite, user) {
+		if user.Superadmin || !invites(&invite, user) {
 			return nil, ErrInvalidInvite
 		}
 		ws, err := model.Find[models.Workspace](ctx, invite.WorkspaceID)
@@ -113,9 +161,10 @@ func Accept(ctx context.Context, user *models.User, code string) (*models.Worksp
 			return nil, err
 		}
 
+		role := roleFor(&invite, &ws, user)
 		member, joined, err := model.FirstOrCreate[models.WorkspaceMember](ctx,
 			db.Values{"workspace_id": ws.ID, "user_id": user.ID},
-			db.Values{"role": RoleFor(&ws, user)},
+			db.Values{"role": role},
 		)
 		if err != nil {
 			return nil, err
@@ -124,15 +173,32 @@ func Accept(ctx context.Context, user *models.User, code string) (*models.Worksp
 			return nil, ErrInvalidInvite
 		}
 		if member.RemovedAt != nil {
-			if err := model.Update(ctx, &member, db.Values{"removed_at": nil, "role": RoleFor(&ws, user)}); err != nil {
+			if err := model.Update(ctx, &member, db.Values{"removed_at": nil, "role": role}); err != nil {
 				return nil, err
 			}
 			joined = true
 		}
-		if joined {
+		if invite.Role != nil {
+			// Whoever was blocked or waiting for a code gets in too: a superadmin chose them.
+			values := db.Values{"access_state": models.AccessActive, "blocked_at": nil}
+			if role.Broader(member.Role) {
+				values["role"] = role
+			}
+			if err := model.Update(ctx, &member, values); err != nil {
+				return nil, err
+			}
+		}
+		if joined || invite.Role != nil {
 			if err := access.CheckReturn(ctx, &member); err != nil {
 				return nil, err
 			}
+		}
+		if invite.Role != nil {
+			if err := startLink(ctx, &ws, user); err != nil {
+				return nil, err
+			}
+		}
+		if joined {
 			general, err := GeneralChannelID(ctx, ws.ID)
 			if err != nil {
 				return nil, err
@@ -180,8 +246,27 @@ func invites(invite *models.Invite, user *models.User) bool {
 	return invite.Email == nil || strings.EqualFold(*invite.Email, user.Email)
 }
 
-// RoleFor is the role user gets on joining ws.
-func RoleFor(ws *models.Workspace, user *models.User) models.Role {
+// startLink gives a workspace its invite link once its first admin arrives,
+// in their name, and puts #geral in it too: nobody in the workspace knows the
+// superadmin who opened it.
+func startLink(ctx context.Context, ws *models.Workspace, admin *models.User) error {
+	exists, err := model.Query[models.Invite]().WhereEq("workspace_id", ws.ID).WhereNull("email").Exists(ctx)
+	if err != nil || exists {
+		return err
+	}
+	if _, err := model.Query[models.Conversation]().WhereEq("workspace_id", ws.ID).WhereEq("name", GeneralChannel).
+		Update(ctx, db.Values{"created_by": admin.ID}); err != nil {
+		return err
+	}
+
+	return CreateLink(ctx, ws, admin.ID)
+}
+
+// roleFor is the role user gets on joining ws through invite.
+func roleFor(invite *models.Invite, ws *models.Workspace, user *models.User) models.Role {
+	if invite.Role != nil {
+		return *invite.Role
+	}
 	if ws.Domain != "" && strings.HasSuffix(strings.ToLower(user.Email), "@"+ws.Domain) {
 		return models.RoleMember
 	}
@@ -189,7 +274,7 @@ func RoleFor(ws *models.Workspace, user *models.User) models.Role {
 	return models.RoleGuest
 }
 
-func createInvite(ctx context.Context, ws *models.Workspace, inviterID int64, email *string) (*models.Invite, error) {
+func createInvite(ctx context.Context, ws *models.Workspace, inviterID int64, email *string, role *models.Role) (*models.Invite, error) {
 	for {
 		code, err := randomCode()
 		if err != nil {
@@ -203,7 +288,7 @@ func createInvite(ctx context.Context, ws *models.Workspace, inviterID int64, em
 		if taken {
 			continue
 		}
-		invite := models.Invite{WorkspaceID: ws.ID, Email: email, Code: code, InvitedBy: inviterID, ExpiresAt: date.Now(ctx).Add(InviteLifetime)}
+		invite := models.Invite{WorkspaceID: ws.ID, Email: email, Role: role, Code: code, InvitedBy: inviterID, ExpiresAt: date.Now(ctx).Add(InviteLifetime)}
 
 		return &invite, model.Create(ctx, &invite)
 	}

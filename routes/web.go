@@ -52,7 +52,6 @@ import (
 	"app/handlers/threads"
 	"app/handlers/uploads"
 	"app/handlers/verifications"
-	"app/handlers/workspaces"
 	"app/security"
 )
 
@@ -88,7 +87,6 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/logout", sessions.Destroy)
 		route.Get("/home", home.Show).Name("home").WithHead(head.Head{Title: "Pauta"})
 		route.Inertia("/onboarding/workspace", "Workspaces/Create").WithHead(head.Head{Title: "Criar workspace"})
-		route.Post("/onboarding/workspace", workspaces.Store)
 		route.Post("/invite/{code}", memberships.Store).Middleware(middleware.ThrottlePerMinute(30).WithBucket("invite"))
 
 		route.Prefix("/w/{ws}").Middleware(security.ResolveWorkspace{}).Group(func(route *routing.Router) {

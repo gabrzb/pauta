@@ -2,6 +2,7 @@ import { Link, useForm, usePage } from '@inertiajs/react';
 import { Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { AuthLayout } from '@/layouts/auth-layout';
+import { ROLE_LABELS } from '@/lib/workspace';
 import type { AuthUser, Role, Workspace } from '@/types';
 
 interface InviteProps {
@@ -39,7 +40,11 @@ export default function Invite() {
     return (
         <AuthLayout
             title={`${invite.inviter} te convidou`}
-            sub={`Para entrar no workspace ${ws.name}, com ${plural(invite.members, 'pessoa', 'pessoas')} e ${plural(invite.channels, 'canal', 'canais')}.`}
+            sub={
+                invite.role === 'admin'
+                    ? `Para administrar o workspace ${ws.name}.`
+                    : `Para entrar no workspace ${ws.name}, com ${plural(invite.members, 'pessoa', 'pessoas')} e ${plural(invite.channels, 'canal', 'canais')}.`
+            }
         >
             <div className="flex items-center gap-3 rounded-lg border bg-card p-3">
                 <span className="flex size-11 items-center justify-center rounded-lg bg-primary font-bold text-primary-foreground">
@@ -69,7 +74,7 @@ export default function Invite() {
                         </p>
                     )}
                     <p className="text-xs text-muted-foreground">
-                        Você entra como {invite.role === 'member' ? 'membro' : 'convidado'}. Seu nome e e-mail ficam
+                        Você entra como {ROLE_LABELS[invite.role ?? 'guest'].toLowerCase()}. Seu nome e e-mail ficam
                         visíveis para a equipe.
                     </p>
                 </>

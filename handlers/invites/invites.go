@@ -47,8 +47,9 @@ func Show(r *web.Request) *web.Response {
 	}
 	if user == nil {
 		security.Intend(r, "/invite/"+url.PathEscape(code))
-	} else {
-		invite["role"] = workspaces.RoleFor(&preview.Workspace, user)
+	}
+	if preview.Role != "" {
+		invite["role"] = preview.Role
 	}
 
 	return inertia.Render("Workspaces/Invite", inertia.Props{"invite": invite})

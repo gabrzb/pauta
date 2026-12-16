@@ -106,8 +106,8 @@ func MayAdminister(ctx context.Context, workspaceID int64, userIDs []int64) erro
 	return nil
 }
 
-// CheckReturn applies MayAdminister to a member who just came in or back,
-// whose old groups may already make them an admin.
+// CheckReturn applies MayAdminister to a member who just came in or back, if
+// their role, or the groups they were in before, make them an admin.
 func CheckReturn(ctx context.Context, member *models.WorkspaceMember) error {
 	role, err := EffectiveRole(ctx, member)
 	if err != nil || !role.Administers() {
