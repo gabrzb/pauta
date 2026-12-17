@@ -14,6 +14,7 @@ import (
 	"app/handlers/activity"
 	"app/handlers/archives"
 	"app/handlers/attachments"
+	"app/handlers/auditlogs"
 	"app/handlers/avatars"
 	"app/handlers/codelogins"
 	"app/handlers/codepasswords"
@@ -33,6 +34,7 @@ import (
 	"app/handlers/groups"
 	"app/handlers/home"
 	"app/handlers/invites"
+	"app/handlers/mailsettings"
 	"app/handlers/memberpasswords"
 	"app/handlers/members"
 	"app/handlers/memberships"
@@ -41,6 +43,7 @@ import (
 	"app/handlers/passwords"
 	"app/handlers/people"
 	"app/handlers/pins"
+	"app/handlers/platformsettings"
 	"app/handlers/preferences"
 	"app/handlers/profile"
 	"app/handlers/reactions"
@@ -95,6 +98,9 @@ func Web(route *routing.Router, cfg *config.Config) {
 			route.Get("/", workspaces.Index).WithHead(head.Head{Title: "Workspaces"})
 			route.Post("/workspaces", workspaces.Store)
 			route.Post("/workspaces/{id}/admins", workspaceadmins.Store)
+			route.Get("/settings", platformsettings.Edit).WithHead(head.Head{Title: "Geral"})
+			route.Get("/mail", mailsettings.Edit).WithHead(head.Head{Title: "E-mail"})
+			route.Get("/history", auditlogs.Index).WithHead(head.Head{Title: "Histórico"})
 		})
 
 		route.Prefix("/w/{ws}").Middleware(security.ResolveWorkspace{}).Group(func(route *routing.Router) {

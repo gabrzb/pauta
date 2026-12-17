@@ -84,7 +84,9 @@ func TestOnlyASuperadminReachesTheSuperadminArea(t *testing.T) {
 	outsider := client.Create(factories.User)
 
 	for _, user := range []*models.User{&owner, &outsider} {
-		client.ActingAs(user).Get("/superadmin").AssertForbidden()
+		for _, page := range []string{"", "/settings", "/mail", "/history"} {
+			client.ActingAs(user).Get("/superadmin" + page).AssertForbidden()
+		}
 		create(client, user, map[string]any{"name": "Feira", "admin_email": "ana@feira.com.br"}).AssertForbidden()
 		client.ActingAs(user).PostJSON(adminsPath(ws.ID), map[string]any{"email": "ana@feira.com.br"}).AssertForbidden()
 	}

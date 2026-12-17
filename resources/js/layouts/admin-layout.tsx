@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import { Link } from '@inertiajs/react';
-import { ArrowLeft, HardHat, ShieldCheck, Users, UsersRound } from 'lucide-react';
+import { Link, usePage } from '@inertiajs/react';
+import { ArrowLeft, HardHat, ShieldCheck, Users, UsersRound, type LucideIcon } from 'lucide-react';
 import { useWorkspace } from '@/lib/workspace';
 import { cn } from '@/lib/utils';
 
@@ -11,24 +11,32 @@ const ITEMS = [
     { to: '/roles', label: 'Perfis de acesso', icon: ShieldCheck },
 ];
 
-export default function AdminLayout({ children }: { children: ReactNode }) {
-    const { ws, url } = useWorkspace();
-    const base = `/w/${ws}/admin`;
+/** An area with its own side menu; the item with no `to` is the area's first page, at `base`. */
+export function MenuLayout({
+    label,
+    base,
+    items,
+    top,
+    bottom,
+    children,
+}: {
+    label: string;
+    base: string;
+    items: { to: string; label: string; icon: LucideIcon }[];
+    top: ReactNode;
+    bottom?: ReactNode;
+    children: ReactNode;
+}) {
+    const { url } = usePage();
     const path = url.split('?')[0].replace(/\/$/, '');
     return (
         <div className="flex h-dvh flex-col md:flex-row">
             <nav
-                aria-label="Administração"
+                aria-label={label}
                 className="flex shrink-0 flex-wrap gap-1 border-b bg-sidebar p-2 md:w-60 md:flex-col md:flex-nowrap md:px-3 md:border-r md:border-b-0 md:py-4"
             >
-                <Link
-                    href={`/w/${ws}`}
-                    className="flex shrink-0 items-center gap-1.5 px-2.5 text-muted-foreground max-md:h-8 max-md:basis-full md:pb-3 hover:text-foreground md:flex"
-                >
-                    <ArrowLeft className="size-3.5" />
-                    Voltar ao workspace
-                </Link>
-                {ITEMS.map((i) => {
+                {top}
+                {items.map((i) => {
                     const href = base + i.to;
                     const active = i.to ? path.startsWith(href) : path === href;
                     return (
@@ -48,10 +56,33 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
                         </Link>
                     );
                 })}
+                {bottom}
             </nav>
             <main id="conteudo" className="flex min-h-0 flex-1 flex-col overflow-y-auto">
                 {children}
             </main>
         </div>
+    );
+}
+
+export default function AdminLayout({ children }: { children: ReactNode }) {
+    const { ws } = useWorkspace();
+    return (
+        <MenuLayout
+            label="Administração"
+            base={`/w/${ws}/admin`}
+            items={ITEMS}
+            top={
+                <Link
+                    href={`/w/${ws}`}
+                    className="flex shrink-0 items-center gap-1.5 px-2.5 text-muted-foreground max-md:h-8 max-md:basis-full md:pb-3 hover:text-foreground md:flex"
+                >
+                    <ArrowLeft className="size-3.5" />
+                    Voltar ao workspace
+                </Link>
+            }
+        >
+            {children}
+        </MenuLayout>
     );
 }

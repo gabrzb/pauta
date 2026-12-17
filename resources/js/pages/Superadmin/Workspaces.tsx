@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
-import { router, useForm, usePage } from '@inertiajs/react';
-import { LogOut, Plus } from 'lucide-react';
+import { useForm, usePage } from '@inertiajs/react';
+import { Plus, Search } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -10,7 +11,8 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import { Field, Logo } from '@/layouts/auth-layout';
+import { Input } from '@/components/ui/input';
+import { Field } from '@/layouts/auth-layout';
 
 interface Row {
     id: number;
@@ -132,57 +134,90 @@ export default function Workspaces() {
     const { workspaces } = usePage<Props>().props;
     const [creating, setCreating] = useState(false);
     const [inviting, setInviting] = useState<Row | null>(null);
+    const [q, setQ] = useState('');
+    const term = q.trim().toLowerCase();
+    const list = workspaces.filter((w) =>
+        [w.name, ...w.admins, ...w.pending_admins].some((text) => text.toLowerCase().includes(term)),
+    );
 
     return (
-        <div className="mx-auto min-h-dvh max-w-3xl space-y-8 p-4 md:p-8">
-            <header className="flex items-center justify-between">
-                <Logo />
-                <Button variant="ghost" onClick={() => router.post('/logout')}>
-                    <LogOut />
-                    Sair
+        <div className="space-y-5 p-4 md:p-8">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+                <h1 className="text-xl font-bold md:text-[22px]">Workspaces</h1>
+                <Button onClick={() => setCreating(true)}>
+                    <Plus />
+                    Criar workspace
                 </Button>
-            </header>
-            <main className="space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                    <h1 className="text-2xl font-bold">Workspaces</h1>
-                    <Button onClick={() => setCreating(true)}>
-                        <Plus />
-                        Criar workspace
-                    </Button>
-                </div>
-                {workspaces.length === 0 ? (
-                    <p className="border-t py-6 text-muted-foreground">Nenhum workspace ainda.</p>
-                ) : (
-                    <ul className="divide-y border-y">
-                        {workspaces.map((w) => (
-                            <li key={w.id} className="flex flex-wrap items-center justify-between gap-3 py-4">
-                                <div className="min-w-0 flex-1 basis-60 space-y-0.5 break-words">
-                                    <h2 className="font-semibold">{w.name}</h2>
-                                    <p>
-                                        {w.admins.length > 0
-                                            ? `Administração: ${w.admins.join(', ')}`
-                                            : 'Sem administrador'}
-                                    </p>
-                                    {w.pending_admins.length > 0 && (
-                                        <p className="text-muted-foreground">
-                                            Convite enviado a {w.pending_admins.join(', ')}
-                                        </p>
-                                    )}
-                                    <p className="text-xs text-muted-foreground">Criado em {day(w.created_at)}</p>
-                                </div>
-                                <Button
-                                    variant="outline"
-                                    size="sm"
-                                    aria-label={`Convidar administrador para ${w.name}`}
-                                    onClick={() => setInviting(w)}
-                                >
-                                    Convidar administrador
-                                </Button>
-                            </li>
-                        ))}
-                    </ul>
-                )}
-            </main>
+            </div>
+            {workspaces.length === 0 ? (
+                <p className="border-t py-6 text-muted-foreground">Nenhum workspace ainda.</p>
+            ) : (
+                <>
+                    <div className="relative max-w-sm">
+                        <Search className="absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
+                        <Input
+                            aria-label="Buscar workspace ou administrador"
+                            placeholder="Buscar workspace ou administrador"
+                            className="pl-8"
+                            value={q}
+                            onChange={(e) => setQ(e.target.value)}
+                        />
+                    </div>
+                    <div className="relative overflow-x-auto rounded-lg border bg-card">
+                        <table className="w-full min-w-[720px] text-left">
+                            <thead className="bg-muted text-xs text-muted-foreground">
+                                <tr>
+                                    <th className="px-4 py-2 font-semibold">Workspace</th>
+                                    <th className="px-4 font-semibold">Administração</th>
+                                    <th className="px-4 font-semibold">Criado em</th>
+                                    <th>
+                                        <span className="sr-only">Ações</span>
+                                    </th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {list.map((w) => (
+                                    <tr key={w.id} className="border-t">
+                                        <td className="px-4 py-3 font-semibold break-words">{w.name}</td>
+                                        <td className="px-4 py-3 break-words">
+                                            {w.admins.length > 0 ? (
+                                                w.admins.join(', ')
+                                            ) : (
+                                                <Badge variant="outline">Sem administrador</Badge>
+                                            )}
+                                            {w.pending_admins.length > 0 && (
+                                                <p className="text-xs text-muted-foreground">
+                                                    Convite enviado a {w.pending_admins.join(', ')}
+                                                </p>
+                                            )}
+                                        </td>
+                                        <td className="px-4 whitespace-nowrap text-muted-foreground">
+                                            {day(w.created_at)}
+                                        </td>
+                                        <td className="pr-3 text-right">
+                                            <Button
+                                                variant="outline"
+                                                size="sm"
+                                                aria-label={`Convidar administrador para ${w.name}`}
+                                                onClick={() => setInviting(w)}
+                                            >
+                                                Convidar administrador
+                                            </Button>
+                                        </td>
+                                    </tr>
+                                ))}
+                                {list.length === 0 && (
+                                    <tr className="border-t">
+                                        <td colSpan={4} className="px-4 py-6 text-muted-foreground">
+                                            Nenhum resultado para “{q.trim()}”.
+                                        </td>
+                                    </tr>
+                                )}
+                            </tbody>
+                        </table>
+                    </div>
+                </>
+            )}
             {creating && <CreateWorkspace onClose={() => setCreating(false)} />}
             {inviting && <InviteAdmin workspace={inviting} onClose={() => setInviting(null)} />}
         </div>
