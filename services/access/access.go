@@ -119,6 +119,8 @@ func Audit(ctx context.Context, actor *models.Actor, action, targetType string, 
 	}
 	if actor.UserID != 0 {
 		actorID = &actor.UserID
+	} else {
+		data["server"] = true
 	}
 
 	return model.Create(ctx, &models.AuditLog{

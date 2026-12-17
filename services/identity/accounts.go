@@ -16,7 +16,11 @@ import (
 
 	"app/mails"
 	"app/models"
+	"app/services/platform"
 )
+
+// ErrSignUpClosed refuses a new account to someone without an invite.
+var ErrSignUpClosed = errors.New("O cadastro é só para quem tem convite. Abra o link do convite que você recebeu.")
 
 // Register creates an unverified account and sends its e-mail code. When the
 // e-mail already has an account, it changes nothing, e-mails the owner instead
@@ -30,7 +34,12 @@ func Register(ctx context.Context, name, email, password string) (*models.User, 
 	return db.TransactionValue(ctx, func(ctx context.Context) (*models.User, error) {
 		existing, err := model.Query[models.User]().Where("email", "=", email).First(ctx)
 		if err == nil {
-			return nil, mail.To(&existing).Queue(ctx, mails.AccountExists{})
+			brand, err := platform.Brand(ctx)
+			if err != nil {
+				return nil, err
+			}
+
+			return nil, mail.To(&existing).Queue(ctx, mails.AccountExists{Brand: brand})
 		}
 		if !errors.Is(err, sql.ErrNoRows) {
 			return nil, err
@@ -56,8 +65,9 @@ func MarkEmailVerified(ctx context.Context, user *models.User) error {
 
 // UserFromProfile finds or creates the account of someone who logged in with
 // a provider. It links an existing account only through an e-mail the provider
-// verified, and returns nil when there is none.
-func UserFromProfile(ctx context.Context, profile *social.Profile) (*models.User, error) {
+// verified, and returns nil when there is none. Without mayCreate, someone
+// who has no account gets ErrSignUpClosed.
+func UserFromProfile(ctx context.Context, profile *social.Profile, mayCreate bool) (*models.User, error) {
 	linked, err := model.Query[models.User]().
 		Where("provider", "=", profile.Provider).Where("provider_id", "=", profile.ID).First(ctx)
 	if err == nil {
@@ -74,6 +84,9 @@ func UserFromProfile(ctx context.Context, profile *social.Profile) (*models.User
 
 	user, err := model.Query[models.User]().Where("email", "=", email).First(ctx)
 	if errors.Is(err, sql.ErrNoRows) {
+		if !mayCreate {
+			return nil, ErrSignUpClosed
+		}
 		now := date.Now(ctx)
 		user = models.User{
 			Name:            cmp.Or(profile.Name, email),

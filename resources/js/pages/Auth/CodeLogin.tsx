@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { ArrowLeft, CircleAlert, Loader2 } from 'lucide-react';
 import { fast } from '@/components/chat';
 import { Button } from '@/components/ui/button';
+import { days, usePlatform } from '@/lib/platform';
 import { AuthLayout } from '@/layouts/auth-layout';
 import { cn } from '@/lib/utils';
 
@@ -14,6 +15,7 @@ interface Preview {
 }
 
 export default function CodeLogin() {
+    const { codeDays } = usePlatform();
     const page = usePage();
     const [chars, setChars] = useState(['', '', '', '', '']);
     const [err, setErr] = useState('');
@@ -125,7 +127,7 @@ export default function CodeLogin() {
                 </Button>
             </form>
             <p className="text-muted-foreground">
-                Sem código? Peça ao seu responsável ou ao RH. Cada código vale por 7 dias.
+                Sem código? Peça ao seu responsável ou ao RH. Cada código vale por {days(codeDays)}.
             </p>
             <Link href="/login" className="flex items-center gap-1 text-muted-foreground hover:text-foreground">
                 <ArrowLeft className="size-4" />

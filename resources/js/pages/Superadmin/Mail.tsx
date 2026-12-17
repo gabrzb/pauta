@@ -1,4 +1,5 @@
-import { useForm } from '@inertiajs/react';
+import { router, useForm } from '@inertiajs/react';
+import { Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/layouts/auth-layout';
 import { Section } from '@/layouts/superadmin-layout';
@@ -30,7 +31,15 @@ export default function Mail({ mail }: Props) {
     });
 
     return (
-        <form className="p-4 md:p-8" noValidate autoComplete="off" onSubmit={(e) => e.preventDefault()}>
+        <form
+            className="p-4 md:p-8"
+            noValidate
+            autoComplete="off"
+            onSubmit={(e) => {
+                e.preventDefault();
+                form.put('/superadmin/mail', { preserveScroll: true, onSuccess: () => form.reset('password') });
+            }}
+        >
             <div className="space-y-1 pb-5">
                 <h1 className="text-xl font-bold md:text-[22px]">E-mail</h1>
                 <p className="text-muted-foreground">
@@ -65,10 +74,22 @@ export default function Mail({ mail }: Props) {
                 />
             </Section>
             <div className="flex flex-wrap items-center gap-4 border-t pt-5">
-                {/* shortcut: the page doesn't save yet, the e-mail step of the panel turns this on */}
-                <Button type="submit" disabled>
-                    Testar e salvar
+                <Button type="submit" disabled={form.processing}>
+                    {form.processing && <Loader2 className="animate-spin" />}
+                    {form.processing ? 'Testando' : 'Testar e salvar'}
                 </Button>
+                {mail.host && (
+                    <Button
+                        type="button"
+                        variant="outline"
+                        disabled={form.processing}
+                        onClick={() =>
+                            router.delete('/superadmin/mail', { preserveScroll: true, preserveState: false })
+                        }
+                    >
+                        Voltar ao servidor da instalação
+                    </Button>
+                )}
                 <p className="text-xs text-muted-foreground">
                     Você recebe um e-mail de teste. Se o envio falhar, nada muda.
                 </p>

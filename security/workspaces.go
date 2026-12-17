@@ -7,6 +7,7 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
+	"go.laravel.com/head"
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
@@ -16,6 +17,7 @@ import (
 	"app/services/conversations"
 	"app/services/groups"
 	"app/services/messaging"
+	"app/services/platform"
 	"app/services/workspaces"
 )
 
@@ -73,6 +75,12 @@ func (ResolveWorkspace) Handle(r *web.Request, next web.Next) *web.Response {
 	for _, perm := range models.Permissions {
 		can[perm] = actor.Can(perm)
 	}
+	settings, err := platform.Settings(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	// These pages have no title of their own: the tab shows the platform's name.
+	head.Merge(r, head.Head{Title: platform.Name(r, settings), TitleTemplate: "%s"})
 	inertia.Share(r, "workspace", WorkspaceSwitcher{Workspace: *ws, Initials: ws.Initials()})
 	inertia.Share(r, "workspaces", switcher)
 	inertia.Share(r, "role", actor.Role)

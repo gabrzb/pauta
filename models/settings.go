@@ -2,8 +2,6 @@ package models
 
 import (
 	"time"
-
-	"go.laravel.com/crypt"
 )
 
 // Settings are the platform's, set by a superadmin. The table has one row,
@@ -20,13 +18,14 @@ type Settings struct {
 	// StorageGB is each workspace's share of the disk; nil is no limit.
 	StorageGB *int `json:"storage_gb" db:"storage_gb"`
 	// MailHost is nil while e-mails go out through the server in .env.
-	MailHost     *string                  `json:"-"`
-	MailPort     int                      `json:"-"`
-	MailUsername *string                  `json:"-"`
-	MailPassword *crypt.Encrypted[string] `json:"-"`
-	MailFrom     *string                  `json:"-"`
-	CreatedAt    *time.Time               `json:"-"`
-	UpdatedAt    *time.Time               `json:"-"`
+	MailHost     *string `json:"-"`
+	MailPort     int     `json:"-"`
+	MailUsername *string `json:"-"`
+	// MailPassword is encrypted. Only sending reads it, so a changed APP_KEY stops the e-mails and not every page.
+	MailPassword *string    `json:"-"`
+	MailFrom     *string    `json:"-"`
+	CreatedAt    *time.Time `json:"-"`
+	UpdatedAt    *time.Time `json:"-"`
 }
 
 func (Settings) TableName() string {

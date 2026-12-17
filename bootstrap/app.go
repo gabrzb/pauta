@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/config"
 	"go.laravel.com/db"
 	"go.laravel.com/db/postgres"
+	"go.laravel.com/head"
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
@@ -23,6 +24,7 @@ import (
 	"app/routes"
 	"app/security"
 	"app/services"
+	"app/services/platform"
 )
 
 func Options() laravel.Options {
@@ -55,12 +57,12 @@ func Options() laravel.Options {
 		},
 		Register: func(app *laravel.Registrar) error {
 			env := app.Env()
-			app.Mailer("smtp", mails.SMTP{
+			app.Mailer("smtp", platform.Mailer{Default: mails.SMTP{
 				Host:     env.String("MAIL_HOST", "127.0.0.1"),
 				Port:     env.Int("MAIL_PORT", 1025),
 				Username: env.String("MAIL_USERNAME", ""),
 				Password: env.String("MAIL_PASSWORD", ""),
-			})
+			}})
 
 			return nil
 		},
@@ -81,8 +83,22 @@ func Options() laravel.Options {
 }
 
 func share(r *web.Request) (inertia.Props, error) {
+	settings, err := platform.Settings(r)
+	if err != nil {
+		return nil, err
+	}
+	name, logo := platform.Name(r, settings), platform.LogoPath(settings)
+	icon := head.Icon{Href: "/favicon.svg", Type: "image/svg+xml"}
+	if logo != "" {
+		icon = head.Icon{Href: logo, Type: "image/png"}
+	}
+	head.Merge(r, head.Head{TitleTemplate: "%s · " + name, Icons: []head.Icon{icon}})
+
 	return inertia.Props{
-		"name":      config.From(r).App.Name,
+		"platform": inertia.Props{
+			"name": name, "logo": logo,
+			"maxFileMb": settings.MaxFileMB, "inviteDays": settings.InviteDays, "codeDays": settings.CodeDays,
+		},
 		"status":    r.Session().Get("status"),
 		"auth.user": models.CurrentUser(r),
 	}, nil

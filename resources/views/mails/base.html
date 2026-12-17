@@ -1,0 +1,13 @@
+{{template "mail::layout" .}}
+
+{{define "header"}}
+<tr>
+<td class="header" style="padding: 0 0 40px;">
+<a href="{{url "/"}}" style="color: #09090b; font-size: 18px; font-weight: 600; letter-spacing: -0.01em; text-decoration: none;">
+{{if .Logo}}<img src="{{.Logo}}" alt="{{.Name}}" height="32" style="display: block; height: 32px; width: auto; border: 0;">{{else}}{{.Name}}{{end}}
+</a>
+</td>
+</tr>
+{{end}}
+
+{{define "footer"}}{{template "mail::footer" .Name}}{{end}}

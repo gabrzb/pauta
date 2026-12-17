@@ -32,7 +32,7 @@ func Show(r *web.Request) *web.Response {
 		return web.RedirectRoute("login")
 	}
 
-	return inertia.Render("Auth/Verify", inertia.Props{"email": pending.Email, "purpose": pending.Purpose})
+	return inertia.Render("Auth/Verify", inertia.Props{"email": pending.Email, "purpose": pending.Purpose, "invite": pending.Invite})
 }
 
 func Store(r *web.Request) *web.Response {

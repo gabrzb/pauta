@@ -6,7 +6,6 @@ import (
 	"crypto/rand"
 	"fmt"
 	"image"
-	"image/color"
 	_ "image/gif"
 	"image/jpeg"
 	_ "image/png"
@@ -18,6 +17,7 @@ import (
 	"go.laravel.com/storage"
 
 	"app/models"
+	"app/support/picture"
 )
 
 // AvatarSize is the side, in pixels, of the square photo people see.
@@ -72,7 +72,7 @@ func (j ResizeAvatar) Handle(ctx context.Context) error {
 		return storage.Delete(ctx, j.Original)
 	}
 	var out bytes.Buffer
-	if err := jpeg.Encode(&out, square(img, AvatarSize), &jpeg.Options{Quality: 85}); err != nil {
+	if err := jpeg.Encode(&out, picture.Scale(img, middle(img.Bounds()), AvatarSize, AvatarSize), &jpeg.Options{Quality: 85}); err != nil {
 		return err
 	}
 
@@ -97,28 +97,10 @@ func (j ResizeAvatar) Handle(ctx context.Context) error {
 	return storage.Delete(ctx, j.Original)
 }
 
-// square crops the middle of img to a square and scales it to side pixels,
-// averaging the source pixels each one covers.
-func square(img image.Image, side int) image.Image {
-	b := img.Bounds()
-	crop := min(b.Dx(), b.Dy())
-	x0, y0 := b.Min.X+(b.Dx()-crop)/2, b.Min.Y+(b.Dy()-crop)/2
+// middle is the largest square in the middle of b.
+func middle(b image.Rectangle) image.Rectangle {
+	side := min(b.Dx(), b.Dy())
+	corner := b.Min.Add(image.Pt((b.Dx()-side)/2, (b.Dy()-side)/2))
 
-	dst := image.NewRGBA(image.Rect(0, 0, side, side))
-	for y := range side {
-		sy0, sy1 := y0+y*crop/side, max(y0+(y+1)*crop/side, y0+y*crop/side+1)
-		for x := range side {
-			sx0, sx1 := x0+x*crop/side, max(x0+(x+1)*crop/side, x0+x*crop/side+1)
-			var r, g, bl, a, n uint32
-			for sy := sy0; sy < sy1; sy++ {
-				for sx := sx0; sx < sx1; sx++ {
-					cr, cg, cb, ca := img.At(sx, sy).RGBA()
-					r, g, bl, a, n = r+cr, g+cg, bl+cb, a+ca, n+1
-				}
-			}
-			dst.Set(x, y, color.RGBA64{uint16(r / n), uint16(g / n), uint16(bl / n), uint16(a / n)})
-		}
-	}
-
-	return dst
+	return image.Rectangle{Min: corner, Max: corner.Add(image.Pt(side, side))}
 }

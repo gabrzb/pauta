@@ -4,7 +4,14 @@ import { ArrowLeft, CircleAlert, MailCheck } from 'lucide-react';
 import { AuthLayout } from '@/layouts/auth-layout';
 import { cn } from '@/lib/utils';
 
-export default function Verify({ email }: { email: string; purpose: 'email' | 'device' }) {
+interface Props {
+    email: string;
+    purpose: 'email' | 'device';
+    /** The code of the invite a sign-up came from, or empty. */
+    invite: string;
+}
+
+export default function Verify({ email, purpose, invite }: Props) {
     const page = usePage();
     const { errors } = page.props;
     const [code, setCode] = useState(['', '', '', '', '', '']);
@@ -92,7 +99,16 @@ export default function Verify({ email }: { email: string; purpose: 'email' | 'd
                 </button>
                 .
             </p>
-            <Link href="/signup" className="flex items-center gap-1 text-muted-foreground hover:text-foreground">
+            <Link
+                href={
+                    purpose === 'email'
+                        ? invite
+                            ? `/signup?invite=${encodeURIComponent(invite)}`
+                            : '/signup'
+                        : '/login'
+                }
+                className="flex items-center gap-1 text-muted-foreground hover:text-foreground"
+            >
                 <ArrowLeft className="size-4" />
                 Usar outro e-mail
             </Link>

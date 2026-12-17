@@ -31,6 +31,12 @@ laravel superadmin you@example.com            # --revoke takes it away
 
 A superadmin creates each workspace at `/superadmin` and invites its admin by e-mail, but can't get into any workspace. The account can't be in one already, so use a separate e-mail from the one you chat with. In production, run it (`./app superadmin you@example.com`) right after the first deploy: until then nobody can create a workspace.
 
+The panel also sets the platform's name, logo, limits and mail server, which then replaces the `MAIL_*` host in `.env` while `MAIL_MAILER=smtp`. Logging in on a new browser takes a code by e-mail, so if that server stops working, go back to the one in `.env`:
+
+```bash
+laravel mail:reset
+```
+
 End-to-end tests (Playwright) run against their own `pauta_e2e` database, rebuilt on every run, and read e-mails from Mailpit:
 
 ```bash

@@ -14,6 +14,7 @@ import (
 	"app/policies"
 	"app/security"
 	"app/services/people"
+	"app/services/platform"
 )
 
 func Store(r *web.Request) *web.Response {
@@ -31,7 +32,12 @@ func Store(r *web.Request) *web.Response {
 	}
 
 	err = auth.SendResetLinkWith(r, user.Email, func(ctx context.Context, user *models.User, link string) error {
-		return mail.To(user).Queue(ctx, mails.ResetPassword{Link: link})
+		brand, err := platform.Brand(ctx)
+		if err != nil {
+			return err
+		}
+
+		return mail.To(user).Queue(ctx, mails.ResetPassword{Brand: brand, Link: link})
 	})
 	if err != nil {
 		return web.Fail(err)

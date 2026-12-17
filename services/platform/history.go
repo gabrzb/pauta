@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"iter"
+	"strings"
 	"time"
 
 	"go.laravel.com/auth"
@@ -36,6 +37,11 @@ var ActionTypes = []ActionType{
 	{"group.created", "Grupo criado"},
 	{"group.deleted", "Grupo excluído"},
 	{"profile.updated", "Permissões alteradas"},
+	{"settings.updated", "Configuração alterada"},
+	{"logo.updated", "Logo trocado"},
+	{"logo.removed", "Logo removido"},
+	{"mail.updated", "Servidor de e-mail alterado"},
+	{"mail.reset", "Servidor de e-mail removido"},
 	{"superadmin.granted", "Superadmin concedido"},
 	{"superadmin.revoked", "Superadmin retirado"},
 }
@@ -145,7 +151,7 @@ func (a action) line() Line {
 	switch {
 	case a.Actor != nil:
 		line.Actor = *a.Actor
-	case a.Action == "superadmin.granted" || a.Action == "superadmin.revoked":
+	case a.Data.V["server"] == true:
 		line.Actor = "Pelo servidor"
 	default:
 		line.Actor = "Conta excluída"
@@ -200,6 +206,16 @@ func (a action) describe() string {
 		return "Excluiu o grupo @" + data("handle")
 	case "profile.updated":
 		return "Alterou as permissões do perfil " + role("role")
+	case "settings.updated":
+		return describeSettings(a.Data.V)
+	case "logo.updated":
+		return "Trocou o logo"
+	case "logo.removed":
+		return "Removeu o logo"
+	case "mail.updated":
+		return "Mudou o servidor de e-mail para " + data("host")
+	case "mail.reset":
+		return "Voltou ao servidor de e-mail da instalação"
 	case "superadmin.granted":
 		return "Tornou " + data("email") + " superadmin"
 	case "superadmin.revoked":
@@ -207,4 +223,33 @@ func (a action) describe() string {
 	}
 
 	return a.Action
+}
+
+// describeSettings tells each setting that changed and its new value.
+func describeSettings(changes map[string]any) string {
+	var told []string
+	for _, s := range []struct{ column, format string }{
+		{"name", "nome da plataforma: %v"},
+		{"max_file_mb", "tamanho por arquivo: %v MB"},
+		{"invite_days", "validade dos convites: %v dias"},
+		{"code_days", "validade dos códigos: %v dias"},
+		{"storage_gb", "espaço por workspace: %v GB"},
+	} {
+		value, changed := changes[s.column]
+		switch {
+		case changed && value == nil:
+			told = append(told, "espaço por workspace: sem limite")
+		case changed:
+			told = append(told, fmt.Sprintf(s.format, value))
+		}
+	}
+	if inviteOnly, changed := changes["invite_only"]; changed {
+		who := "aberto a qualquer pessoa"
+		if inviteOnly == true {
+			who = "só por convite"
+		}
+		told = append(told, "cadastro: "+who)
+	}
+
+	return "Alterou " + strings.Join(told, "; ")
 }

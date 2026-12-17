@@ -30,6 +30,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { ExportButton, Pager, SearchFilter, SelectFilter, useFilters, type Page } from '@/components/table-tools';
 import { Field } from '@/layouts/auth-layout';
+import { days, usePlatform } from '@/lib/platform';
 
 interface Row {
     id: number;
@@ -91,12 +92,13 @@ function FormDialog(props: {
 }
 
 function CreateWorkspace({ onClose }: { onClose: () => void }) {
+    const { inviteDays } = usePlatform();
     const form = useForm({ name: '', admin_email: '' });
 
     return (
         <FormDialog
             title="Criar workspace"
-            description="O administrador recebe um convite por e-mail, válido por 7 dias, e monta os canais e a equipe."
+            description={`O administrador recebe um convite por e-mail, válido por ${days(inviteDays)}, e monta os canais e a equipe.`}
             action="Criar e enviar convite"
             processing={form.processing}
             onSubmit={() => form.post('/superadmin/workspaces', { preserveScroll: true, onSuccess: onClose })}
@@ -123,12 +125,13 @@ function CreateWorkspace({ onClose }: { onClose: () => void }) {
 }
 
 function InviteAdmin({ workspace, onClose }: { workspace: Row; onClose: () => void }) {
+    const { inviteDays } = usePlatform();
     const form = useForm({ email: '' });
 
     return (
         <FormDialog
             title="Convidar administrador"
-            description={`A pessoa recebe um convite por e-mail, válido por 7 dias, para administrar ${workspace.name}.`}
+            description={`A pessoa recebe um convite por e-mail, válido por ${days(inviteDays)}, para administrar ${workspace.name}.`}
             action="Enviar convite"
             processing={form.processing}
             onSubmit={() =>

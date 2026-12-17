@@ -6,7 +6,6 @@ import (
 	"errors"
 	"math/big"
 	"strings"
-	"time"
 	"unicode"
 
 	"go.laravel.com/auth"
@@ -20,9 +19,8 @@ import (
 	"app/models"
 	"app/policies"
 	"app/services/access"
+	"app/services/platform"
 )
-
-const InviteLifetime = 7 * 24 * time.Hour
 
 // ErrInvalidInvite covers an unknown, expired or used code, an e-mail invite
 // opened by someone else, and a suspended workspace.
@@ -56,8 +54,17 @@ func inviteByEmail(ctx context.Context, ws *models.Workspace, inviter *models.Us
 		return err
 	}
 
+	settings, err := platform.Settings(ctx)
+	if err != nil {
+		return err
+	}
+	brand, err := platform.Brand(ctx)
+	if err != nil {
+		return err
+	}
+
 	return db.AfterCommit(ctx, func(ctx context.Context) error {
-		return mail.To(mail.Addr(email)).Queue(ctx, mails.Invite{Code: invite.Code, Workspace: ws.Name, Inviter: inviter.Name})
+		return mail.To(mail.Addr(email)).Queue(ctx, mails.Invite{Brand: brand, Days: settings.InviteDays, Code: invite.Code, Workspace: ws.Name, Inviter: inviter.Name})
 	})
 }
 
@@ -117,6 +124,31 @@ func CancelAdminInvite(ctx context.Context, user *models.User, id int64, email s
 
 		return true, access.Audit(ctx, &models.Actor{UserID: user.ID, WorkspaceID: id}, "admin.invite_canceled", "workspace", id, map[string]any{"email": email})
 	})
+}
+
+// MaySignUp reports whether email may get a new account through the invite
+// code, which can be empty: anyone may, unless the sign-up is closed to people
+// without an invite.
+func MaySignUp(ctx context.Context, code, email string) (bool, error) {
+	settings, err := platform.Settings(ctx)
+	if err != nil || !settings.InviteOnly {
+		return err == nil, err
+	}
+	invite, err := usableInvite(model.Query[models.Invite](), ctx, code)
+	if errors.Is(err, ErrInvalidInvite) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+
+	return invite.Email == nil || strings.EqualFold(*invite.Email, email), nil
+}
+
+// Invited reports whether an invite e-mailed to email still works.
+func Invited(ctx context.Context, email string) (bool, error) {
+	return model.Query[models.Invite]().WhereEq("email", strings.ToLower(email)).WhereNull("accepted_at").
+		WhereGt("expires_at", date.Now(ctx)).WhereIn("workspace_id", models.OpenWorkspaces()).Exists(ctx)
 }
 
 // Find returns what the invite page shows for code, or ErrInvalidInvite.
@@ -312,6 +344,10 @@ func roleFor(invite *models.Invite, ws *models.Workspace, user *models.User) mod
 }
 
 func createInvite(ctx context.Context, ws *models.Workspace, inviterID int64, email *string, role *models.Role) (*models.Invite, error) {
+	settings, err := platform.Settings(ctx)
+	if err != nil {
+		return nil, err
+	}
 	for {
 		code, err := randomCode()
 		if err != nil {
@@ -325,7 +361,7 @@ func createInvite(ctx context.Context, ws *models.Workspace, inviterID int64, em
 		if taken {
 			continue
 		}
-		invite := models.Invite{WorkspaceID: ws.ID, Email: email, Role: role, Code: code, InvitedBy: inviterID, ExpiresAt: date.Now(ctx).Add(InviteLifetime)}
+		invite := models.Invite{WorkspaceID: ws.ID, Email: email, Role: role, Code: code, InvitedBy: inviterID, ExpiresAt: date.Now(ctx).AddDate(0, 0, settings.InviteDays)}
 
 		return &invite, model.Create(ctx, &invite)
 	}

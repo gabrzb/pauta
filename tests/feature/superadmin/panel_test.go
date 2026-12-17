@@ -38,11 +38,15 @@ func TestTheSettingsStartWithWhatThePlatformAlreadyDid(t *testing.T) {
 func TestTheMailPageNeverShowsThePassword(t *testing.T) {
 	client := tests.New(t)
 	root := newSuperadmin(t, client)
+	encrypted, err := crypt.EncryptString(client.Context(), "segredo-smtp")
+	if err != nil {
+		t.Fatal(err)
+	}
 	settings, err := platform.Settings(client.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := model.Update(client.Context(), settings, db.Values{"mail_password": crypt.NewEncrypted("segredo-smtp")}); err != nil {
+	if err := model.Update(client.Context(), settings, db.Values{"mail_password": encrypted}); err != nil {
 		t.Fatal(err)
 	}
 

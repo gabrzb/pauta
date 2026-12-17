@@ -35,6 +35,7 @@ import (
 	"app/handlers/groups"
 	"app/handlers/home"
 	"app/handlers/invites"
+	"app/handlers/logos"
 	"app/handlers/mailsettings"
 	"app/handlers/memberpasswords"
 	"app/handlers/members"
@@ -83,6 +84,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/auth/{provider}/callback", sociallogin.Callback)
 	})
 
+	route.Get("/logo/{file}", logos.Show)
+
 	// Open to a logged-in user too, who keeps their session after the reset.
 	route.Inertia("/forgot-password", "Auth/Forgot").WithHead(head.Head{Title: "Recuperar senha"})
 	route.Post("/forgot-password", passwords.Store).Middleware(middleware.ThrottlePerMinute(5).WithBucket("forgot-password"))
@@ -93,7 +96,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 
 	route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
 		route.Post("/logout", sessions.Destroy)
-		route.Get("/home", home.Show).Name("home").WithHead(head.Head{Title: "Pauta"})
+		route.Get("/home", home.Show).Name("home").WithHead(head.Head{Title: "Início"})
 		route.Inertia("/join", "Workspaces/Join").WithHead(head.Head{Title: "Entrar em outro workspace"})
 		route.Post("/invite/{code}", memberships.Store).Middleware(middleware.ThrottlePerMinute(30).WithBucket("invite"))
 
@@ -106,6 +109,11 @@ func Web(route *routing.Router, cfg *config.Config) {
 			route.Post("/workspaces/{id}/suspension", workspacesuspensions.Store)
 			route.Delete("/workspaces/{id}/suspension", workspacesuspensions.Destroy)
 			route.Get("/settings", platformsettings.Edit).WithHead(head.Head{Title: "Geral"})
+			route.Put("/settings", platformsettings.Update)
+			route.Post("/logo", logos.Store)
+			route.Delete("/logo", logos.Destroy)
+			route.Put("/mail", mailsettings.Update)
+			route.Delete("/mail", mailsettings.Destroy)
 			route.Get("/mail", mailsettings.Edit).WithHead(head.Head{Title: "E-mail"})
 			route.Get("/history", auditlogs.Index).WithHead(head.Head{Title: "Histórico"})
 			route.Get("/history/export", auditlogexports.Show)

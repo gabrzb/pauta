@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { AuthLayout, Field, emailOk } from '@/layouts/auth-layout';
 
-export default function Login({ google }: { google: boolean }) {
+export default function Login({ google, signup }: { google: boolean; signup: boolean }) {
     const { flash } = usePage();
     const form = useForm({ email: '', password: '', remember: false });
     const [local, setLocal] = useState<{ email?: string; password?: string }>({});
@@ -83,12 +83,14 @@ export default function Login({ google }: { google: boolean }) {
                     </>
                 )}
             </form>
-            <p className="text-muted-foreground">
-                Novo por aqui?{' '}
-                <Link href="/signup" className="font-semibold text-primary hover:underline">
-                    Criar conta
-                </Link>
-            </p>
+            {signup && (
+                <p className="text-muted-foreground">
+                    Novo por aqui?{' '}
+                    <Link href="/signup" className="font-semibold text-primary hover:underline">
+                        Criar conta
+                    </Link>
+                </p>
+            )}
             <p className="border-t pt-4 text-muted-foreground">
                 Recebeu um código da sua empresa?{' '}
                 <Link href="/login/code" className="font-semibold text-primary hover:underline">

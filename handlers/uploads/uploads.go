@@ -35,8 +35,11 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	upload, err := files.Start(r, security.CurrentActor(r), form.ConversationID, form.Name, form.Size, form.Mime)
+	tooLarge, ok := errors.AsType[*files.TooLargeError](err)
 	switch {
-	case errors.Is(err, files.ErrTooLarge):
+	case ok:
+		return web.Invalid("size", tooLarge.Error())
+	case errors.Is(err, files.ErrFull):
 		return web.Invalid("size", err.Error())
 	case errors.Is(err, files.ErrForbidden):
 		return web.Invalid("mime", err.Error())

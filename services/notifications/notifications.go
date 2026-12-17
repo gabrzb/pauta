@@ -15,6 +15,7 @@ import (
 
 	"app/mails"
 	"app/models"
+	"app/services/platform"
 )
 
 // Save stores user's preferences.
@@ -92,7 +93,11 @@ func digest(ctx context.Context, now time.Time, list []pending) error {
 		return nil
 	}
 
-	m := mails.Digest{Total: len(list), More: max(len(list)-digestLimit, 0)}
+	brand, err := platform.Brand(ctx)
+	if err != nil {
+		return err
+	}
+	m := mails.Digest{Brand: brand, Total: len(list), More: max(len(list)-digestLimit, 0)}
 	for _, p := range list[:min(len(list), digestLimit)] {
 		where := "uma conversa direta"
 		if p.Kind == models.KindChannel && p.Channel != nil {
