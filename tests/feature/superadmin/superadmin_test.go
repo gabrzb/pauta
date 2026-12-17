@@ -84,9 +84,14 @@ func TestOnlyASuperadminReachesTheSuperadminArea(t *testing.T) {
 	outsider := client.Create(factories.User)
 
 	for _, user := range []*models.User{&owner, &outsider} {
-		client.ActingAs(user).Get("/superadmin").AssertForbidden()
+		for _, page := range []string{"", "/settings", "/mail", "/history", "/history/export", "/workspaces/export"} {
+			client.ActingAs(user).Get("/superadmin" + page).AssertForbidden()
+		}
 		create(client, user, map[string]any{"name": "Feira", "admin_email": "ana@feira.com.br"}).AssertForbidden()
 		client.ActingAs(user).PostJSON(adminsPath(ws.ID), map[string]any{"email": "ana@feira.com.br"}).AssertForbidden()
+		client.ActingAs(user).DeleteJSON(adminsPath(ws.ID), map[string]any{"email": "ana@feira.com.br"}).AssertForbidden()
+		client.ActingAs(user).PostJSON(suspensionPath(ws.ID), nil).AssertForbidden()
+		client.ActingAs(user).DeleteJSON(suspensionPath(ws.ID), nil).AssertForbidden()
 	}
 
 	client.AssertDatabaseCount("workspaces", 1)
@@ -105,9 +110,9 @@ func TestASuperadminCreatesAWorkspaceForItsAdmin(t *testing.T) {
 		"domain": "fora.com", "created_by": carla.ID, "role": "owner", "user_id": root.ID,
 	}).AssertOK().AssertInertia("Superadmin/Workspaces").
 		AssertFlash("success", "Workspace Atlas Logística criado. Convite enviado a carla@atlaslog.com.br").
-		AssertProp("workspaces.0.name", "Atlas Logística").
-		AssertProp("workspaces.0.admins", []any{}).
-		AssertProp("workspaces.0.pending_admins", []any{"carla@atlaslog.com.br"})
+		AssertProp("workspaces.data.0.name", "Atlas Logística").
+		AssertProp("workspaces.data.0.admins", []any{}).
+		AssertProp("workspaces.data.0.pending_admins", []any{"carla@atlaslog.com.br"})
 	client.AssertDatabaseHas("workspaces", db.Values{"slug": "atlas-logistica", "name": "Atlas Logística", "domain": "atlaslog.com.br", "created_by": root.ID})
 	client.AssertDatabaseCount("workspace_members", 0)
 
@@ -128,8 +133,8 @@ func TestASuperadminCreatesAWorkspaceForItsAdmin(t *testing.T) {
 		t.Fatal(err)
 	}
 	client.ActingAs(&root).Get("/superadmin").AssertOK().AssertDontSee(link.Code).
-		AssertProp("workspaces.0.admins", []any{"Carla Mendes"}).
-		AssertProp("workspaces.0.pending_admins", []any{})
+		AssertProp("workspaces.data.0.admins", []any{"Carla Mendes"}).
+		AssertProp("workspaces.data.0.pending_admins", []any{})
 }
 
 func TestCreatingAWorkspaceValidatesTheForm(t *testing.T) {
@@ -170,7 +175,7 @@ func TestASuperadminInvitesAnotherAdmin(t *testing.T) {
 	// Both invites still work, so both show; one sent twice shows once.
 	invite(ws.ID, "errado@atlas.com.br").AssertOK()
 	invite(ws.ID, "ana@atlas.com.br").AssertOK().
-		AssertProp("workspaces.0.pending_admins", []any{"ana@atlas.com.br", "errado@atlas.com.br"})
+		AssertProp("workspaces.data.0.pending_admins", []any{"ana@atlas.com.br", "errado@atlas.com.br"})
 
 	invite(ws.ID, "").AssertInvalidMessage("email", "Informe o e-mail do administrador.")
 	invite(ws.ID, bruno.Email).AssertInvalidMessage("email", "Bruno Lima já administra outro workspace.")

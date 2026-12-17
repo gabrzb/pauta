@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/model"
 
 	"app/models"
+	"app/services/access"
 )
 
 // Superadmin makes an account one that creates workspaces, or takes that away.
@@ -52,8 +53,21 @@ func (s *Superadmin) Run(ctx context.Context, c *console.Console) error {
 			return fmt.Errorf("%s is in a workspace; a superadmin needs an account of their own", email)
 		}
 	}
-	if err := model.Update(ctx, &user, db.Values{"superadmin": !s.revoke}); err != nil {
-		return err
+	if user.Superadmin == s.revoke {
+		action := "superadmin.granted"
+		if s.revoke {
+			action = "superadmin.revoked"
+		}
+		err := db.Transaction(ctx, func(ctx context.Context) error {
+			if err := model.Update(ctx, &user, db.Values{"superadmin": !s.revoke}); err != nil {
+				return err
+			}
+
+			return access.Audit(ctx, &models.Actor{}, action, "user", user.ID, map[string]any{"email": email})
+		})
+		if err != nil {
+			return err
+		}
 	}
 	if s.revoke {
 		c.Successf("%s is no longer a superadmin.", email)

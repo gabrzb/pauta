@@ -16,6 +16,7 @@ import (
 	"app/models"
 	"app/security"
 	"app/services/identity"
+	"app/services/platform"
 )
 
 const expiredLink = "Este link expirou ou já foi usado. Peça um novo."
@@ -57,7 +58,12 @@ func Store(r *web.Request) *web.Response {
 	}
 
 	err = auth.SendResetLinkWith(r, form.Email, func(ctx context.Context, user *models.User, link string) error {
-		return mail.To(user).Queue(ctx, mails.ResetPassword{Link: link})
+		brand, err := platform.Brand(ctx)
+		if err != nil {
+			return err
+		}
+
+		return mail.To(user).Queue(ctx, mails.ResetPassword{Brand: brand, Link: link})
 	})
 	if err != nil {
 		return web.Fail(err)

@@ -23,10 +23,8 @@ import (
 	"app/models"
 	"app/policies"
 	"app/services/conversations"
+	"app/services/platform"
 )
-
-// MaxSize is the largest attachment: 25 MB.
-const MaxSize = 25 << 20
 
 // kinds are the types an attachment may have, by what the file holds, and
 // how the screens show each.
@@ -48,11 +46,19 @@ var kinds = map[string]string{
 }
 
 var (
-	ErrTooLarge  = errors.New("O arquivo passa do limite de 25 MB.")
+	// ErrFull is a file that no longer fits in the workspace's share of the disk.
+	ErrFull      = errors.New("O workspace não tem mais espaço para este arquivo. Fale com quem administra.")
 	ErrForbidden = errors.New("Esse tipo de arquivo não pode ser enviado. Envie PDF, imagem, planilha ou texto.")
 	// ErrRejected is a file whose upload didn't match what was announced.
 	ErrRejected = errors.New("O arquivo enviado não confere com o anunciado. Envie de novo.")
 )
+
+// TooLargeError is a file over the platform's limit.
+type TooLargeError struct{ MaxMB int }
+
+func (e *TooLargeError) Error() string {
+	return fmt.Sprintf("O arquivo passa do limite de %d MB.", e.MaxMB)
+}
 
 // Kind is how the screens show a file of type mime: pdf, imagem, planilha or texto.
 func Kind(mime string) string {
@@ -80,11 +86,11 @@ func Start(ctx context.Context, actor *models.Actor, convID int64, name string, 
 	if conv.ArchivedAt != nil {
 		return nil, conversations.ErrArchived
 	}
-	switch {
-	case size > MaxSize:
-		return nil, ErrTooLarge
-	case Kind(mime) == "":
+	if Kind(mime) == "" {
 		return nil, ErrForbidden
+	}
+	if err := fits(ctx, actor.WorkspaceID, size); err != nil {
+		return nil, err
 	}
 
 	name = strings.TrimSpace(strings.Map(func(r rune) rune {
@@ -116,6 +122,31 @@ func Start(ctx context.Context, actor *models.Actor, convID int64, name string, 
 	return &Upload{Attachment: &a, SignedRequest: signed}, nil
 }
 
+// fits refuses a file over the platform's limits: its own size, or what the
+// workspace already holds plus it.
+func fits(ctx context.Context, workspaceID, size int64) error {
+	settings, err := platform.Settings(ctx)
+	if err != nil {
+		return err
+	}
+	if size > int64(settings.MaxFileMB)<<20 {
+		return &TooLargeError{MaxMB: settings.MaxFileMB}
+	}
+	if settings.StorageGB == nil {
+		return nil
+	}
+	// shortcut: uploads started at the same moment can go over by a file each, lock the workspace if that matters.
+	used, err := db.Table("attachments").WhereEq("workspace_id", workspaceID).Sum[int64](ctx, "size")
+	if err != nil {
+		return err
+	}
+	if used+size > int64(*settings.StorageGB)<<30 {
+		return ErrFull
+	}
+
+	return nil
+}
+
 // Check makes sure the actor's pending uploads ids, in conversation convID,
 // hold what was announced: the size and an allowed type, read from the
 // bytes. A file that fails is deleted, and so is its record. Another
@@ -137,7 +168,7 @@ func Check(ctx context.Context, actor *models.Actor, convID int64, ids []int64) 
 
 	for _, a := range list {
 		err := arrived(ctx, &a)
-		if errors.Is(err, ErrTooLarge) || errors.Is(err, ErrForbidden) || errors.Is(err, ErrRejected) {
+		if errors.Is(err, ErrForbidden) || errors.Is(err, ErrRejected) {
 			if err := discard(ctx, &a); err != nil {
 				return err
 			}
@@ -204,9 +235,6 @@ func arrived(ctx context.Context, a *models.Attachment) error {
 	}
 	if err != nil {
 		return err
-	}
-	if meta.Size > MaxSize {
-		return ErrTooLarge
 	}
 	if meta.Size != a.Size {
 		return ErrRejected

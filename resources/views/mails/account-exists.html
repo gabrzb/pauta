@@ -1,8 +1,8 @@
-{{template "mail::layout" .}}
+{{template "mails.base" .}}
 
 {{define "content"}}
 <h1>Você já tem conta</h1>
-<p>Alguém tentou criar uma conta na Pauta com este e-mail, que já está cadastrado. Se foi você, entre com sua senha ou recupere o acesso.</p>
+<p>Alguém tentou criar uma conta com este e-mail, que já está cadastrado. Se foi você, entre com sua senha ou recupere o acesso.</p>
 {{template "mail::button" (dict "Label" "Entrar" "URL" (url "/login"))}}
 <p>Se não foi você, ignore este e-mail. Nada mudou na sua conta.</p>
 {{end}}

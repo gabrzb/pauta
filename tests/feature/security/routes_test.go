@@ -32,6 +32,7 @@ var publicRoutes = []string{
 	"/auth/{provider}/redirect", // Google login
 	"/auth/{provider}/callback", // validates the OAuth state
 	"/invite/{code}",
+	"/logo/{file}",                     // the login page and the e-mails show it
 	"/storage/private/local/{path...}", // answers only signed temporary URLs
 	"/{fallback...}",                   // 404 for unknown paths
 }

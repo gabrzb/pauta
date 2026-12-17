@@ -8,14 +8,12 @@ import (
 	"strings"
 	"time"
 
-	"go.laravel.com/auth"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/str"
 
 	"app/models"
-	"app/policies"
 	"app/services/access"
 )
 
@@ -67,71 +65,22 @@ func Create(ctx context.Context, creator *models.User, name, adminEmail string) 
 			return nil, err
 		}
 
+		if err := access.Audit(ctx, &models.Actor{UserID: creator.ID, WorkspaceID: ws.ID}, "workspace.created", "workspace", ws.ID, nil); err != nil {
+			return nil, err
+		}
+
 		return ws, InviteAdmin(ctx, ws, creator, adminEmail)
 	})
 }
 
-// Row is a workspace as the superadmin sees it: who runs it, and nothing of
-// what is inside.
-type Row struct {
-	ID        int64     `json:"id"`
-	Name      string    `json:"name"`
-	CreatedAt time.Time `json:"created_at"`
-	Admins    []string  `json:"admins"`
-	// PendingAdmins are the e-mails whose admin invite still works.
-	PendingAdmins []string `json:"pending_admins"`
-}
-
-// Overview lists every workspace by name, for a superadmin.
-func Overview(ctx context.Context, user *models.User) ([]Row, error) {
-	if err := auth.AuthorizeFor(ctx, user, policies.ManageWorkspaces()); err != nil {
-		return nil, err
-	}
-	all, err := model.Query[models.Workspace]().OrderBy("name").OrderBy("id").Get(ctx)
-	if err != nil {
-		return nil, err
-	}
-	type administrator struct {
-		WorkspaceID int64
-		Name        string
-	}
-	people, err := access.Administrators().Join("users", "users.id", "=", "workspace_members.user_id").
-		Select("workspace_members.workspace_id", "users.name").OrderBy("users.name").
-		Get[administrator](ctx)
-	if err != nil {
-		return nil, err
-	}
-	invites, err := model.Query[models.Invite]().WhereEq("role", models.RoleAdmin).WhereNull("accepted_at").
-		WhereGt("expires_at", date.Now(ctx)).OrderBy("email").Get(ctx)
-	if err != nil {
-		return nil, err
-	}
-
-	admins := map[int64][]string{}
-	for _, p := range people {
-		admins[p.WorkspaceID] = append(admins[p.WorkspaceID], p.Name)
-	}
-	pending := map[int64][]string{}
-	for _, invite := range invites {
-		if !slices.Contains(pending[invite.WorkspaceID], *invite.Email) {
-			pending[invite.WorkspaceID] = append(pending[invite.WorkspaceID], *invite.Email)
-		}
-	}
-	rows := make([]Row, len(all))
-	for i, ws := range all {
-		rows[i] = Row{ID: ws.ID, Name: ws.Name, CreatedAt: ws.CreatedAt, Admins: append([]string{}, admins[ws.ID]...), PendingAdmins: append([]string{}, pending[ws.ID]...)}
-	}
-
-	return rows, nil
-}
-
-// ForUser lists the workspaces userID belongs to, oldest membership first.
+// ForUser lists the workspaces userID can enter, oldest membership first.
 func ForUser(ctx context.Context, userID int64) ([]models.Workspace, error) {
 	return model.Query[models.Workspace]().
 		Join("workspace_members", "workspace_members.workspace_id", "=", "id").
 		WhereEq("workspace_members.user_id", userID).
 		WhereNull("workspace_members.removed_at").
 		WhereEq("workspace_members.access_state", models.AccessActive).
+		WhereNull("workspaces.suspended_at").
 		OrderBy("workspace_members.id").
 		Get(ctx)
 }
@@ -143,7 +92,7 @@ func Employee(ctx context.Context, userID int64) (bool, error) {
 }
 
 // Membership finds the workspace slug names, and userID's membership in it.
-// It fails with a not-found error when either is missing, or the member is
+// It fails with a not-found error when either is missing, the workspace is suspended, or the member is
 // removed, blocked or hasn't redeemed their access code yet, so a stranger can't tell a workspace exists.
 func Membership(ctx context.Context, slug string, userID int64) (*models.Workspace, *models.WorkspaceMember, error) {
 	ws, err := model.Query[models.Workspace]().WhereEq("slug", slug).First(ctx)

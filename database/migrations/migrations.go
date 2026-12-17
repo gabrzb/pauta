@@ -30,4 +30,7 @@ var All = []db.Migration{
 	{Name: "2026_12_23_000000_add_superadmin_to_users_table", Run: addSuperadminToUsersTable},
 	{Name: "2026_12_23_000001_add_role_to_invites_table", Run: addRoleToInvitesTable},
 	{Name: "2026_12_23_000002_remove_former_members_from_groups", Run: removeFormerMembersFromGroups},
+	{Name: "2026_12_24_000000_create_settings_table", Run: createSettingsTable},
+	{Name: "2026_12_24_000001_allow_audit_log_without_workspace", Run: allowAuditLogWithoutWorkspace},
+	{Name: "2026_12_24_000002_add_suspended_at_to_workspaces_table", Run: addSuspendedAtToWorkspacesTable},
 }

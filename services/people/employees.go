@@ -23,6 +23,7 @@ import (
 	"app/services/access"
 	"app/services/groups"
 	"app/services/identity"
+	"app/services/platform"
 )
 
 // Employee is a row of the Funcionários page: a Só mensagens member.
@@ -262,7 +263,16 @@ func issue(ctx context.Context, ws *models.Workspace, member *models.WorkspaceMe
 		return err
 	}
 
-	return mail.To(user).Queue(ctx, mails.AccessCode{Code: code, Workspace: ws.Name, Link: urls.To(ctx, "/login/code")})
+	settings, err := platform.Settings(ctx)
+	if err != nil {
+		return err
+	}
+	brand, err := platform.Brand(ctx)
+	if err != nil {
+		return err
+	}
+
+	return mail.To(user).Queue(ctx, mails.AccessCode{Brand: brand, Code: code, Workspace: ws.Name, Days: settings.CodeDays, Link: urls.To(ctx, "/login/code")})
 }
 
 // checkLines splits lines into the ones to add and the errors of the rest,

@@ -61,7 +61,8 @@ func (j DirectMessage) Handle(ctx context.Context) error {
 }
 
 func (j DirectMessage) send(ctx context.Context) error {
-	member, err := models.ActiveMembers().WhereEq("workspace_id", j.WorkspaceID).WhereEq("user_id", j.SenderID).First(ctx)
+	member, err := models.ActiveMembers().WhereEq("workspace_id", j.WorkspaceID).WhereEq("user_id", j.SenderID).
+		WhereIn("workspace_id", models.OpenWorkspaces()).First(ctx)
 	if err != nil {
 		return err
 	}

@@ -105,15 +105,27 @@ func MayAdminister(ctx context.Context, workspaceID int64, userIDs []int64) erro
 	return nil
 }
 
-// Audit records an administrative action by actor on a target.
+// Audit records an administrative action by actor on a target. An actor
+// without a workspace acts on the platform itself, and one without a user is
+// a command on the server.
 func Audit(ctx context.Context, actor *models.Actor, action, targetType string, targetID int64, data map[string]any) error {
 	if data == nil {
 		data = map[string]any{}
 	}
 
+	var workspaceID, actorID *int64
+	if actor.WorkspaceID != 0 {
+		workspaceID = &actor.WorkspaceID
+	}
+	if actor.UserID != 0 {
+		actorID = &actor.UserID
+	} else {
+		data["server"] = true
+	}
+
 	return model.Create(ctx, &models.AuditLog{
-		WorkspaceID: actor.WorkspaceID,
-		ActorID:     &actor.UserID,
+		WorkspaceID: workspaceID,
+		ActorID:     actorID,
 		Action:      action,
 		TargetType:  targetType,
 		TargetID:    targetID,

@@ -18,7 +18,7 @@ test('a superadmin creates a workspace, its admin lands in #geral and the supera
     ).toBeVisible();
 
     const root = await superadminPage(browser);
-    await expect(root.getByRole('listitem').filter({ hasText: 'Atlas Logística' })).toContainText('Ana Souza');
+    await expect(root.getByRole('row').filter({ hasText: 'Atlas Logística' })).toContainText('Ana Souza');
     expect((await root.request.get('/w/atlas-logistica')).status()).toBe(404);
 });
 

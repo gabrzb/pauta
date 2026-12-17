@@ -14,6 +14,8 @@ import (
 	"app/handlers/activity"
 	"app/handlers/archives"
 	"app/handlers/attachments"
+	"app/handlers/auditlogexports"
+	"app/handlers/auditlogs"
 	"app/handlers/avatars"
 	"app/handlers/codelogins"
 	"app/handlers/codepasswords"
@@ -33,6 +35,8 @@ import (
 	"app/handlers/groups"
 	"app/handlers/home"
 	"app/handlers/invites"
+	"app/handlers/logos"
+	"app/handlers/mailsettings"
 	"app/handlers/memberpasswords"
 	"app/handlers/members"
 	"app/handlers/memberships"
@@ -41,6 +45,7 @@ import (
 	"app/handlers/passwords"
 	"app/handlers/people"
 	"app/handlers/pins"
+	"app/handlers/platformsettings"
 	"app/handlers/preferences"
 	"app/handlers/profile"
 	"app/handlers/reactions"
@@ -53,7 +58,9 @@ import (
 	"app/handlers/uploads"
 	"app/handlers/verifications"
 	"app/handlers/workspaceadmins"
+	"app/handlers/workspaceexports"
 	"app/handlers/workspaces"
+	"app/handlers/workspacesuspensions"
 	"app/security"
 )
 
@@ -77,6 +84,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/auth/{provider}/callback", sociallogin.Callback)
 	})
 
+	route.Get("/logo/{file}", logos.Show)
+
 	// Open to a logged-in user too, who keeps their session after the reset.
 	route.Inertia("/forgot-password", "Auth/Forgot").WithHead(head.Head{Title: "Recuperar senha"})
 	route.Post("/forgot-password", passwords.Store).Middleware(middleware.ThrottlePerMinute(5).WithBucket("forgot-password"))
@@ -87,14 +96,27 @@ func Web(route *routing.Router, cfg *config.Config) {
 
 	route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
 		route.Post("/logout", sessions.Destroy)
-		route.Get("/home", home.Show).Name("home").WithHead(head.Head{Title: "Pauta"})
+		route.Get("/home", home.Show).Name("home").WithHead(head.Head{Title: "Início"})
 		route.Inertia("/join", "Workspaces/Join").WithHead(head.Head{Title: "Entrar em outro workspace"})
 		route.Post("/invite/{code}", memberships.Store).Middleware(middleware.ThrottlePerMinute(30).WithBucket("invite"))
 
 		route.Prefix("/superadmin").Middleware(security.RequireSuperadmin{}).Group(func(route *routing.Router) {
 			route.Get("/", workspaces.Index).WithHead(head.Head{Title: "Workspaces"})
 			route.Post("/workspaces", workspaces.Store)
+			route.Get("/workspaces/export", workspaceexports.Show)
 			route.Post("/workspaces/{id}/admins", workspaceadmins.Store)
+			route.Delete("/workspaces/{id}/admins", workspaceadmins.Destroy)
+			route.Post("/workspaces/{id}/suspension", workspacesuspensions.Store)
+			route.Delete("/workspaces/{id}/suspension", workspacesuspensions.Destroy)
+			route.Get("/settings", platformsettings.Edit).WithHead(head.Head{Title: "Geral"})
+			route.Put("/settings", platformsettings.Update)
+			route.Post("/logo", logos.Store)
+			route.Delete("/logo", logos.Destroy)
+			route.Put("/mail", mailsettings.Update)
+			route.Delete("/mail", mailsettings.Destroy)
+			route.Get("/mail", mailsettings.Edit).WithHead(head.Head{Title: "E-mail"})
+			route.Get("/history", auditlogs.Index).WithHead(head.Head{Title: "Histórico"})
+			route.Get("/history/export", auditlogexports.Show)
 		})
 
 		route.Prefix("/w/{ws}").Middleware(security.ResolveWorkspace{}).Group(func(route *routing.Router) {

@@ -12,7 +12,6 @@ import (
 
 	"app/database/factories"
 	"app/models"
-	"app/services/workspaces"
 	"app/tests"
 )
 
@@ -130,7 +129,7 @@ func TestAnExpiredInviteIsInvalid(t *testing.T) {
 	carla := client.Create(factories.User)
 	code := tests.LinkCode(t, client, tests.Workspace(t, client, &ana, "Atlas"))
 
-	client.Travel(workspaces.InviteLifetime + time.Minute)
+	client.Travel(7*24*time.Hour + time.Minute)
 
 	client.Get("/invite/"+code).AssertOK().AssertProp("invite", nil)
 	client.ActingAs(&carla).WithoutRedirects().Post("/invite/"+code, nil).AssertRedirect("/invite/" + code)

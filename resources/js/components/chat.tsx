@@ -42,7 +42,8 @@ import {
 import { messagePath, usePanel, useWorkspace, useWorkspaceActions } from '@/lib/workspace';
 import { EmojiPicker } from '@/components/emoji';
 import { whisperTyping } from '@/lib/realtime';
-import { MAX_SIZE, formatSize, upload } from '@/lib/uploads';
+import { usePlatform } from '@/lib/platform';
+import { formatSize, upload } from '@/lib/uploads';
 import type { Attachment, Message, User } from '@/types';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -790,11 +791,12 @@ export function Composer({
     const [text, setText] = useState(draftKey ? (s.drafts[draftKey] ?? initial) : initial);
     const [files, setFiles] = useState<Pending[]>([]);
     const uploading = files.some((f) => !f.id);
+    const { maxFileMb } = usePlatform();
     const canAttach = !!convId && s.can('attachments');
     const add = (list: File[]) => {
         for (const f of list) {
-            if (f.size > MAX_SIZE) {
-                toast.error(`${f.name}: o arquivo passa do limite de 25 MB.`);
+            if (f.size > maxFileMb * 1024 * 1024) {
+                toast.error(`${f.name}: o arquivo passa do limite de ${maxFileMb} MB.`);
                 continue;
             }
             const key = crypto.randomUUID();

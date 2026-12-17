@@ -17,6 +17,7 @@ import (
 	"app/models"
 	"app/security"
 	"app/services/identity"
+	"app/services/platform"
 )
 
 type Login struct {
@@ -37,8 +38,14 @@ func (f *Login) Rules() validation.Rules {
 
 func Create(r *web.Request) *web.Response {
 	google := config.From(r).Social.Google
+	settings, err := platform.Settings(r)
+	if err != nil {
+		return web.Fail(err)
+	}
 
-	return inertia.Render("Auth/Login", inertia.Props{"google": google != nil && google.ClientID != ""})
+	return inertia.Render("Auth/Login", inertia.Props{
+		"google": google != nil && google.ClientID != "", "signup": !settings.InviteOnly,
+	})
 }
 
 func Store(r *web.Request) *web.Response {

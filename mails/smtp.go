@@ -12,6 +12,9 @@ import (
 	"go.laravel.com/mail"
 )
 
+// ErrNoSTARTTLS is a server that would take the password in the clear.
+var ErrNoSTARTTLS = errors.New("mails: the SMTP server doesn't offer STARTTLS, so the password isn't sent")
+
 // SMTP delivers e-mail to an SMTP server: Mailpit in development (no auth,
 // no TLS), or a provider in production, with STARTTLS and PLAIN auth when
 // Username is set.
@@ -49,7 +52,7 @@ func (s SMTP) Send(ctx context.Context, email *mail.Email) error {
 			return err
 		}
 	} else if s.Username != "" {
-		return errors.New("mails: the SMTP server doesn't offer STARTTLS, so the password isn't sent")
+		return ErrNoSTARTTLS
 	}
 	if s.Username != "" {
 		if err := client.Auth(smtp.PlainAuth("", s.Username, s.Password, s.Host)); err != nil {
