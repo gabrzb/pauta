@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
-import { useForm, usePage } from '@inertiajs/react';
-import { Plus, Search } from 'lucide-react';
+import { router, useForm, usePage } from '@inertiajs/react';
+import { MoreHorizontal, Plus } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -11,12 +11,30 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { ExportButton, Pager, SearchFilter, SelectFilter, useFilters, type Page } from '@/components/table-tools';
 import { Field } from '@/layouts/auth-layout';
 
 interface Row {
     id: number;
     name: string;
+    suspended: boolean;
     created_at: string;
     admins: string[];
     /** The e-mails whose admin invite still works. */
@@ -24,7 +42,8 @@ interface Row {
 }
 
 interface Props {
-    workspaces: Row[];
+    workspaces: Page<Row>;
+    filters: { q: string; status: string };
     [key: string]: unknown;
 }
 
@@ -130,15 +149,20 @@ function InviteAdmin({ workspace, onClose }: { workspace: Row; onClose: () => vo
     );
 }
 
+const STATUS = [
+    { value: 'ativos', label: 'Ativos' },
+    { value: 'suspensos', label: 'Suspensos' },
+    { value: 'sem-admin', label: 'Sem administrador' },
+    { value: 'convite', label: 'Com convite pendente' },
+];
+
 export default function Workspaces() {
-    const { workspaces } = usePage<Props>().props;
+    const { workspaces, filters } = usePage<Props>().props;
     const [creating, setCreating] = useState(false);
     const [inviting, setInviting] = useState<Row | null>(null);
-    const [q, setQ] = useState('');
-    const term = q.trim().toLowerCase();
-    const list = workspaces.filter((w) =>
-        [w.name, ...w.admins, ...w.pending_admins].some((text) => text.toLowerCase().includes(term)),
-    );
+    const [suspending, setSuspending] = useState<Row | null>(null);
+    const filter = useFilters('/superadmin', filters);
+    const path = (w: Row) => `/superadmin/workspaces/${w.id}`;
 
     return (
         <div className="space-y-5 p-4 md:p-8">
@@ -149,77 +173,149 @@ export default function Workspaces() {
                     Criar workspace
                 </Button>
             </div>
-            {workspaces.length === 0 ? (
-                <p className="border-t py-6 text-muted-foreground">Nenhum workspace ainda.</p>
-            ) : (
-                <>
-                    <div className="relative max-w-sm">
-                        <Search className="absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
-                        <Input
-                            aria-label="Buscar workspace ou administrador"
-                            placeholder="Buscar workspace ou administrador"
-                            className="pl-8"
-                            value={q}
-                            onChange={(e) => setQ(e.target.value)}
-                        />
-                    </div>
-                    <div className="relative overflow-x-auto rounded-lg border bg-card">
-                        <table className="w-full min-w-[720px] text-left">
-                            <thead className="bg-muted text-xs text-muted-foreground">
-                                <tr>
-                                    <th className="px-4 py-2 font-semibold">Workspace</th>
-                                    <th className="px-4 font-semibold">Administração</th>
-                                    <th className="px-4 font-semibold">Criado em</th>
-                                    <th>
-                                        <span className="sr-only">Ações</span>
-                                    </th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {list.map((w) => (
-                                    <tr key={w.id} className="border-t">
-                                        <td className="px-4 py-3 font-semibold break-words">{w.name}</td>
-                                        <td className="px-4 py-3 break-words">
-                                            {w.admins.length > 0 ? (
-                                                w.admins.join(', ')
+            <div className="flex flex-wrap items-center gap-2">
+                <SearchFilter
+                    label="Buscar workspace, administrador ou convite"
+                    value={filters.q}
+                    onChange={(q) => filter({ q })}
+                />
+                <SelectFilter
+                    label="Situação"
+                    all="Situação: todas"
+                    options={STATUS}
+                    value={filters.status}
+                    onChange={(status) => filter({ status })}
+                />
+                <ExportButton path="/superadmin/workspaces/export" filters={filters} />
+            </div>
+            <div className="relative overflow-x-auto rounded-lg border bg-card">
+                <table className="w-full min-w-[720px] text-left">
+                    <thead className="bg-muted text-xs text-muted-foreground">
+                        <tr>
+                            <th className="px-4 py-2 font-semibold">Workspace</th>
+                            <th className="px-4 font-semibold">Administração</th>
+                            <th className="px-4 font-semibold">Criado em</th>
+                            <th>
+                                <span className="sr-only">Ações</span>
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {workspaces.data.map((w) => (
+                            <tr key={w.id} className="border-t">
+                                <td className="px-4 py-3 break-words">
+                                    <span className="mr-2 font-semibold">{w.name}</span>
+                                    {w.suspended && <Badge variant="destructive">Suspenso</Badge>}
+                                </td>
+                                <td className="px-4 py-3 break-words">
+                                    {w.admins.length > 0 ? (
+                                        w.admins.join(', ')
+                                    ) : (
+                                        <Badge variant="outline">Sem administrador</Badge>
+                                    )}
+                                    {w.pending_admins.length > 0 && (
+                                        <p className="text-xs text-muted-foreground">
+                                            Convite enviado a {w.pending_admins.join(', ')}
+                                        </p>
+                                    )}
+                                </td>
+                                <td className="px-4 whitespace-nowrap text-muted-foreground">{day(w.created_at)}</td>
+                                <td className="pr-3 text-right">
+                                    <DropdownMenu>
+                                        <DropdownMenuTrigger
+                                            render={
+                                                <Button
+                                                    variant="ghost"
+                                                    size="icon-sm"
+                                                    aria-label={`Ações para ${w.name}`}
+                                                />
+                                            }
+                                        >
+                                            <MoreHorizontal />
+                                        </DropdownMenuTrigger>
+                                        <DropdownMenuContent align="end" className="w-auto max-w-80">
+                                            {!w.suspended && (
+                                                <DropdownMenuItem onClick={() => setInviting(w)}>
+                                                    Convidar administrador
+                                                </DropdownMenuItem>
+                                            )}
+                                            {w.pending_admins.map((email) => (
+                                                <DropdownMenuItem
+                                                    key={email}
+                                                    onClick={() =>
+                                                        router.delete(`${path(w)}/admins`, {
+                                                            data: { email },
+                                                            preserveScroll: true,
+                                                        })
+                                                    }
+                                                >
+                                                    Cancelar convite de {email}
+                                                </DropdownMenuItem>
+                                            ))}
+                                            <DropdownMenuSeparator />
+                                            {w.suspended ? (
+                                                <DropdownMenuItem
+                                                    onClick={() =>
+                                                        router.delete(`${path(w)}/suspension`, { preserveScroll: true })
+                                                    }
+                                                >
+                                                    Reativar workspace
+                                                </DropdownMenuItem>
                                             ) : (
-                                                <Badge variant="outline">Sem administrador</Badge>
+                                                <DropdownMenuItem
+                                                    variant="destructive"
+                                                    onClick={() => setSuspending(w)}
+                                                >
+                                                    Suspender workspace
+                                                </DropdownMenuItem>
                                             )}
-                                            {w.pending_admins.length > 0 && (
-                                                <p className="text-xs text-muted-foreground">
-                                                    Convite enviado a {w.pending_admins.join(', ')}
-                                                </p>
-                                            )}
-                                        </td>
-                                        <td className="px-4 whitespace-nowrap text-muted-foreground">
-                                            {day(w.created_at)}
-                                        </td>
-                                        <td className="pr-3 text-right">
-                                            <Button
-                                                variant="outline"
-                                                size="sm"
-                                                aria-label={`Convidar administrador para ${w.name}`}
-                                                onClick={() => setInviting(w)}
-                                            >
-                                                Convidar administrador
-                                            </Button>
-                                        </td>
-                                    </tr>
-                                ))}
-                                {list.length === 0 && (
-                                    <tr className="border-t">
-                                        <td colSpan={4} className="px-4 py-6 text-muted-foreground">
-                                            Nenhum resultado para “{q.trim()}”.
-                                        </td>
-                                    </tr>
-                                )}
-                            </tbody>
-                        </table>
-                    </div>
-                </>
-            )}
+                                        </DropdownMenuContent>
+                                    </DropdownMenu>
+                                </td>
+                            </tr>
+                        ))}
+                        {workspaces.data.length === 0 && (
+                            <tr className="border-t">
+                                <td colSpan={4} className="px-4 py-6 text-muted-foreground">
+                                    {filters.q || filters.status
+                                        ? 'Nenhum workspace com esses filtros.'
+                                        : 'Nenhum workspace ainda.'}
+                                </td>
+                            </tr>
+                        )}
+                    </tbody>
+                </table>
+            </div>
+            <Pager page={workspaces} />
             {creating && <CreateWorkspace onClose={() => setCreating(false)} />}
             {inviting && <InviteAdmin workspace={inviting} onClose={() => setInviting(null)} />}
+            <AlertDialog open={!!suspending} onOpenChange={(open) => !open && setSuspending(null)}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Suspender {suspending?.name}?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            Ninguém consegue entrar, nem os administradores, e os convites param de funcionar. Nada é
+                            apagado, e você pode reativar quando quiser.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                        <AlertDialogAction
+                            variant="destructive"
+                            onClick={() =>
+                                suspending &&
+                                router.post(
+                                    `${path(suspending)}/suspension`,
+                                    {},
+                                    { preserveScroll: true, onSuccess: () => setSuspending(null) },
+                                )
+                            }
+                        >
+                            Suspender workspace
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </div>
     );
 }

@@ -30,12 +30,16 @@ func (f *NewWorkspace) Rules() validation.Rules {
 }
 
 func Index(r *web.Request) *web.Response {
-	all, err := workspaces.Overview(r, models.CurrentUser(r))
+	var filters workspaces.OverviewFilters
+	if err := r.QueryInto(&filters); err != nil {
+		return web.Fail(err)
+	}
+	page, err := workspaces.Overview(r, models.CurrentUser(r), filters, r.Page(20))
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	return inertia.Render("Superadmin/Workspaces", inertia.Props{"workspaces": all})
+	return inertia.Render("Superadmin/Workspaces", inertia.Props{"workspaces": page.WithQueryString(), "filters": filters})
 }
 
 func Store(r *web.Request) *web.Response {

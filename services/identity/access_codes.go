@@ -122,7 +122,8 @@ func findAccessCode(ctx context.Context, raw string, lock bool) (*models.AccessC
 	if err != nil {
 		return nil, err
 	}
-	usable, err := models.ActiveMembers().WhereNe("access_state", models.AccessBlocked).WhereEq("workspace_id", row.WorkspaceID).WhereEq("user_id", row.UserID).Exists(ctx)
+	usable, err := models.ActiveMembers().WhereNe("access_state", models.AccessBlocked).WhereEq("workspace_id", row.WorkspaceID).WhereEq("user_id", row.UserID).
+		WhereIn("workspace_id", models.OpenWorkspaces()).Exists(ctx)
 	if err != nil {
 		return nil, err
 	}

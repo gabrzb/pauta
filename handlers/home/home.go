@@ -23,10 +23,18 @@ func Show(r *web.Request) *web.Response {
 	if len(mine) > 0 {
 		return web.Redirect("/w/" + mine[0].Slug)
 	}
+	suspended, err := workspaces.SuspendedFor(r, user.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
+	names := make([]string, len(suspended))
+	for i, ws := range suspended {
+		names[i] = ws.Name
+	}
 	employee, err := workspaces.Employee(r, user.ID)
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	return inertia.Render("Workspaces/None", inertia.Props{"employee": employee})
+	return inertia.Render("Workspaces/None", inertia.Props{"employee": employee, "suspended": names})
 }

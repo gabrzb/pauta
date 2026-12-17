@@ -3,6 +3,7 @@ package security
 import (
 	"context"
 	"net/http"
+	"slices"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
@@ -38,6 +39,15 @@ func (ResolveWorkspace) Handle(r *web.Request, next web.Next) *web.Response {
 	user := models.CurrentUser(r)
 	ws, member, err := workspaces.Membership(r, r.PathValue("ws"), user.ID)
 	if db.IsNotFound(err) {
+		// Their home tells a member why the door closed; a stranger learns nothing.
+		suspended, err := workspaces.SuspendedFor(r, user.ID)
+		if err != nil {
+			return web.Fail(err)
+		}
+		if slices.ContainsFunc(suspended, func(ws models.Workspace) bool { return ws.Slug == r.PathValue("ws") }) {
+			return web.Redirect(HomePath)
+		}
+
 		return web.Abort(http.StatusNotFound)
 	}
 	if err != nil {

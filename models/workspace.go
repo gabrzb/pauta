@@ -3,16 +3,25 @@ package models
 import (
 	"strings"
 	"time"
+
+	"go.laravel.com/db"
 )
 
 type Workspace struct {
-	ID        int64     `json:"-"`
-	Slug      string    `json:"id"`
-	Name      string    `json:"name"`
-	Domain    string    `json:"domain" db:",default"`
-	CreatedBy int64     `json:"-"`
-	CreatedAt time.Time `json:"-"`
-	UpdatedAt time.Time `json:"-"`
+	ID        int64  `json:"-"`
+	Slug      string `json:"id"`
+	Name      string `json:"name"`
+	Domain    string `json:"domain" db:",default"`
+	CreatedBy int64  `json:"-"`
+	// SuspendedAt is when a superadmin closed the workspace to everyone; nil while it is open.
+	SuspendedAt *time.Time `json:"-"`
+	CreatedAt   time.Time  `json:"-"`
+	UpdatedAt   time.Time  `json:"-"`
+}
+
+// OpenWorkspaces are the IDs of the workspaces that aren't suspended.
+func OpenWorkspaces() *db.Query {
+	return db.Table("workspaces").Select("id").WhereNull("suspended_at")
 }
 
 // Initials is the workspace's badge on the rail: "Atlas Logística" is "AL".

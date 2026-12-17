@@ -14,6 +14,7 @@ import (
 	"app/handlers/activity"
 	"app/handlers/archives"
 	"app/handlers/attachments"
+	"app/handlers/auditlogexports"
 	"app/handlers/auditlogs"
 	"app/handlers/avatars"
 	"app/handlers/codelogins"
@@ -56,7 +57,9 @@ import (
 	"app/handlers/uploads"
 	"app/handlers/verifications"
 	"app/handlers/workspaceadmins"
+	"app/handlers/workspaceexports"
 	"app/handlers/workspaces"
+	"app/handlers/workspacesuspensions"
 	"app/security"
 )
 
@@ -97,10 +100,15 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Prefix("/superadmin").Middleware(security.RequireSuperadmin{}).Group(func(route *routing.Router) {
 			route.Get("/", workspaces.Index).WithHead(head.Head{Title: "Workspaces"})
 			route.Post("/workspaces", workspaces.Store)
+			route.Get("/workspaces/export", workspaceexports.Show)
 			route.Post("/workspaces/{id}/admins", workspaceadmins.Store)
+			route.Delete("/workspaces/{id}/admins", workspaceadmins.Destroy)
+			route.Post("/workspaces/{id}/suspension", workspacesuspensions.Store)
+			route.Delete("/workspaces/{id}/suspension", workspacesuspensions.Destroy)
 			route.Get("/settings", platformsettings.Edit).WithHead(head.Head{Title: "Geral"})
 			route.Get("/mail", mailsettings.Edit).WithHead(head.Head{Title: "E-mail"})
 			route.Get("/history", auditlogs.Index).WithHead(head.Head{Title: "Histórico"})
+			route.Get("/history/export", auditlogexports.Show)
 		})
 
 		route.Prefix("/w/{ws}").Middleware(security.ResolveWorkspace{}).Group(func(route *routing.Router) {

@@ -75,7 +75,8 @@ func ActiveMembers() *model.Builder[WorkspaceMember] {
 }
 
 // AdmittedMembers is ActiveMembers who may use the workspace: neither blocked
-// nor still waiting to redeem their first access code.
+// nor still waiting to redeem their first access code, in one that isn't suspended.
 func AdmittedMembers() *model.Builder[WorkspaceMember] {
-	return ActiveMembers().WhereEq("workspace_members.access_state", AccessActive)
+	return ActiveMembers().WhereEq("workspace_members.access_state", AccessActive).
+		WhereIn("workspace_members.workspace_id", OpenWorkspaces())
 }

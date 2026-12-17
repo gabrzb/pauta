@@ -1,4 +1,4 @@
-// Package workspaceadmins invites people to run a workspace.
+// Package workspaceadmins invites people to run a workspace and cancels the invites.
 package workspaceadmins
 
 import (
@@ -43,13 +43,36 @@ func Store(r *web.Request) *web.Response {
 	if elsewhere, ok := errors.AsType[*access.AdministersElsewhere](err); ok {
 		return web.Invalid("email", elsewhere.Error())
 	}
-	if errors.Is(err, workspaces.ErrSuperadmin) {
+	if errors.Is(err, workspaces.ErrSuperadmin) || errors.Is(err, workspaces.ErrSuspended) {
 		return web.Invalid("email", err.Error())
 	}
 	if err != nil {
 		return web.Fail(err)
 	}
 	inertia.Flash(r, "success", "Convite enviado a "+strings.ToLower(form.Email))
+
+	return web.Back()
+}
+
+// Destroy cancels the invites of an e-mail that hasn't accepted yet.
+func Destroy(r *web.Request) *web.Response {
+	id, err := r.PathInt("id")
+	if err != nil {
+		return web.Fail(err)
+	}
+	form, err := r.Validate[NewAdmin]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	canceled, err := workspaces.CancelAdminInvite(r, models.CurrentUser(r), id, form.Email)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if canceled {
+		inertia.Flash(r, "success", "Convite de "+strings.ToLower(form.Email)+" cancelado")
+	} else {
+		inertia.Flash(r, "toast", "Este convite já foi aceito, cancelado ou venceu.")
+	}
 
 	return web.Back()
 }
