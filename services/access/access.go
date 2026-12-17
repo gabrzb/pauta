@@ -4,6 +4,7 @@ package access
 
 import (
 	"context"
+	"strings"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/date"
@@ -55,15 +56,76 @@ func LoadActor(ctx context.Context, member *models.WorkspaceMember) (*models.Act
 	return actor, nil
 }
 
-// Audit records an administrative action by actor on a target.
+// AdministersElsewhere refuses to make people admins of a workspace: each of
+// Names already administers another one.
+type AdministersElsewhere struct {
+	Names []string
+}
+
+func (e *AdministersElsewhere) Error() string {
+	if len(e.Names) == 1 {
+		return e.Names[0] + " já administra outro workspace."
+	}
+
+	return "Já administram outro workspace: " + strings.Join(e.Names, ", ") + "."
+}
+
+// Administrators queries the memberships that run their workspace: owners,
+// admins, and whoever a group gives the admin profile.
+func Administrators() *db.Query {
+	return db.Table("workspace_members").
+		WhereNull("workspace_members.removed_at").
+		WhereRaw(`workspace_members.role in (?) or exists (
+			select 1 from groups join group_members on group_members.group_id = groups.id
+			where groups.workspace_id = workspace_members.workspace_id
+				and group_members.user_id = workspace_members.user_id and groups.profile = ?)`,
+			db.In([]models.Role{models.RoleOwner, models.RoleAdmin}), models.RoleAdmin)
+}
+
+// MayAdminister fails with AdministersElsewhere when any of userIDs runs a
+// workspace other than workspaceID: a person administers one at most. Call it
+// in the transaction that makes them an admin: the lock on their accounts
+// makes promotions in two workspaces take turns.
+func MayAdminister(ctx context.Context, workspaceID int64, userIDs []int64) error {
+	if _, err := model.Query[models.User]().WhereIn("id", userIDs).OrderBy("id").LockForUpdate().Get(ctx); err != nil {
+		return err
+	}
+	names, err := Administrators().
+		Join("users", "users.id", "=", "workspace_members.user_id").
+		WhereNe("workspace_members.workspace_id", workspaceID).WhereIn("users.id", userIDs).
+		GroupBy("users.id", "users.name").OrderBy("users.name").
+		Pluck[string](ctx, "users.name")
+	if err != nil {
+		return err
+	}
+	if len(names) > 0 {
+		return &AdministersElsewhere{Names: names}
+	}
+
+	return nil
+}
+
+// Audit records an administrative action by actor on a target. An actor
+// without a workspace acts on the platform itself, and one without a user is
+// a command on the server.
 func Audit(ctx context.Context, actor *models.Actor, action, targetType string, targetID int64, data map[string]any) error {
 	if data == nil {
 		data = map[string]any{}
 	}
 
+	var workspaceID, actorID *int64
+	if actor.WorkspaceID != 0 {
+		workspaceID = &actor.WorkspaceID
+	}
+	if actor.UserID != 0 {
+		actorID = &actor.UserID
+	} else {
+		data["server"] = true
+	}
+
 	return model.Create(ctx, &models.AuditLog{
-		WorkspaceID: actor.WorkspaceID,
-		ActorID:     &actor.UserID,
+		WorkspaceID: workspaceID,
+		ActorID:     actorID,
 		Action:      action,
 		TargetType:  targetType,
 		TargetID:    targetID,

@@ -51,7 +51,7 @@ func Store(r *web.Request) *web.Response {
 		Body: strings.TrimSpace(form.Body), ParentID: form.ParentID, ReplyToID: form.ReplyToID, ClientID: form.ClientID, AttachmentIDs: form.AttachmentIDs,
 	})
 	switch {
-	case errors.Is(err, files.ErrTooLarge), errors.Is(err, files.ErrForbidden), errors.Is(err, files.ErrRejected):
+	case errors.Is(err, files.ErrForbidden), errors.Is(err, files.ErrRejected):
 		return web.Invalid("attachment_ids", err.Error())
 	case err != nil:
 		return web.Fail(err)

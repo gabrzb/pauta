@@ -33,15 +33,17 @@ import {
     SquareCode,
     Strikethrough,
     Trash2,
+    UsersRound,
     AtSign,
     CircleAlert,
     Clock,
     X,
 } from 'lucide-react';
-import { usePanel, useWorkspace, useWorkspaceActions } from '@/lib/workspace';
+import { messagePath, usePanel, useWorkspace, useWorkspaceActions } from '@/lib/workspace';
 import { EmojiPicker } from '@/components/emoji';
 import { whisperTyping } from '@/lib/realtime';
-import { MAX_SIZE, formatSize, upload } from '@/lib/uploads';
+import { usePlatform } from '@/lib/platform';
+import { formatSize, upload } from '@/lib/uploads';
 import type { Attachment, Message, User } from '@/types';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -165,9 +167,13 @@ export function dayLabel(ts: string) {
 export const when = (ts: string) => `${dayLabel(ts).toLowerCase()} ${hhmm(ts)}`;
 
 /* Light formatting: **bold**, _italic_, ~strike~, `code`, ```block```, @Name, links. */
-function inline(text: string, users: User[], meName: string): ReactNode[] {
+function inline(text: string, users: User[], meName: string, handles: string[]): ReactNode[] {
     const names = users.map((u) => u.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
-    const re = new RegExp(`(\\*\\*[^*]+\\*\\*|_[^_]+_|~[^~]+~|\`[^\`]+\`|@(?:${names}|canal)|https?://\\S+)`, 'g');
+    const groups = ['canal', ...handles].join('|');
+    const re = new RegExp(
+        `(\\*\\*[^*]+\\*\\*|_[^_]+_|~[^~]+~|\`[^\`]+\`|@(?:${names}|(?:${groups})(?![a-z0-9-]))|https?://\\S+)`,
+        'g',
+    );
     return text.split(re).map((p, i) => {
         if (!p) return null;
         if (p.startsWith('**')) return <strong key={i}>{p.slice(2, -2)}</strong>;
@@ -206,7 +212,8 @@ function inline(text: string, users: User[], meName: string): ReactNode[] {
     });
 }
 export function RichText({ text }: { text: string }) {
-    const { members, me } = useWorkspace();
+    const { members, me, groupHandles } = useWorkspace();
+    const handles = groupHandles.map((g) => g.handle);
     return (
         <div className="text-[0.9375rem] leading-relaxed break-words whitespace-pre-wrap">
             {text.split(/```\n?([\s\S]*?)\n?```/).map((part, i) =>
@@ -218,7 +225,7 @@ export function RichText({ text }: { text: string }) {
                         {part}
                     </pre>
                 ) : (
-                    <Fragment key={i}>{inline(part, members, me.name)}</Fragment>
+                    <Fragment key={i}>{inline(part, members, me.name, handles)}</Fragment>
                 ),
             )}
         </div>
@@ -235,7 +242,7 @@ function ImageViewer({ a, m, onClose }: { a: Attachment; m: Message; onClose: ()
     const where = conv ? (conv.kind === 'canal' ? `#${conv.name}` : conv.name) : '';
     const src = `/w/${s.ws}/files/${a.id}`;
     const share = () => {
-        const url = `${location.origin}/w/${s.ws}/c/${m.convId}`;
+        const url = `${location.origin}${messagePath(s.ws, m)}`;
         if (navigator.share) navigator.share({ title: a.name, url }).catch(() => {});
         else void navigator.clipboard?.writeText(url).then(() => toast('Link copiado'));
     };
@@ -633,7 +640,7 @@ export function MessageRow({ m, compact, inThread }: { m: Message; compact?: boo
                             <DropdownMenuItem
                                 onClick={() =>
                                     void navigator.clipboard
-                                        ?.writeText(`${location.origin}/w/${s.ws}/c/${m.convId}#m-${m.id}`)
+                                        ?.writeText(`${location.origin}${messagePath(s.ws, m)}`)
                                         .then(() => toast('Link copiado'))
                                 }
                             >
@@ -687,7 +694,17 @@ export function MessageRow({ m, compact, inThread }: { m: Message; compact?: boo
 }
 
 /** List with day dividers, grouping consecutive messages by the same author (up to 5 min). */
-export function MessageList({ list, inThread }: { list: Message[]; inThread?: boolean }) {
+export function MessageList({
+    list,
+    inThread,
+    unread = 0,
+}: {
+    list: Message[];
+    inThread?: boolean;
+    /** The first message that was unread on opening, which the "Novas mensagens" line comes before. */
+    unread?: number;
+}) {
+    const firstNew = unread ? list.find((m) => Number(m.id) >= unread)?.id : undefined;
     return (
         <AnimatePresence initial={false}>
             {list.map((m, i) => {
@@ -695,6 +712,7 @@ export function MessageList({ list, inThread }: { list: Message[]; inThread?: bo
                 const newDay = !prev || dayLabel(prev.ts) !== dayLabel(m.ts);
                 const compact =
                     !newDay &&
+                    m.id !== firstNew &&
                     prev.userId === m.userId &&
                     new Date(m.ts).getTime() - new Date(prev.ts).getTime() < 5 * 60e3 &&
                     !inThread;
@@ -711,6 +729,12 @@ export function MessageList({ list, inThread }: { list: Message[]; inThread?: bo
                                     {dayLabel(m.ts)}
                                 </span>
                                 <span className="h-px flex-1 bg-border" />
+                            </div>
+                        )}
+                        {m.id === firstNew && (
+                            <div id="novas" role="separator" className="flex items-center gap-3 px-4 py-1">
+                                <span className="h-px flex-1 bg-primary" />
+                                <span className="text-xs font-semibold text-primary">Novas mensagens</span>
                             </div>
                         )}
                         <MessageRow m={m} compact={compact} inThread={inThread} />
@@ -767,11 +791,12 @@ export function Composer({
     const [text, setText] = useState(draftKey ? (s.drafts[draftKey] ?? initial) : initial);
     const [files, setFiles] = useState<Pending[]>([]);
     const uploading = files.some((f) => !f.id);
+    const { maxFileMb } = usePlatform();
     const canAttach = !!convId && s.can('attachments');
     const add = (list: File[]) => {
         for (const f of list) {
-            if (f.size > MAX_SIZE) {
-                toast.error(`${f.name}: o arquivo passa do limite de 25 MB.`);
+            if (f.size > maxFileMb * 1024 * 1024) {
+                toast.error(`${f.name}: o arquivo passa do limite de ${maxFileMb} MB.`);
                 continue;
             }
             const key = crypto.randomUUID();
@@ -789,7 +814,15 @@ export function Composer({
     const [mention, setMention] = useState<string | null>(null);
     const matches =
         mention !== null
-            ? s.members.filter((u) => u.name.toLowerCase().includes(mention.toLowerCase())).slice(0, 5)
+            ? [
+                  ...(convId && s.conv(convId)?.kind === 'canal' && s.can('pin_and_channel_mention')
+                      ? [{ text: 'canal', name: '@canal', sub: 'Avisa todos do canal' }]
+                      : []),
+                  ...s.members.map((u) => ({ text: u.name, name: u.name, sub: u.title, user: u })),
+                  ...s.groupHandles.map((g) => ({ text: g.handle, name: `@${g.handle}`, sub: `Grupo ${g.name}` })),
+              ]
+                  .filter((o) => `${o.name} ${o.sub}`.toLowerCase().includes(mention.toLowerCase()))
+                  .slice(0, 6)
             : [];
     const [hi, setHi] = useState(0);
 
@@ -797,7 +830,7 @@ export function Composer({
         setText(v);
         if (draftKey) act?.setDraft(draftKey, v);
         if (draftKey && !draftKey.startsWith('thread:') && v) whisperTyping(draftKey, s.me);
-        const m = v.slice(0, ref.current?.selectionStart ?? v.length).match(/@([\p{L} ]{0,20})$/u);
+        const m = v.slice(0, ref.current?.selectionStart ?? v.length).match(/@([\p{L}\p{N} -]{0,20})$/u);
         setMention(m ? m[1] : null);
         setHi(0);
     };
@@ -807,9 +840,9 @@ export function Composer({
         update(r.value);
         requestAnimationFrame(() => (el.focus(), el.setSelectionRange(r.cursor, r.cursor)));
     };
-    const pick = (u: User) => {
+    const pick = (o: { text: string }) => {
         const el = ref.current!;
-        const before = text.slice(0, el.selectionStart).replace(/@[\p{L} ]*$/u, `@${u.name} `);
+        const before = text.slice(0, el.selectionStart).replace(/@[\p{L}\p{N} -]*$/u, `@${o.text} `);
         update(before + text.slice(el.selectionStart));
         setMention(null);
         el.focus();
@@ -829,20 +862,25 @@ export function Composer({
             {matches.length > 0 && (
                 <ul
                     role="listbox"
-                    aria-label="Mencionar pessoa"
+                    aria-label="Mencionar"
                     className="absolute bottom-full left-0 z-20 mb-1 w-72 rounded-lg border bg-popover p-1 shadow-md"
                 >
-                    {matches.map((u, i) => (
-                        <li key={u.id} role="option" aria-selected={i === hi}>
+                    {matches.map((o, i) => (
+                        <li key={o.name} role="option" aria-selected={i === hi}>
                             <button
-                                onMouseDown={(e) => (e.preventDefault(), pick(u))}
+                                onMouseDown={(e) => (e.preventDefault(), pick(o))}
                                 className={cn(
                                     'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left',
                                     i === hi && 'bg-accent',
                                 )}
                             >
-                                <Avatar user={u} size={22} /> <span className="font-medium">{u.name}</span>
-                                <span className="truncate text-xs text-muted-foreground">{u.title}</span>
+                                {'user' in o ? (
+                                    <Avatar user={o.user} size={22} />
+                                ) : (
+                                    <UsersRound className="mx-[3px] size-4 shrink-0 text-muted-foreground" />
+                                )}
+                                <span className="font-medium whitespace-nowrap">{o.name}</span>
+                                <span className="truncate text-xs text-muted-foreground">{o.sub}</span>
                             </button>
                         </li>
                     ))}

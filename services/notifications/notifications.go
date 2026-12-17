@@ -15,6 +15,7 @@ import (
 
 	"app/mails"
 	"app/models"
+	"app/services/platform"
 )
 
 // Save stores user's preferences.
@@ -54,7 +55,7 @@ func (SendDigests) Handle(ctx context.Context) error {
 		join conversations c on c.id = cm.conversation_id
 		join workspace_members wm on wm.workspace_id = c.workspace_id and wm.user_id = u.id
 			and wm.removed_at is null and wm.access_state = ?
-		join workspaces w on w.id = c.workspace_id
+		join workspaces w on w.id = c.workspace_id and w.suspended_at is null
 		join messages m on m.conversation_id = c.id
 		join users a on a.id = m.user_id
 		where u.preferences->>'email' = 'true'
@@ -92,7 +93,11 @@ func digest(ctx context.Context, now time.Time, list []pending) error {
 		return nil
 	}
 
-	m := mails.Digest{Total: len(list), More: max(len(list)-digestLimit, 0)}
+	brand, err := platform.Brand(ctx)
+	if err != nil {
+		return err
+	}
+	m := mails.Digest{Brand: brand, Total: len(list), More: max(len(list)-digestLimit, 0)}
 	for _, p := range list[:min(len(list), digestLimit)] {
 		where := "uma conversa direta"
 		if p.Kind == models.KindChannel && p.Channel != nil {

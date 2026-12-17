@@ -59,15 +59,8 @@ func TestRoleEscalation(t *testing.T) {
 
 func TestRoleAndWorkspaceInFormsAreIgnored(t *testing.T) {
 	client := tests.New(t)
-	ana := client.Create(factories.User, func(u *models.User) { u.Email = "ana@atlas.com.br" })
 	bruno := client.Create(factories.User, func(u *models.User) { u.Email = "bruno@fora.com" })
 	other := tests.Workspace(t, client, &bruno, "Outro")
-
-	client.ActingAs(&ana).Post("/onboarding/workspace", url.Values{
-		"name": {"Atlas"}, "role": {"guest"}, "workspace_id": {"1"}, "user_id": {"999"}, "domain": {"fora.com"},
-	}).AssertOK()
-	client.AssertDatabaseHas("workspace_members", db.Values{"user_id": ana.ID, "role": "owner"})
-	client.AssertDatabaseHas("workspaces", db.Values{"slug": "atlas", "domain": "atlas.com.br", "created_by": ana.ID})
 
 	carla := client.Create(factories.User, func(u *models.User) { u.Email = "carla@terceira.com" })
 	client.ActingAs(&carla).Post("/invite/"+tests.LinkCode(t, client, other), url.Values{
@@ -75,7 +68,7 @@ func TestRoleAndWorkspaceInFormsAreIgnored(t *testing.T) {
 	}).AssertOK()
 	client.AssertDatabaseHas("workspace_members", db.Values{"workspace_id": other.ID, "user_id": carla.ID, "role": "guest"})
 	client.AssertDatabaseHas("workspace_members", db.Values{"workspace_id": other.ID, "user_id": bruno.ID, "role": "owner"})
-	client.AssertDatabaseCount("workspace_members", 3)
+	client.AssertDatabaseCount("workspace_members", 2)
 }
 
 func itoa(n int64) string { return strconv.FormatInt(n, 10) }

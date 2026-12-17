@@ -5,18 +5,26 @@ import BlurText from '@/components/BlurText';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { fast } from '@/components/chat';
+import { usePlatform } from '@/lib/platform';
 import { cn } from '@/lib/utils';
 
 export function Logo({ className }: { className?: string }) {
+    const { name, logo } = usePlatform();
     return (
-        <span className={cn('flex items-center gap-2 text-lg font-bold', className)}>
-            <span
-                className="flex size-7 items-center justify-center rounded-md bg-primary text-[15px] font-extrabold text-primary-foreground"
-                aria-hidden
-            >
-                P
-            </span>
-            Pauta
+        <span className={cn('flex min-w-0 items-center gap-2 text-lg font-bold', className)}>
+            {logo ? (
+                <img src={logo} alt={name} className="h-8 max-w-full object-contain object-left" />
+            ) : (
+                <>
+                    <span
+                        className="flex size-7 shrink-0 items-center justify-center rounded-md bg-primary text-[15px] font-extrabold text-primary-foreground"
+                        aria-hidden
+                    >
+                        {name.charAt(0).toUpperCase()}
+                    </span>
+                    <span className="truncate">{name}</span>
+                </>
+            )}
         </span>
     );
 }
@@ -83,8 +91,7 @@ export function AuthLayout({
                         Conversas por canal, decisões que ficam registradas.
                     </p>
                     <p className="text-[15px] leading-relaxed text-[#A8A29E]">
-                        Threads, busca com filtros e arquivos no mesmo lugar. 412 equipes no Brasil usam a Pauta para
-                        tirar o trabalho do e-mail.
+                        Threads, busca com filtros e arquivos no mesmo lugar.
                     </p>
                 </aside>
             )}

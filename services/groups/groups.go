@@ -208,6 +208,11 @@ func MemberIDs(ctx context.Context, ids []int64) ([]int64, error) {
 
 // join puts userIDs in group and in its channels.
 func join(ctx context.Context, group *models.Group, userIDs []int64) error {
+	if group.Profile.Administers() {
+		if err := access.MayAdminister(ctx, group.WorkspaceID, userIDs); err != nil {
+			return err
+		}
+	}
 	for _, id := range userIDs {
 		if _, err := db.Table("group_members").InsertOrIgnore(ctx, db.Values{"group_id": group.ID, "user_id": id}); err != nil {
 			return err

@@ -10,7 +10,6 @@ import (
 	"errors"
 	"regexp"
 	"strings"
-	"time"
 
 	"go.laravel.com/crypt"
 	"go.laravel.com/date"
@@ -19,10 +18,8 @@ import (
 	"go.laravel.com/rate"
 
 	"app/models"
+	"app/services/platform"
 )
-
-// AccessCodeLifetime is how long an AT-XXXXX code works, once.
-const AccessCodeLifetime = 7 * 24 * time.Hour
 
 // accessAlphabet leaves out 0/O and 1/I, which people misread off paper.
 const accessAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -37,6 +34,10 @@ var (
 // had, and returns it, to be e-mailed: this is the only time it exists in clear.
 func IssueAccessCode(ctx context.Context, workspaceID, userID int64) (string, error) {
 	return db.TransactionValue(ctx, func(ctx context.Context) (string, error) {
+		settings, err := platform.Settings(ctx)
+		if err != nil {
+			return "", err
+		}
 		now := date.Now(ctx)
 		if err := VoidAccessCodes(ctx, workspaceID, userID); err != nil {
 			return "", err
@@ -54,7 +55,7 @@ func IssueAccessCode(ctx context.Context, workspaceID, userID int64) (string, er
 			if taken {
 				continue
 			}
-			row := models.AccessCode{WorkspaceID: workspaceID, UserID: userID, CodeHash: hashed, ExpiresAt: now.Add(AccessCodeLifetime), CreatedAt: now}
+			row := models.AccessCode{WorkspaceID: workspaceID, UserID: userID, CodeHash: hashed, ExpiresAt: now.AddDate(0, 0, settings.CodeDays), CreatedAt: now}
 
 			return code, model.Create(ctx, &row)
 		}
@@ -72,7 +73,7 @@ func VoidAccessCodes(ctx context.Context, workspaceID, userID int64) error {
 
 // FindAccessCode returns the pending code raw names, whoever it belongs to,
 // if that person may still use it. It returns ErrCodeExpired for one past its
-// 7 days and ErrInvalidCode for anything else: unknown, used, replaced, or of a
+// days and ErrInvalidCode for anything else: unknown, used, replaced, or of a
 // blocked or removed member.
 func FindAccessCode(ctx context.Context, raw string) (*models.AccessCode, error) {
 	return findAccessCode(ctx, raw, false)
@@ -122,7 +123,8 @@ func findAccessCode(ctx context.Context, raw string, lock bool) (*models.AccessC
 	if err != nil {
 		return nil, err
 	}
-	usable, err := models.ActiveMembers().WhereNe("access_state", models.AccessBlocked).WhereEq("workspace_id", row.WorkspaceID).WhereEq("user_id", row.UserID).Exists(ctx)
+	usable, err := models.ActiveMembers().WhereNe("access_state", models.AccessBlocked).WhereEq("workspace_id", row.WorkspaceID).WhereEq("user_id", row.UserID).
+		WhereIn("workspace_id", models.OpenWorkspaces()).Exists(ctx)
 	if err != nil {
 		return nil, err
 	}

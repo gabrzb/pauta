@@ -22,6 +22,16 @@ var DefaultPreferences = Preferences{
 	QuietFrom: "20:00", QuietTo: "08:00", EnterSends: true, Timezone: "America/Sao_Paulo",
 }
 
+// Location is the person's time zone, or UTC when it isn't one.
+func (p Preferences) Location() *time.Location {
+	loc, err := time.LoadLocation(p.Timezone)
+	if err != nil {
+		return time.UTC
+	}
+
+	return loc
+}
+
 // Prefs is the person's preferences, or the defaults until they save some.
 func (u User) Prefs() Preferences {
 	if u.Preferences == nil {

@@ -24,6 +24,7 @@ import (
 
 	"app/mails"
 	"app/models"
+	"app/services/platform"
 )
 
 // Purpose says what a 6-digit code confirms.
@@ -103,7 +104,12 @@ func SendCode(ctx context.Context, user *models.User, purpose Purpose, deviceID 
 			return err
 		}
 
-		return mail.To(user).Queue(ctx, mails.Code{Code: code, NewDevice: purpose == DeviceCode})
+		brand, err := platform.Brand(ctx)
+		if err != nil {
+			return err
+		}
+
+		return mail.To(user).Queue(ctx, mails.Code{Brand: brand, Code: code, NewDevice: purpose == DeviceCode})
 	})
 }
 

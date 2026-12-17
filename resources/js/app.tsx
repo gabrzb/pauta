@@ -5,6 +5,7 @@ import { MotionConfig } from 'motion/react';
 import { toast } from 'sonner';
 import Shell from '@/components/shell';
 import AdminLayout from '@/layouts/admin-layout';
+import SuperadminLayout from '@/layouts/superadmin-layout';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import type { Prefs } from '@/types';
@@ -12,7 +13,7 @@ import type { Prefs } from '@/types';
 // Pages outside the workspace Shell.
 const standalone = (name: string) =>
     name.startsWith('Auth/') ||
-    name === 'Workspaces/Create' ||
+    name === 'Workspaces/Join' ||
     name === 'Workspaces/None' ||
     name === 'Workspaces/Invite' ||
     name === 'Error';
@@ -59,7 +60,11 @@ void createInertiaApp({
     progress: {
         color: '#BE123C',
     },
-    layout: (name) => (standalone(name) ? undefined : admin(name) ? AdminLayout : Shell),
+    layout: (name) => {
+        if (standalone(name)) return undefined;
+        if (name.startsWith('Superadmin/')) return SuperadminLayout;
+        return admin(name) ? AdminLayout : Shell;
+    },
     withApp: (app) => (
         // reducedMotion="user": Motion turns transforms off when the system asks for reduced motion
         <MotionConfig reducedMotion="user" transition={{ duration: 0.2 }}>

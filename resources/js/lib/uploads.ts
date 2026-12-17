@@ -1,6 +1,3 @@
-/** The largest attachment, as the server checks it: 25 MB. */
-export const MAX_SIZE = 25 * 1024 * 1024;
-
 /** "1,8 MB", "96 KB". */
 export const formatSize = (bytes: number) =>
     bytes >= 1024 * 1024

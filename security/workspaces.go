@@ -3,9 +3,11 @@ package security
 import (
 	"context"
 	"net/http"
+	"slices"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
+	"go.laravel.com/head"
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
@@ -13,7 +15,9 @@ import (
 	"app/policies"
 	"app/services/access"
 	"app/services/conversations"
+	"app/services/groups"
 	"app/services/messaging"
+	"app/services/platform"
 	"app/services/workspaces"
 )
 
@@ -37,6 +41,15 @@ func (ResolveWorkspace) Handle(r *web.Request, next web.Next) *web.Response {
 	user := models.CurrentUser(r)
 	ws, member, err := workspaces.Membership(r, r.PathValue("ws"), user.ID)
 	if db.IsNotFound(err) {
+		// Their home tells a member why the door closed; a stranger learns nothing.
+		suspended, err := workspaces.SuspendedFor(r, user.ID)
+		if err != nil {
+			return web.Fail(err)
+		}
+		if slices.ContainsFunc(suspended, func(ws models.Workspace) bool { return ws.Slug == r.PathValue("ws") }) {
+			return web.Redirect(HomePath)
+		}
+
 		return web.Abort(http.StatusNotFound)
 	}
 	if err != nil {
@@ -62,6 +75,12 @@ func (ResolveWorkspace) Handle(r *web.Request, next web.Next) *web.Response {
 	for _, perm := range models.Permissions {
 		can[perm] = actor.Can(perm)
 	}
+	settings, err := platform.Settings(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	// These pages have no title of their own: the tab shows the platform's name.
+	head.Merge(r, head.Head{Title: platform.Name(r, settings), TitleTemplate: "%s"})
 	inertia.Share(r, "workspace", WorkspaceSwitcher{Workspace: *ws, Initials: ws.Initials()})
 	inertia.Share(r, "workspaces", switcher)
 	inertia.Share(r, "role", actor.Role)
@@ -83,6 +102,15 @@ func (ResolveWorkspace) Handle(r *web.Request, next web.Next) *web.Response {
 	}
 	inertia.Share(r, "drafts", drafts)
 	inertia.Share(r, "saved", saved)
+	handles, err := groups.Handles(r, actor)
+	if err != nil {
+		return web.Fail(err)
+	}
+	inertia.Share(r, "groupHandles", handles)
+	// Whom a people picker lists, asked for when it opens.
+	inertia.Share(r, "findable", inertia.Optional(func(ctx context.Context) ([]conversations.Person, error) {
+		return conversations.Directory(ctx, actor)
+	}))
 	prefs := user.Prefs()
 	inertia.Share(r, "prefs", prefs)
 	// The root view paints the theme and density before the scripts load.

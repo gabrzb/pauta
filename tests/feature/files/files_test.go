@@ -100,10 +100,26 @@ func TestUploadsAnnouncedTooLargeOrOfAForbiddenTypeAreRefused(t *testing.T) {
 		return as.PostJSON("/w/atlas/uploads", map[string]any{"conversation_id": r.conv.ID, "name": "x", "size": size, "mime": mime})
 	}
 
-	ask(files.MaxSize+1, "application/pdf").AssertUnprocessable()
+	ask(25<<20+1, "application/pdf").AssertUnprocessable()
 	ask(10, "text/html").AssertUnprocessable()
 	ask(10, "image/svg+xml").AssertUnprocessable()
 	r.client.AssertDatabaseCount("attachments", 0)
+}
+
+func TestUploadsStopAtTheLimitsOfThePlatform(t *testing.T) {
+	r := newRoom(t)
+	ask := func(size int) *webtest.Response {
+		return r.client.ActingAs(&r.carla).PostJSON("/w/atlas/uploads", map[string]any{"conversation_id": r.conv.ID, "name": "x", "size": size, "mime": "application/pdf"})
+	}
+	if _, err := db.Table("settings").Update(r.client.Context(), db.Values{"max_file_mb": 100, "storage_gb": 1}); err != nil {
+		t.Fatal(err)
+	}
+	for range 10 {
+		ask(100 << 20).AssertOK()
+	}
+	ask(100<<20+1).AssertInvalidMessage("size", "O arquivo passa do limite de 100 MB.")
+	ask(24 << 20).AssertOK()
+	ask(1).AssertInvalidMessage("size", "O workspace não tem mais espaço para este arquivo. Fale com quem administra.")
 }
 
 func TestWhatArrivedIsCheckedBeforeItBecomesAnAttachment(t *testing.T) {
@@ -129,7 +145,7 @@ func TestWhatArrivedIsCheckedBeforeItBecomesAnAttachment(t *testing.T) {
 func TestAnObjectOverTheLimitIsRefusedEvenWhenAnnouncedSmall(t *testing.T) {
 	r := newRoom(t)
 	a := r.start(t, &r.carla, "nota.pdf", len(pdf), "application/pdf")
-	r.upload(t, a, append(append([]byte{}, pdf...), make([]byte, files.MaxSize)...))
+	r.upload(t, a, append(append([]byte{}, pdf...), make([]byte, 25<<20)...))
 
 	r.send(&r.carla, a.ID).AssertUnprocessable()
 

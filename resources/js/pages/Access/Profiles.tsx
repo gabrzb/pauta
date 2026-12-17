@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { Link, router } from '@inertiajs/react';
 import { ChevronRight, CircleAlert, Crown, Lock, MessageSquareLock, ShieldCheck, User, UsersRound } from 'lucide-react';
+import type { Group } from '@/components/groups';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
+import { usePlatform } from '@/lib/platform';
 import { ROLE_LABELS, useWorkspace } from '@/lib/workspace';
 import { cn } from '@/lib/utils';
 import type { PermKey, Role } from '@/types';
@@ -13,7 +15,7 @@ type Profile = Record<PermKey, boolean>;
 interface Props {
     profiles: Record<Editable, Profile>;
     counts: Partial<Record<Role, number>>;
-    groups: { id: number; name: string; profile: Role; members: number }[];
+    groups: Group[];
 }
 
 const ORDER: Role[] = ['messages_only', 'member', 'guest', 'admin', 'owner'];
@@ -36,7 +38,7 @@ const PERMS: { key: PermKey | 'send'; label: string; desc?: string; section: str
     {
         key: 'attachments',
         label: 'Enviar anexos',
-        desc: 'Fotos de comprovante, PDFs. Limite de 25 MB.',
+        desc: 'Fotos de comprovante, PDFs.',
         section: 'Mensagens',
     },
     { key: 'react', label: 'Reagir a mensagens', section: 'Mensagens' },
@@ -66,6 +68,7 @@ const SECTIONS = [...new Set(PERMS.map((p) => p.section))];
 
 export default function Profiles({ profiles, counts, groups }: Props) {
     const { ws } = useWorkspace();
+    const { maxFileMb } = usePlatform();
     const [sel, setSel] = useState<Role>('messages_only');
     const saved = sel in profiles ? profiles[sel as Editable] : null;
     const [draft, setDraft] = useState<Profile>(profiles.messages_only);
@@ -132,7 +135,7 @@ export default function Profiles({ profiles, counts, groups }: Props) {
                                 >
                                     <UsersRound className="size-3.5 text-muted-foreground" />
                                     <span className="flex-1">{g.name}</span>
-                                    <span className="text-xs text-muted-foreground">{g.members}</span>
+                                    <span className="text-xs text-muted-foreground">{g.members.length}</span>
                                 </Link>
                             ))}
                         {!groups.some((g) => g.profile === sel) && (
@@ -160,7 +163,12 @@ export default function Profiles({ profiles, counts, groups }: Props) {
                                     <label key={p.key} className="flex items-center gap-3 border-b px-4 py-2.5">
                                         <span className="flex-1">
                                             <span className="block font-semibold">{p.label}</span>
-                                            {p.desc && <span className="text-xs text-muted-foreground">{p.desc}</span>}
+                                            {p.desc && (
+                                                <span className="text-xs text-muted-foreground">
+                                                    {p.desc}
+                                                    {p.key === 'attachments' && ` Limite de ${maxFileMb} MB.`}
+                                                </span>
+                                            )}
                                         </span>
                                         {fixed && (
                                             <span className="flex items-center gap-1 text-[11px] text-muted-foreground">

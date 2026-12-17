@@ -39,6 +39,7 @@ type world struct {
 func database(ctx context.Context) error {
 	w := &world{ctx: ctx, people: map[string]*models.User{}, actors: map[string]*models.Actor{}, conv: map[string]*models.Conversation{}}
 	for _, p := range []struct{ key, name, email string }{
+		{"root", "Equipe Pauta", "superadmin@pauta.app"},
 		{"gabriel", "Gabriel Beltrame", "gabriel@atlaslog.com.br"},
 		{"carla", "Carla Mendes", "carla@atlaslog.com.br"},
 		{"tiago", "Tiago Lima", "tiago@atlaslog.com.br"},
@@ -53,7 +54,12 @@ func database(ctx context.Context) error {
 		}
 	}
 
-	ws, err := workspaces.Create(ctx, w.people["gabriel"], "Atlas Logística", []string{"produto", "operacoes-sul", "suporte-clientes", "random"}, nil)
+	if err := model.Update(ctx, w.people["root"], db.Values{"superadmin": true}); err != nil {
+		return err
+	}
+	delete(w.people, "root")
+
+	ws, err := w.open("Atlas Logística")
 	if err != nil {
 		return err
 	}
@@ -73,12 +79,33 @@ func database(ctx context.Context) error {
 
 	// The other workspaces of the switcher.
 	for _, name := range []string{"Coletivo Lume", "Frota Vale"} {
-		if _, err := workspaces.Create(ctx, w.people["gabriel"], name, nil, nil); err != nil {
+		if _, err := w.open(name); err != nil {
 			return err
 		}
 	}
 
 	return nil
+}
+
+// open makes a workspace owned by Gabriel, as those from before superadmins are.
+func (w *world) open(name string) (*models.Workspace, error) {
+	gabriel := w.people["gabriel"]
+	ws, err := workspaces.Open(w.ctx, gabriel, name, workspaces.MemberDomain(gabriel.Email))
+	if err != nil {
+		return nil, err
+	}
+	if err := model.Create(w.ctx, &models.WorkspaceMember{WorkspaceID: ws.ID, UserID: gabriel.ID, Role: models.RoleOwner}); err != nil {
+		return nil, err
+	}
+	general, err := workspaces.GeneralChannelID(w.ctx, ws.ID)
+	if err != nil {
+		return nil, err
+	}
+	if err := model.Create(w.ctx, &models.ConversationMember{ConversationID: general, UserID: gabriel.ID, JoinedAt: date.Now(w.ctx)}); err != nil {
+		return nil, err
+	}
+
+	return ws, workspaces.CreateLink(w.ctx, ws, gabriel.ID)
 }
 
 func (w *world) user(key, name, email string) error {
@@ -124,6 +151,11 @@ func (w *world) members() error {
 }
 
 func (w *world) channels() error {
+	for _, name := range []string{"produto", "operacoes-sul", "suporte-clientes", "random"} {
+		if _, err := conversations.Create(w.ctx, w.actors["gabriel"], conversations.Channel{Name: name}); err != nil {
+			return err
+		}
+	}
 	all, err := model.Query[models.Conversation]().WhereEq("workspace_id", w.ws.ID).Get(w.ctx)
 	if err != nil {
 		return err

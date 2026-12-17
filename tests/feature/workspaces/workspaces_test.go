@@ -8,68 +8,14 @@ import (
 	"time"
 
 	"go.laravel.com/db"
-	"go.laravel.com/mail"
 	"go.laravel.com/mailtest"
 
 	"app/database/factories"
-	"app/mails"
 	"app/models"
-	"app/services/workspaces"
 	"app/tests"
 )
 
 var landsOnGeneral = regexp.MustCompile(`^/w/atlas-logistica/c/\d+$`)
-
-func TestOnboardingCreatesTheWorkspaceItsChannelsAndInvites(t *testing.T) {
-	client := tests.New(t)
-	emails := mailtest.New(client)
-	ana := client.Create(factories.User, func(u *models.User) { u.Email = "ana@atlaslog.com.br" })
-
-	res := client.ActingAs(&ana).WithoutRedirects().Post("/onboarding/workspace", url.Values{
-		"name":       {"  Atlas   Logística "},
-		"channels[]": {"projetos", "random", "geral"},
-		"emails[]":   {"Carla@atlaslog.com.br"},
-	})
-
-	res.AssertValid().AssertStatus(302)
-	if location := res.Header.Get("Location"); !landsOnGeneral.MatchString(location) {
-		t.Fatalf("landed on %q, want #geral", location)
-	}
-	client.AssertDatabaseHas("workspaces", db.Values{"slug": "atlas-logistica", "name": "Atlas Logística", "domain": "atlaslog.com.br"})
-	client.AssertDatabaseHas("workspace_members", db.Values{"user_id": ana.ID, "role": "owner"})
-	client.AssertDatabaseCount("role_permissions", 3*len(models.Permissions))
-	client.AssertDatabaseHas("role_permissions", db.Values{"role": "guest", "permission": "browse_channels", "allowed": false})
-	client.AssertDatabaseHas("role_permissions", db.Values{"role": "messages_only", "permission": "react", "allowed": true})
-	for _, name := range []string{"geral", "projetos", "random"} {
-		client.AssertDatabaseHas("conversations", db.Values{"name": name, "kind": "canal"})
-	}
-	client.AssertDatabaseCount("conversation_members", 3)
-	client.AssertDatabaseCount("invites", 2)
-	emails.AssertQueued(func(m mails.Invite, email mail.QueuedEmail) bool {
-		return email.HasTo("carla@atlaslog.com.br") && m.Workspace == "Atlas Logística"
-	})
-
-	client.ActingAs(&ana).Get("/w/atlas-logistica").AssertOK().AssertProp("workspace", map[string]any{
-		"id": "atlas-logistica", "name": "Atlas Logística", "initials": "AL", "domain": "atlaslog.com.br", "unread": 0,
-	})
-}
-
-func TestOnboardingValidatesChannelsAndEmails(t *testing.T) {
-	client := tests.New(t)
-	ana := client.Create(factories.User)
-
-	client.ActingAs(&ana).Post("/onboarding/workspace", url.Values{
-		"name":       {"Atlas"},
-		"channels[]": {"canal com espaço", "x"},
-		"emails[]":   {"carla"},
-	}).
-		AssertInvalidMessage("channels.0", "Use de 2 a 40 letras minúsculas, números ou hífens.").
-		AssertInvalidMessage("channels.1", "Use de 2 a 40 letras minúsculas, números ou hífens.").
-		AssertInvalidMessage("emails.0", "E-mail inválido.")
-	client.ActingAs(&ana).Post("/onboarding/workspace", url.Values{"name": {"!!"}}).
-		AssertInvalidMessage("name", "Use ao menos uma letra ou número no nome.")
-	client.AssertDatabaseCount("workspaces", 0)
-}
 
 func TestTakenSlugsGetANumber(t *testing.T) {
 	client := tests.New(t)
@@ -183,7 +129,7 @@ func TestAnExpiredInviteIsInvalid(t *testing.T) {
 	carla := client.Create(factories.User)
 	code := tests.LinkCode(t, client, tests.Workspace(t, client, &ana, "Atlas"))
 
-	client.Travel(workspaces.InviteLifetime + time.Minute)
+	client.Travel(7*24*time.Hour + time.Minute)
 
 	client.Get("/invite/"+code).AssertOK().AssertProp("invite", nil)
 	client.ActingAs(&carla).WithoutRedirects().Post("/invite/"+code, nil).AssertRedirect("/invite/" + code)

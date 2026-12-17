@@ -1,10 +1,10 @@
-{{template "mail::layout" .}}
+{{template "mails.base" .}}
 
 {{define "content"}}
 <h1>Menções não lidas</h1>
 {{range .Mentions}}
 <p><strong>{{.Author}}</strong> em {{.Where}}:<br>{{.Body}}<br><a href="{{.Link}}">Abrir conversa</a></p>
 {{end}}
-{{if .More}}<p>E mais {{.More}} na Pauta.</p>{{end}}
+{{if .More}}<p>E mais {{.More}}.</p>{{end}}
 <p>Para não receber este resumo, desligue "Resumo por e-mail" em Preferências.</p>
 {{end}}

@@ -10,8 +10,10 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+	"go.laravel.com/event"
 	"go.laravel.com/model"
 
+	"app/events"
 	"app/models"
 	"app/policies"
 )
@@ -129,6 +131,46 @@ func Join(ctx context.Context, actor *models.Actor, id int64) (*models.Conversat
 	}
 
 	return conv, addMember(ctx, conv, actor.UserID)
+}
+
+// AddPeople puts userIDs in a channel the actor is in. They must be people the
+// actor may find, and not "Só mensagens", whose channels come from their groups.
+func AddPeople(ctx context.Context, actor *models.Actor, id int64, userIDs []int64) error {
+	conv, err := memberChannel(ctx, actor, id)
+	if err != nil {
+		return err
+	}
+	if err := auth.AuthorizeFor(ctx, actor, policies.AddToChannel()); err != nil {
+		return err
+	}
+	if conv.ArchivedAt != nil {
+		return ErrArchived
+	}
+	found, err := Directory(ctx, actor)
+	if err != nil {
+		return err
+	}
+	for _, id := range userIDs {
+		if !slices.ContainsFunc(found, func(p Person) bool { return p.ID == id && p.Role != models.RoleMessagesOnly }) {
+			return auth.DenyAsNotFound()
+		}
+	}
+	in, err := db.Table("conversation_members").WhereEq("conversation_id", conv.ID).Pluck[int64](ctx, "user_id")
+	if err != nil {
+		return err
+	}
+	added := slices.DeleteFunc(uniqueIDs(userIDs), func(id int64) bool { return slices.Contains(in, id) })
+	if len(added) == 0 {
+		return nil
+	}
+
+	return db.Transaction(ctx, func(ctx context.Context) error {
+		if err := Enroll(ctx, conv, added); err != nil {
+			return err
+		}
+
+		return event.Dispatch(ctx, events.InboxChanged{UserIDs: added, ConversationID: conv.ID, Mentioned: []string{}, Joined: true})
+	})
 }
 
 // Leave takes the actor out of a channel. A DM can't be left.
@@ -255,6 +297,25 @@ func Unenroll(ctx context.Context, convIDs, userIDs []int64) error {
 	_, err := model.Query[models.ConversationMember]().WhereIn("conversation_id", convIDs).WhereIn("user_id", userIDs).Delete(ctx)
 
 	return err
+}
+
+// FirstUnread is the first message of others in conversation id that the actor
+// hasn't read, 0 when they read them all. It counts what unreadCounts does.
+func FirstUnread(ctx context.Context, actor *models.Actor, id int64) (int64, error) {
+	member, err := membership(ctx, id, actor.UserID)
+	if err != nil || member == nil {
+		return 0, err
+	}
+	q := db.Table("messages").WhereEq("conversation_id", id).WhereNull("parent_id").WhereNull("deleted_at").WhereNe("user_id", actor.UserID)
+	if member.LastReadMessageID != nil {
+		q = q.WhereGt("id", *member.LastReadMessageID)
+	}
+	first, err := q.Min[*int64](ctx, "id")
+	if err != nil || first == nil {
+		return 0, err
+	}
+
+	return *first, nil
 }
 
 // MarkRead marks what was said in conversation id read for the actor.

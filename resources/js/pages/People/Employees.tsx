@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { router, usePage } from '@inertiajs/react';
+import { toast } from 'sonner';
 import {
     Ban,
     Check,
@@ -136,6 +137,7 @@ function AddEmployees({
                 preserveScroll: true,
                 onStart: () => setBusy(true),
                 onFinish: () => setBusy(false),
+                onError: (errors) => errors.group_id && toast.error(errors.group_id),
                 onSuccess: (page) => {
                     if ((page.flash.lineErrors as LineError[] | undefined)?.length) return;
                     reset();

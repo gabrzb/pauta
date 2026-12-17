@@ -132,6 +132,20 @@ func TestTheDigestSkipsWhatWasReadAndWhoDidntAsk(t *testing.T) {
 	}
 }
 
+func TestTheDigestSkipsASuspendedWorkspace(t *testing.T) {
+	r := newRoom(t)
+	r.wantDigest("00:00", "00:00")
+	r.mention(r.conv, "pode revisar?")
+	if err := model.Update(r.client.Context(), r.ws, db.Values{"suspended_at": date.Now(r.client.Context())}); err != nil {
+		t.Fatal(err)
+	}
+
+	r.client.Travel(2 * time.Hour)
+	if got := r.digest(t); len(got) != 0 {
+		t.Fatalf("a digest went out for a suspended workspace: %+v", got)
+	}
+}
+
 func TestTheDigestWaitsForTheEndOfTheQuietHours(t *testing.T) {
 	r := newRoom(t)
 	now := date.Now(r.client.Context()).UTC()

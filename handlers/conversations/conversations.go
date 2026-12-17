@@ -74,11 +74,15 @@ func Show(r *web.Request) *web.Response {
 	if access != conversations.AccessMember {
 		return inertia.Render("Conversations/Show", inertia.Props{"conversation": conv, "access": access, "messages": []any{}})
 	}
+	unread, err := conversations.FirstUnread(r, actor, id)
+	if err != nil {
+		return web.Fail(err)
+	}
 	if err := conversations.MarkRead(r, actor, id); err != nil {
 		return web.Fail(err)
 	}
-	before, _ := strconv.ParseInt(r.URL.Query().Get("antes"), 10, 64)
-	messages, older, err := messaging.Page(r, actor, id, before)
+	from, _ := strconv.ParseInt(r.URL.Query().Get("desde"), 10, 64)
+	window, err := messaging.Page(r, actor, id, from)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -86,13 +90,11 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	props := inertia.Props{"conversation": conv, "access": access, "messages": messages, "older": older, "pinned": pinned}
-	// "Mensagens anteriores" reloads only the page before and puts it on top of what's shown.
-	if before > 0 {
-		props["messages"] = inertia.Merge(messages).Prepend().MatchOn("id")
-	}
 
-	return inertia.Render("Conversations/Show", props)
+	return inertia.Render("Conversations/Show", inertia.Props{
+		"conversation": conv, "access": access, "pinned": pinned, "unread": unread,
+		"messages": window.Messages, "older": window.Older, "newer": window.Newer,
+	})
 }
 
 func Store(r *web.Request) *web.Response {

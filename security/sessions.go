@@ -178,6 +178,21 @@ func Intend(r *web.Request, path string) {
 	r.Session().Put(intendedKey, path)
 }
 
+// IntendedInvite is the code of the invite whose page the guest came from, or "".
+func IntendedInvite(r *web.Request) string {
+	intended, _ := r.Session().Value[string](intendedKey)
+	u, err := url.Parse(intended)
+	if err != nil {
+		return ""
+	}
+	code, ok := strings.CutPrefix(u.Path, "/invite/")
+	if !ok {
+		return ""
+	}
+
+	return code
+}
+
 // internalPath keeps only the path and query of raw, refusing anything a
 // browser could read as another host ("//evil.com", "/\evil.com").
 func internalPath(raw string) (string, bool) {

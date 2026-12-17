@@ -2,6 +2,7 @@
 package groupmembers
 
 import (
+	"errors"
 	"fmt"
 
 	"go.laravel.com/inertia"
@@ -11,6 +12,7 @@ import (
 
 	"app/jobs"
 	"app/security"
+	"app/services/access"
 	"app/services/groups"
 )
 
@@ -34,6 +36,11 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	group, err := groups.AddMembers(r, security.CurrentActor(r), id, form.UserIDs)
+	if elsewhere, ok := errors.AsType[*access.AdministersElsewhere](err); ok {
+		inertia.Flash(r, "toast", elsewhere.Error())
+
+		return web.Back()
+	}
 	if err != nil {
 		return web.Fail(err)
 	}

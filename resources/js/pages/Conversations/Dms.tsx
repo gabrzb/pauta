@@ -1,6 +1,7 @@
 import { Link } from '@inertiajs/react';
 import { Plus } from 'lucide-react';
 import { Avatar, PageHeader } from '@/components/chat';
+import { NewMessage } from '@/components/people-picker';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useWorkspace } from '@/lib/workspace';
@@ -11,14 +12,13 @@ export default function Dms() {
     return (
         <>
             <PageHeader title="Mensagens diretas">
-                <Button size="sm" render={<Link href={`/w/${s.ws}/people`} />}>
+                <NewMessage trigger={<Button size="sm" />}>
                     <Plus />
                     Nova
-                </Button>
+                </NewMessage>
             </PageHeader>
             <ul className="flex-1 overflow-y-auto">
                 {dms.map((c) => {
-                    const last = s.messages.filter((m) => m.convId === c.id).at(-1);
                     const other = s.user(c.members.find((m) => m !== s.me.id) ?? '');
                     const unread = s.unread(c.id);
                     return (
@@ -31,9 +31,7 @@ export default function Dms() {
                                 <span className="min-w-0 flex-1">
                                     <span className={cn('block', unread && 'font-bold')}>{c.name}</span>
                                     <span className="block truncate text-muted-foreground">
-                                        {last
-                                            ? `${last.userId === s.me.id ? 'Você: ' : ''}${last.text}`
-                                            : 'Sem mensagens'}
+                                        {c.last ?? 'Sem mensagens'}
                                     </span>
                                 </span>
                                 {!!unread && (

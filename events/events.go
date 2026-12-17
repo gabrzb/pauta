@@ -40,6 +40,8 @@ type InboxChanged struct {
 	ConversationID int64   `json:"conversationId,string"`
 	// Mentioned is who the message mentions, among UserIDs.
 	Mentioned []string `json:"mentioned"`
+	// Joined tells that UserIDs were just added to the channel, with no new message.
+	Joined bool `json:"joined,omitempty"`
 }
 
 func (e InboxChanged) BroadcastOn() []broadcast.Channel {

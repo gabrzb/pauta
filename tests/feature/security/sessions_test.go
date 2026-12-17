@@ -29,10 +29,10 @@ func TestLoggingInGivesTheSessionANewID(t *testing.T) {
 
 	tests.LogIn(t, client, emails, &user)
 
-	if client.Get("/onboarding/workspace").AssertOK().Cookie(name).Value == planted {
+	if client.Get("/join").AssertOK().Cookie(name).Value == planted {
 		t.Error("the session kept the ID it had before the login")
 	}
-	attacker.WithoutRedirects().Get("/onboarding/workspace").AssertRedirect("/login")
+	attacker.WithoutRedirects().Get("/join").AssertRedirect("/login")
 }
 
 func TestResettingThePasswordGivesTheSessionANewID(t *testing.T) {
@@ -41,7 +41,7 @@ func TestResettingThePasswordGivesTheSessionANewID(t *testing.T) {
 	user := client.Create(factories.User)
 	name := config.From(client.Context()).Session.Cookie
 	tests.LogIn(t, client, emails, &user)
-	before := client.Get("/onboarding/workspace").Cookie(name).Value
+	before := client.Get("/join").Cookie(name).Value
 
 	client.From("/forgot-password").Post("/forgot-password", url.Values{"email": {user.Email}})
 	link, _ := url.Parse(emails.Queued[mails.ResetPassword]()[0].Mailable.Link)
@@ -54,7 +54,7 @@ func TestResettingThePasswordGivesTheSessionANewID(t *testing.T) {
 		t.Error("the session kept its ID through the password reset")
 	}
 	// The session that reset the password stays logged in; the others don't.
-	client.Get("/onboarding/workspace").AssertOK().AssertAuthenticatedAs(&user)
+	client.Get("/join").AssertOK().AssertAuthenticatedAs(&user)
 }
 
 func TestATamperedRememberCookieIsRejected(t *testing.T) {
@@ -64,7 +64,7 @@ func TestATamperedRememberCookieIsRejected(t *testing.T) {
 	tests.LogIn(t, client, emails, &user)
 
 	forged, _ := json.Marshal(map[string]string{"id": strconv.FormatInt(user.ID, 10), "token": "adivinhado", "fingerprint": "x"})
-	client.NewBrowser().WithCookie("remember_web", string(forged)).WithoutRedirects().Get("/onboarding/workspace").AssertRedirect("/login")
+	client.NewBrowser().WithCookie("remember_web", string(forged)).WithoutRedirects().Get("/join").AssertRedirect("/login")
 }
 
 func TestInvalidatingSessionsEndsOpenSessionsAndRememberCookies(t *testing.T) {
@@ -74,15 +74,15 @@ func TestInvalidatingSessionsEndsOpenSessionsAndRememberCookies(t *testing.T) {
 	remember := tests.LogIn(t, client, emails, &user).Cookie("remember_web").Value
 	// A copy of the remember cookie, as on a second device whose session expired.
 	laptop := client.NewBrowser().WithCookie("remember_web", remember)
-	laptop.Get("/onboarding/workspace").AssertOK()
+	laptop.Get("/join").AssertOK()
 
 	if _, err := identity.InvalidateSessions(client.Context(), user.ID); err != nil {
 		t.Fatal(err)
 	}
 
-	client.WithoutRedirects().Get("/onboarding/workspace").AssertRedirect("/login")
-	laptop.WithoutRedirects().Get("/onboarding/workspace").AssertRedirect("/login")
-	client.NewBrowser().WithCookie("remember_web", remember).WithoutRedirects().Get("/onboarding/workspace").AssertRedirect("/login")
+	client.WithoutRedirects().Get("/join").AssertRedirect("/login")
+	laptop.WithoutRedirects().Get("/join").AssertRedirect("/login")
+	client.NewBrowser().WithCookie("remember_web", remember).WithoutRedirects().Get("/join").AssertRedirect("/login")
 }
 
 func TestARemovedUserLosesTheSessionAndRememberCookie(t *testing.T) {
@@ -95,6 +95,6 @@ func TestARemovedUserLosesTheSessionAndRememberCookie(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	client.WithoutRedirects().Get("/onboarding/workspace").AssertRedirect("/login")
-	client.NewBrowser().WithCookie("remember_web", remember).WithoutRedirects().Get("/onboarding/workspace").AssertRedirect("/login")
+	client.WithoutRedirects().Get("/join").AssertRedirect("/login")
+	client.NewBrowser().WithCookie("remember_web", remember).WithoutRedirects().Get("/join").AssertRedirect("/login")
 }

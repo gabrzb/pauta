@@ -21,7 +21,7 @@ func TestThePasswordAloneDoesntLogIn(t *testing.T) {
 	client.WithoutRedirects().Post("/login", url.Values{"email": {user.Email}, "password": {"password"}}).AssertRedirect("/verify").AssertGuest()
 
 	client.WithoutRedirects().Get("/w/atlas/channels").AssertRedirect("/login")
-	client.WithoutRedirects().Get("/onboarding/workspace").AssertRedirect("/login")
+	client.WithoutRedirects().Get("/join").AssertRedirect("/login")
 
 	// The code is no use to a browser that didn't start this login.
 	other := client.NewBrowser()
@@ -35,7 +35,7 @@ func TestAnUnverifiedAccountNeedsTheEmailCode(t *testing.T) {
 	user := client.Create(factories.User.State(factories.Unverified))
 
 	client.WithoutRedirects().Post("/login", url.Values{"email": {user.Email}, "password": {"password"}}).AssertRedirect("/verify").AssertGuest()
-	client.WithoutRedirects().Get("/onboarding/workspace").AssertRedirect("/login")
+	client.WithoutRedirects().Get("/join").AssertRedirect("/login")
 }
 
 func TestTheDeviceCodeOnlyWorksOnTheDeviceItWasSentTo(t *testing.T) {

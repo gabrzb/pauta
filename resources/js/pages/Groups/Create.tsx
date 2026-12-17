@@ -69,9 +69,9 @@ export default function NewGroup({ groups, people, channels }: Props) {
             <div className="flex-1 space-y-4 overflow-y-auto p-4 md:p-6">
                 <Trail ws={ws}>Novo grupo</Trail>
                 <h2 className="text-xl font-bold">Novo grupo</h2>
-                <div className="grid gap-5 xl:grid-cols-[1fr_420px]">
+                <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_420px]">
                     <div className="space-y-4">
-                        <fieldset className="space-y-3 rounded-lg border bg-card p-4">
+                        <fieldset className="min-w-0 space-y-3 rounded-lg border bg-card p-4">
                             <legend className="sr-only">Informações</legend>
                             <h3 className="font-bold">Informações</h3>
                             <div className="grid gap-3 sm:grid-cols-2">
@@ -163,7 +163,7 @@ export default function NewGroup({ groups, people, channels }: Props) {
                                 </div>
                             </div>
                         </fieldset>
-                        <fieldset className="space-y-3 rounded-lg border bg-card p-4">
+                        <fieldset className="min-w-0 space-y-3 rounded-lg border bg-card p-4">
                             <legend className="sr-only">Perfil de acesso</legend>
                             <div>
                                 <h3 className="font-bold">Perfil de acesso</h3>
@@ -207,7 +207,7 @@ export default function NewGroup({ groups, people, channels }: Props) {
                         </fieldset>
                     </div>
                     <div className="space-y-4">
-                        <fieldset className="space-y-3 rounded-lg border bg-card p-4">
+                        <fieldset className="min-w-0 space-y-3 rounded-lg border bg-card p-4">
                             <legend className="sr-only">Pessoas</legend>
                             <h3 className="font-bold">Pessoas · {d.user_ids.length} selecionadas</h3>
                             <div className="relative">
@@ -265,7 +265,7 @@ export default function NewGroup({ groups, people, channels }: Props) {
                             </div>
                             {form.errors.user_ids && <p className="text-xs text-destructive">{form.errors.user_ids}</p>}
                         </fieldset>
-                        <fieldset className="space-y-3 rounded-lg border bg-card p-4">
+                        <fieldset className="min-w-0 space-y-3 rounded-lg border bg-card p-4">
                             <legend className="sr-only">Canais automáticos</legend>
                             <div>
                                 <h3 className="font-bold">Canais automáticos</h3>

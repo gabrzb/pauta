@@ -9,6 +9,7 @@ import (
 
 	"app/security"
 	"app/services/identity"
+	"app/services/workspaces"
 )
 
 func Redirect(r *web.Request) *web.Response {
@@ -26,7 +27,22 @@ func Callback(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	user, err := identity.UserFromProfile(r, profile)
+	mayCreate, err := workspaces.MaySignUp(r, security.IntendedInvite(r), profile.VerifiedEmail())
+	if err != nil {
+		return web.Fail(err)
+	}
+	if !mayCreate {
+		// Google vouches for the e-mail, so an invite sent to it is enough without its link.
+		if mayCreate, err = workspaces.Invited(r, profile.VerifiedEmail()); err != nil {
+			return web.Fail(err)
+		}
+	}
+	user, err := identity.UserFromProfile(r, profile, mayCreate)
+	if errors.Is(err, identity.ErrSignUpClosed) {
+		inertia.Flash(r, "error", err.Error())
+
+		return web.RedirectRoute("login")
+	}
 	if err != nil {
 		return web.Fail(err)
 	}

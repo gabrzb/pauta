@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -22,6 +23,7 @@ import (
 	"app/services/access"
 	"app/services/groups"
 	"app/services/identity"
+	"app/services/platform"
 )
 
 // Employee is a row of the Funcionários page: a Só mensagens member.
@@ -261,7 +263,16 @@ func issue(ctx context.Context, ws *models.Workspace, member *models.WorkspaceMe
 		return err
 	}
 
-	return mail.To(user).Queue(ctx, mails.AccessCode{Code: code, Workspace: ws.Name, Link: urls.To(ctx, "/login/code")})
+	settings, err := platform.Settings(ctx)
+	if err != nil {
+		return err
+	}
+	brand, err := platform.Brand(ctx)
+	if err != nil {
+		return err
+	}
+
+	return mail.To(user).Queue(ctx, mails.AccessCode{Brand: brand, Code: code, Workspace: ws.Name, Days: settings.CodeDays, Link: urls.To(ctx, "/login/code")})
 }
 
 // checkLines splits lines into the ones to add and the errors of the rest,
@@ -299,6 +310,11 @@ func checkLines(ctx context.Context, workspaceID int64, lines []NewEmployee) ([]
 		present[e] = true
 	}
 
+	superadmins, err := model.Query[models.User]().WhereEq("superadmin", true).WhereIn("email", emails).Pluck[string](ctx, "email")
+	if err != nil {
+		return nil, nil, err
+	}
+
 	var valid []NewEmployee
 	var failed []LineError
 	for i, line := range lines {
@@ -312,6 +328,8 @@ func checkLines(ctx context.Context, workspaceID int64, lines []NewEmployee) ([]
 			message = "Informe o e-mail da pessoa: o código vai para lá."
 		case len(line.Email) > 255 || !emailForm.MatchString(line.Email):
 			message = "E-mail inválido."
+		case slices.Contains(superadmins, line.Email):
+			message = "Este e-mail não pode ser usado."
 		case seen[line.EmployeeNumber]:
 			message = "Matrícula já cadastrada."
 		case present[line.Email]:

@@ -41,6 +41,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Avatar, PresenceDot, fast } from '@/components/chat';
 import { CreateChannel } from '@/components/channels';
+import { NewMessage } from '@/components/people-picker';
 import { SearchDialog } from '@/components/search';
 import { RightPanel } from '@/components/panel';
 import { Realtime } from '@/components/realtime';
@@ -101,15 +102,15 @@ function Rail() {
                     <TooltipTrigger
                         render={
                             <Link
-                                href="/onboarding/workspace"
-                                aria-label="Criar ou entrar em workspace"
+                                href="/join"
+                                aria-label="Entrar em outro workspace"
                                 className="flex size-[38px] items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring outline-none"
                             />
                         }
                     >
                         <Plus className="size-4" />
                     </TooltipTrigger>
-                    <TooltipContent side="right">Criar ou entrar em workspace</TooltipContent>
+                    <TooltipContent side="right">Entrar em outro workspace</TooltipContent>
                 </Tooltip>
             )}
         </nav>
@@ -186,6 +187,21 @@ function Item({
     );
 }
 
+/** The pages of what is mine, in the sidebar and, on a phone, in "Você". */
+export function PersonalLinks() {
+    const s = useWorkspace();
+    const base = `/w/${s.ws}`;
+    return (
+        <>
+            <Item to={`${base}/threads`} icon={MessagesSquare} label="Threads" />
+            <Item to={`${base}/drafts`} icon={PencilLine} label="Rascunhos" bold={Object.keys(s.drafts).length > 0} />
+            <Item to={`${base}/saved`} icon={Bookmark} label="Itens salvos" />
+            <Item to={`${base}/files`} icon={Paperclip} label="Arquivos" />
+            <Item to={`${base}/people`} icon={Users} label="Pessoas" />
+        </>
+    );
+}
+
 export function SidebarContent({ onSearch }: { onSearch: () => void }) {
     const s = useWorkspace();
     const w = s.workspace;
@@ -193,75 +209,81 @@ export function SidebarContent({ onSearch }: { onSearch: () => void }) {
     const channels = s.convs.filter((c) => c.kind === 'canal');
     const dms = s.convs.filter((c) => c.kind !== 'canal');
     const mentions = s.convs.reduce((n, c) => n + (c.mentions ?? 0), 0);
+    const name = (
+        <>
+            <span
+                aria-hidden
+                className="mr-1 flex size-8 items-center justify-center rounded-lg bg-primary text-xs text-primary-foreground md:hidden"
+            >
+                {w.initials}
+            </span>
+            {w.name}
+        </>
+    );
     return (
         <>
             <div className="flex h-13 shrink-0 items-center justify-between border-b border-sidebar-border px-3.5">
-                <DropdownMenu>
-                    <DropdownMenuTrigger
-                        render={
-                            <button className="flex items-center gap-1.5 rounded-md px-1 text-[0.95rem] font-bold outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring" />
-                        }
-                    >
-                        <span
-                            aria-hidden
-                            className="mr-1 flex size-8 items-center justify-center rounded-lg bg-primary text-xs text-primary-foreground md:hidden"
+                {(s.isAdmin || !s.isRestricted) && (
+                    <DropdownMenu>
+                        <DropdownMenuTrigger
+                            render={
+                                <button
+                                    className={cn(
+                                        'flex items-center gap-1.5 rounded-md px-1 text-[0.95rem] font-bold outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring',
+                                        !s.isAdmin && 'md:hidden',
+                                    )}
+                                />
+                            }
                         >
-                            {w.initials}
-                        </span>
-                        {w.name}
-                        <ChevronDown className="size-3.5 text-muted-foreground" />
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent className="w-60">
-                        <DropdownMenuGroup>
-                            <DropdownMenuLabel>{w.domain}</DropdownMenuLabel>
-                            {s.isAdmin && (
-                                <DropdownMenuItem onClick={() => router.visit(`${base}/admin`)}>
-                                    <ShieldCheck />
-                                    Administração
-                                </DropdownMenuItem>
-                            )}
-                            <DropdownMenuItem onClick={() => router.visit(`${base}/preferences`)}>
-                                <Settings />
-                                Preferências
-                            </DropdownMenuItem>
-                        </DropdownMenuGroup>
-                        {!s.isRestricted && (
-                            <>
-                                <DropdownMenuSeparator />
-                                <DropdownMenuGroup>
-                                    <DropdownMenuLabel>Alternar workspace</DropdownMenuLabel>
-                                    {s.workspaces
-                                        .filter((x) => x.id !== w.id)
-                                        .map((x) => (
-                                            <DropdownMenuItem key={x.id} onClick={() => router.visit(`/w/${x.id}`)}>
-                                                <ArrowLeftRight />
-                                                {x.name}
-                                            </DropdownMenuItem>
-                                        ))}
-                                    <DropdownMenuItem onClick={() => router.visit('/onboarding/workspace')}>
-                                        <Plus />
-                                        Criar ou entrar em outro
+                            {name}
+                            <ChevronDown className="size-3.5 text-muted-foreground" />
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent className="w-60">
+                            <DropdownMenuGroup>
+                                <DropdownMenuLabel>{w.domain}</DropdownMenuLabel>
+                                {s.isAdmin && (
+                                    <DropdownMenuItem onClick={() => router.visit(`${base}/admin`)}>
+                                        <ShieldCheck />
+                                        Administração
                                     </DropdownMenuItem>
-                                </DropdownMenuGroup>
-                            </>
+                                )}
+                            </DropdownMenuGroup>
+                            {/* From md up, the rail switches workspaces. */}
+                            <DropdownMenuGroup className="md:hidden">
+                                <DropdownMenuLabel>Alternar workspace</DropdownMenuLabel>
+                                {s.workspaces
+                                    .filter((x) => x.id !== w.id)
+                                    .map((x) => (
+                                        <DropdownMenuItem key={x.id} onClick={() => router.visit(`/w/${x.id}`)}>
+                                            <ArrowLeftRight />
+                                            {x.name}
+                                        </DropdownMenuItem>
+                                    ))}
+                                <DropdownMenuItem onClick={() => router.visit('/join')}>
+                                    <Plus />
+                                    Entrar em outro workspace
+                                </DropdownMenuItem>
+                            </DropdownMenuGroup>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                )}
+                {!s.isAdmin && (
+                    <p
+                        className={cn(
+                            'flex items-center gap-1.5 px-1 text-[0.95rem] font-bold',
+                            !s.isRestricted && 'max-md:hidden',
                         )}
-                    </DropdownMenuContent>
-                </DropdownMenu>
-                <Tooltip>
-                    <TooltipTrigger
-                        render={
-                            <Button
-                                variant="outline"
-                                size="icon-sm"
-                                aria-label="Nova mensagem"
-                                onClick={() => router.visit(`${base}/people`)}
-                            />
-                        }
                     >
-                        <SquarePen />
-                    </TooltipTrigger>
-                    <TooltipContent>Nova mensagem</TooltipContent>
-                </Tooltip>
+                        {name}
+                    </p>
+                )}
+                <NewMessage
+                    trigger={
+                        <Button variant="outline" size="icon-sm" aria-label="Nova mensagem" title="Nova mensagem" />
+                    }
+                >
+                    <SquarePen />
+                </NewMessage>
             </div>
             <nav
                 aria-label="Navegação do workspace"
@@ -282,17 +304,7 @@ export function SidebarContent({ onSearch }: { onSearch: () => void }) {
                 </button>
                 <div className="contents max-md:hidden">
                     <Item to={`${base}/activity`} icon={Bell} label="Atividade" count={mentions} />
-                    <Item to={`${base}/threads`} icon={MessagesSquare} label="Threads" />
-                    <Item
-                        to={`${base}/drafts`}
-                        icon={PencilLine}
-                        label="Rascunhos"
-                        count={0}
-                        bold={Object.keys(s.drafts).length > 0}
-                    />
-                    <Item to={`${base}/saved`} icon={Bookmark} label="Itens salvos" />
-                    <Item to={`${base}/files`} icon={Paperclip} label="Arquivos" />
-                    <Item to={`${base}/people`} icon={Users} label="Pessoas" />
+                    <PersonalLinks />
                 </div>
                 <Section
                     title="Canais"
@@ -325,13 +337,16 @@ export function SidebarContent({ onSearch }: { onSearch: () => void }) {
                 <Section
                     title="Mensagens diretas"
                     action={
-                        <Link
-                            href={`${base}/people`}
-                            aria-label="Nova mensagem direta"
-                            className="rounded p-0.5 hover:bg-accent hover:text-foreground"
+                        <NewMessage
+                            trigger={
+                                <button
+                                    aria-label="Nova mensagem direta"
+                                    className="rounded p-0.5 hover:bg-accent hover:text-foreground"
+                                />
+                            }
                         >
                             <Plus className="size-3.5" />
-                        </Link>
+                        </NewMessage>
                     }
                 />
                 {dms.map((c) => {
@@ -441,6 +456,9 @@ function BottomNav({ onSearch }: { onSearch: () => void }) {
     const current = (t: (typeof tabs)[number]) =>
         isCurrent(s.url, t.to, t.end) ||
         (!!open && (open.kind === 'canal' || s.isRestricted ? t.end : t.label === 'DMs'));
+    const you = ['profile', 'threads', 'drafts', 'saved', 'files', 'people', 'preferences'].some((p) =>
+        isCurrent(s.url, `/w/${ws}/${p}`),
+    );
     const cls =
         'relative flex flex-1 flex-col items-center gap-0.5 pt-1.5 text-[11px] outline-none focus-visible:ring-2 focus-visible:ring-ring';
     return (
@@ -470,11 +488,8 @@ function BottomNav({ onSearch }: { onSearch: () => void }) {
             </button>
             <Link
                 href={`/w/${ws}/profile`}
-                aria-current={isCurrent(s.url, `/w/${ws}/profile`) ? 'page' : undefined}
-                className={cn(
-                    cls,
-                    isCurrent(s.url, `/w/${ws}/profile`) ? 'font-semibold text-primary' : 'text-muted-foreground',
-                )}
+                aria-current={you ? 'page' : undefined}
+                className={cn(cls, you ? 'font-semibold text-primary' : 'text-muted-foreground')}
             >
                 <UserIcon className="size-5" />
                 Você

@@ -12,6 +12,7 @@ import (
 
 	"app/security"
 	"app/services/identity"
+	"app/services/platform"
 	"app/services/workspaces"
 )
 
@@ -41,12 +42,19 @@ func (f *SignUp) Rules() validation.Rules {
 // Create shows the sign-up form; arriving from an invite, it names the
 // workspace and fills in the invited e-mail.
 func Create(r *web.Request) *web.Response {
-	code := r.URL.Query().Get("invite")
-	if code == "" {
-		return inertia.Render("Auth/Signup", inertia.Props{"invite": nil})
+	settings, err := platform.Settings(r)
+	if err != nil {
+		return web.Fail(err)
 	}
+	code := r.URL.Query().Get("invite")
 	preview, err := workspaces.Find(r, code, nil)
 	if errors.Is(err, workspaces.ErrInvalidInvite) {
+		if settings.InviteOnly {
+			inertia.Flash(r, "error", identity.ErrSignUpClosed.Error())
+
+			return web.RedirectRoute("login")
+		}
+
 		return inertia.Render("Auth/Signup", inertia.Props{"invite": nil})
 	}
 	if err != nil {
@@ -65,6 +73,13 @@ func Store(r *web.Request) *web.Response {
 	}
 	if len(strings.Fields(form.Name)) < 2 {
 		return web.Invalid("name", "Informe nome e sobrenome.")
+	}
+	allowed, err := workspaces.MaySignUp(r, form.Invite, form.Email)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if !allowed {
+		return web.Invalid("email", "O cadastro é só para quem tem convite. Use o link e o e-mail em que você foi convidado.")
 	}
 
 	user, err := identity.Register(r, strings.Join(strings.Fields(form.Name), " "), form.Email, form.Password)
