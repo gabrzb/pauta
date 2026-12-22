@@ -28,7 +28,7 @@ func TestSigningUpVerifiesTheEmailWithACode(t *testing.T) {
 		AssertRedirect("/verify")
 	client.Get("/verify").AssertOK().AssertInertia("Auth/Verify").AssertProp("email", "ana@empresa.com.br")
 	emails.AssertQueued(func(m mails.Code, email mail.QueuedEmail) bool {
-		return !m.NewDevice && email.HasTo("ana@empresa.com.br")
+		return !m.Login && email.HasTo("ana@empresa.com.br")
 	})
 	client.Get("/join").AssertGuest()
 
@@ -71,7 +71,7 @@ func TestANewDeviceAsksForACodeOnlyTheFirstTime(t *testing.T) {
 	user := client.Create(factories.User)
 
 	tests.LogIn(t, client, emails, &user)
-	emails.AssertQueued(func(m mails.Code, email mail.QueuedEmail) bool { return m.NewDevice && email.HasTo(user.Email) })
+	emails.AssertQueued(func(m mails.Code, email mail.QueuedEmail) bool { return m.Login && email.HasTo(user.Email) })
 
 	client.WithoutRedirects().Post("/logout", nil).AssertRedirect("/login")
 	client.WithoutRedirects().Post("/login", url.Values{"email": {user.Email}, "password": {"password"}}).

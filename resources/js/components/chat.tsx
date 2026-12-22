@@ -93,7 +93,7 @@ export function Avatar({
             <img
                 alt=""
                 src={`/w/${ws}/people/${user.id}/avatar?v=${user.avatar}`}
-                className={cn('shrink-0 rounded-md object-cover', className)}
+                className={cn('shrink-0 rounded-md bg-accent object-cover', className)}
                 style={{ width: size, height: size }}
             />
         );
@@ -387,6 +387,7 @@ function ImageViewer({ a, m, onClose }: { a: Attachment; m: Message; onClose: ()
 export function AttachmentCard({ a, sending, m }: { a: Attachment; sending?: boolean; m?: Message }) {
     const { ws } = useWorkspace();
     const [open, setOpen] = useState(false);
+    const [loaded, setLoaded] = useState(false);
     const Icon = fileIcon[a.kind];
     if (a.kind === 'imagem' && !sending)
         return (
@@ -404,7 +405,12 @@ export function AttachmentCard({ a, sending, m }: { a: Attachment; sending?: boo
                         src={`/w/${ws}/files/${a.id}`}
                         alt={a.name}
                         loading="lazy"
-                        className="max-h-80 max-w-full rounded-lg border bg-muted object-contain"
+                        onLoad={() => setLoaded(true)}
+                        onError={() => setLoaded(true)}
+                        className={cn(
+                            'max-h-80 max-w-full rounded-lg border bg-muted object-contain',
+                            !loaded && 'h-48 w-72 animate-pulse bg-accent text-transparent',
+                        )}
                     />
                 </a>
                 <figcaption className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">

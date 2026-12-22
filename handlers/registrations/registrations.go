@@ -90,7 +90,7 @@ func Store(r *web.Request) *web.Response {
 	if user != nil {
 		pending.UserID = user.ID
 	}
-	security.StartPending(r, pending)
+	security.StartPending(r, pending, true)
 
 	return web.Redirect("/verify")
 }

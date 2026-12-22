@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { router } from '@inertiajs/react';
-import { Building2, History, LogOut, Mail, Settings } from 'lucide-react';
+import { Building2, History, LogOut, Mail, Settings, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { MenuLayout } from '@/layouts/admin-layout';
 import { Logo } from '@/layouts/auth-layout';
@@ -10,6 +10,7 @@ const ITEMS = [
     { to: '/settings', label: 'Geral', icon: Settings },
     { to: '/mail', label: 'E-mail', icon: Mail },
     { to: '/history', label: 'Histórico', icon: History },
+    { to: '/security', label: 'Segurança', icon: ShieldCheck },
 ];
 
 export default function SuperadminLayout({ children }: { children: ReactNode }) {

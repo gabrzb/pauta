@@ -13,7 +13,6 @@ import (
 
 	"app/models"
 	"app/security"
-	"app/services/identity"
 )
 
 type NewPassword struct {
@@ -41,8 +40,7 @@ func Create(r *web.Request) *web.Response {
 	return inertia.Render("Auth/SetPassword", inertia.Props{"email": user.Email})
 }
 
-// Store sets the password, trusts this device (the code proved the e-mail)
-// and logs in. It only fills an empty password: it never replaces one.
+// Store sets the password and logs in: the code proved the e-mail. It only fills an empty password: it never replaces one.
 func Store(r *web.Request) *web.Response {
 	setup, ok := security.PendingPasswordSetup(r)
 	if !ok {
@@ -67,17 +65,7 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	device, cookie := security.Device(r)
-	if err := identity.TrustDevice(r, user.ID, device); err != nil {
-		return web.Fail(err)
-	}
-	if err := security.LogIn(r, &user, false); err != nil {
-		return web.Fail(err)
-	}
-	res := web.Redirect("/w/" + setup.Workspace)
-	if cookie != nil {
-		res.WithCookie(cookie)
-	}
+	security.Intend(r, "/w/"+setup.Workspace)
 
-	return res
+	return security.FinishLogin(r, &user, false, true)
 }

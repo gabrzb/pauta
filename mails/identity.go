@@ -2,17 +2,17 @@ package mails
 
 import "go.laravel.com/mail"
 
-// Code carries a 6-digit code: e-mail verification or a new device.
+// Code carries a 6-digit code: e-mail verification or the second step of a login.
 type Code struct {
 	Brand
-	Code      string
-	NewDevice bool
+	Code  string
+	Login bool
 }
 
 func (m Code) Build() mail.Message {
 	subject := "Seu código de verificação"
-	if m.NewDevice {
-		subject = "Código para entrar num dispositivo novo"
+	if m.Login {
+		subject = "Seu código para entrar"
 	}
 
 	return mail.Message{Subject: subject, View: "mails.code", Data: m}

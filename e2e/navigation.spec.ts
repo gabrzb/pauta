@@ -91,3 +91,17 @@ test('on a phone, "Você" leads to the personal pages and logs out', async ({ pa
     await page.getByRole('navigation', { name: 'Você' }).getByRole('button', { name: 'Sair' }).click();
     await expect(page).toHaveURL(/\/login$/);
 });
+
+test('the settings have their own side menu, which leads back to the workspace', async ({ page }) => {
+    await signUp(page, 'Nara Lopes', email('nara'));
+    await createWorkspace(page, 'Porto Leste');
+
+    await page.getByRole('button', { name: 'Conta e configurações' }).click();
+    await page.getByRole('menuitem', { name: 'Perfil' }).click();
+    const menu = page.getByRole('navigation', { name: 'Configurações' });
+    await expect(menu.getByRole('link', { name: 'Perfil' })).toHaveAttribute('aria-current', 'page');
+    await menu.getByRole('link', { name: 'Preferências' }).click();
+    await expect(page.getByRole('heading', { name: 'Preferências' })).toBeVisible();
+    await menu.getByRole('link', { name: 'Voltar ao workspace' }).click();
+    await expect(page).toHaveURL(/\/w\/porto-leste\/c\/\d+$/);
+});

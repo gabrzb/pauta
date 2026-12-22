@@ -1,5 +1,6 @@
 /// <reference types="node" />
 import { execSync } from 'node:child_process';
+import { createHmac } from 'node:crypto';
 import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 
 const mailpit = process.env.MAILPIT_URL ?? 'http://127.0.0.1:8025';
@@ -131,4 +132,17 @@ export async function joinFromInvite(browser: Browser, name: string, address: st
     await page.getByRole('button', { name: 'Aceitar e entrar' }).click();
     await expect(page).toHaveURL(/\/c\/\d+$/);
     return page;
+}
+
+/** The authenticator app's code for a base32 secret; `ahead` skips to a later 30 s step, as each code works once. */
+export function authenticatorCode(secret: string, ahead = 0): string {
+    const bits = secret.replace(/./g, (c) =>
+        'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(c).toString(2).padStart(5, '0'),
+    );
+    const key = Buffer.from(bits.match(/.{8}/g)!.map((b) => parseInt(b, 2)));
+    const step = Buffer.alloc(8);
+    step.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000) + ahead));
+    const mac = createHmac('sha1', key).update(step).digest();
+    const code = (mac.readUInt32BE(mac[19] & 15) & 0x7fffffff) % 1_000_000;
+    return String(code).padStart(6, '0');
 }

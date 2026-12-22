@@ -1,20 +1,42 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, router, usePage } from '@inertiajs/react';
-import { ArrowLeft, CircleAlert, MailCheck } from 'lucide-react';
-import { AuthLayout } from '@/layouts/auth-layout';
+import { ArrowLeft, CircleAlert, KeyRound, MailCheck, Smartphone } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { AuthLayout, Field } from '@/layouts/auth-layout';
 import { cn } from '@/lib/utils';
+
+type Method = 'email' | 'authenticator' | 'key';
 
 interface Props {
     email: string;
     purpose: 'email' | 'device';
     /** The code of the invite a sign-up came from, or empty. */
     invite: string;
+    methods: Method[];
+    /** The method the page opens on. */
+    method: Method;
+    /** Whether an e-mail code already went out for this login. */
+    emailed: boolean;
 }
 
-export default function Verify({ email, purpose, invite }: Props) {
+const METHODS = {
+    email: { title: 'Confira seu e-mail', choose: 'Receber código por e-mail', icon: MailCheck },
+    authenticator: {
+        title: 'Digite o código do aplicativo',
+        choose: 'Usar o aplicativo autenticador',
+        icon: Smartphone,
+    },
+    key: { title: 'Digite sua chave', choose: 'Usar a chave gerada', icon: KeyRound },
+};
+
+const EMPTY = ['', '', '', '', '', ''];
+
+export default function Verify({ email, purpose, invite, methods, method: initial, emailed }: Props) {
     const page = usePage();
     const { errors } = page.props;
-    const [code, setCode] = useState(['', '', '', '', '', '']);
+    const [code, setCode] = useState(EMPTY);
+    const [method, setMethod] = useState(initial);
+    const [key, setKey] = useState('');
     const [err, setErr] = useState('');
     const [sent, setSent] = useState(false);
     const refs = useRef<(HTMLInputElement | null)[]>([]);
@@ -41,64 +63,120 @@ export default function Verify({ email, purpose, invite }: Props) {
         setCode(next);
         setErr('');
         refs.current[Math.min(i + Math.max(digits.length, 0), 5)]?.focus();
-        if (next.every(Boolean)) router.post('/verify', { code: next.join('') });
+        if (next.every(Boolean)) router.post('/verify', { method, code: next.join('') });
     };
     const resend = () => router.post('/verify/resend', {}, { preserveScroll: true });
+    const choose = (next: Method) => {
+        setMethod(next);
+        setCode(EMPTY);
+        setKey('');
+        setErr('');
+        if (next === 'email' && !emailed) resend();
+    };
+    const Icon = METHODS[method].icon;
 
     return (
         <AuthLayout
-            title="Confira seu e-mail"
+            title={METHODS[method].title}
             sub={
-                <>
-                    Enviamos um código de 6 dígitos para <strong className="text-foreground">{email}</strong>. Ele vale
-                    por 10 minutos.
-                </>
+                method === 'email' ? (
+                    <>
+                        Enviamos um código de 6 dígitos para <strong className="text-foreground">{email}</strong>. Ele
+                        vale por 10 minutos.
+                    </>
+                ) : method === 'authenticator' ? (
+                    'Abra o aplicativo autenticador no celular e digite os 6 dígitos que ele mostra para esta conta.'
+                ) : (
+                    'É a chave que você gerou em Segurança e guardou.'
+                )
             }
         >
-            <MailCheck className="size-8 text-muted-foreground" aria-hidden />
-            <fieldset className="space-y-2">
-                <legend className="sr-only">Código de verificação</legend>
-                <div className="flex gap-2">
-                    {code.map((c, i) => (
-                        <input
-                            key={i}
-                            ref={(el) => {
-                                refs.current[i] = el;
-                            }}
-                            inputMode="numeric"
-                            autoComplete={i === 0 ? 'one-time-code' : 'off'}
-                            aria-label={`Dígito ${i + 1}`}
-                            aria-invalid={!!err}
-                            value={c}
-                            autoFocus={i === 0}
-                            onChange={(e) => set(i, e.target.value)}
-                            onKeyDown={(e) => e.key === 'Backspace' && !c && refs.current[i - 1]?.focus()}
-                            className={cn(
-                                'h-12 w-full rounded-md border bg-card text-center font-mono text-xl outline-none focus:border-ring focus:ring-2 focus:ring-ring/30',
-                                err && 'border-destructive',
-                            )}
-                        />
-                    ))}
-                </div>
-                {err && (
-                    <p role="alert" className="flex items-center gap-1.5 text-xs text-destructive">
-                        <CircleAlert className="size-3.5" />
-                        {err}
-                    </p>
-                )}
-            </fieldset>
-            <p className="text-muted-foreground">
-                Não chegou? Veja o spam ou{' '}
-                <button
-                    type="button"
-                    className="font-semibold text-primary hover:underline disabled:text-muted-foreground disabled:no-underline"
-                    disabled={sent}
-                    onClick={resend}
+            <Icon className="size-8 text-muted-foreground" aria-hidden />
+            {method === 'key' ? (
+                <form
+                    className="space-y-4"
+                    noValidate
+                    onSubmit={(e) => {
+                        e.preventDefault();
+                        router.post('/verify', { method, code: key });
+                    }}
                 >
-                    {sent ? 'reenviado, aguarde 60 s' : 'reenviar código'}
-                </button>
-                .
-            </p>
+                    <Field
+                        id="key"
+                        label="Chave"
+                        autoFocus
+                        autoComplete="off"
+                        autoCapitalize="characters"
+                        spellCheck={false}
+                        value={key}
+                        onChange={(e) => {
+                            setKey(e.target.value);
+                            setErr('');
+                        }}
+                        error={err}
+                    />
+                    <Button type="submit" size="lg" className="w-full" disabled={!key.trim()}>
+                        Entrar
+                    </Button>
+                </form>
+            ) : (
+                <fieldset key={method} className="space-y-2">
+                    <legend className="sr-only">Código de verificação</legend>
+                    <div className="flex gap-2">
+                        {code.map((c, i) => (
+                            <input
+                                key={i}
+                                ref={(el) => {
+                                    refs.current[i] = el;
+                                }}
+                                inputMode="numeric"
+                                autoComplete={i === 0 ? 'one-time-code' : 'off'}
+                                aria-label={`Dígito ${i + 1}`}
+                                aria-invalid={!!err}
+                                value={c}
+                                autoFocus={i === 0}
+                                onChange={(e) => set(i, e.target.value)}
+                                onKeyDown={(e) => e.key === 'Backspace' && !c && refs.current[i - 1]?.focus()}
+                                className={cn(
+                                    'h-12 w-full rounded-md border bg-card text-center font-mono text-xl outline-none focus:border-ring focus:ring-2 focus:ring-ring/30',
+                                    err && 'border-destructive',
+                                )}
+                            />
+                        ))}
+                    </div>
+                    {err && (
+                        <p role="alert" className="flex items-center gap-1.5 text-xs text-destructive">
+                            <CircleAlert className="size-3.5" />
+                            {err}
+                        </p>
+                    )}
+                </fieldset>
+            )}
+            {method === 'email' && (
+                <p className="text-muted-foreground">
+                    Não chegou? Veja o spam ou{' '}
+                    <button
+                        type="button"
+                        className="font-semibold text-primary hover:underline disabled:text-muted-foreground disabled:no-underline"
+                        disabled={sent}
+                        onClick={resend}
+                    >
+                        {sent ? 'reenviado, aguarde 60 s' : 'reenviar código'}
+                    </button>
+                    .
+                </p>
+            )}
+            {methods.length > 1 && (
+                <div className="flex flex-col gap-2">
+                    {methods
+                        .filter((m) => m !== method)
+                        .map((m) => (
+                            <Button key={m} type="button" variant="outline" size="lg" onClick={() => choose(m)}>
+                                {METHODS[m].choose}
+                            </Button>
+                        ))}
+                </div>
+            )}
             <Link
                 href={
                     purpose === 'email'

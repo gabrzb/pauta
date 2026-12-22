@@ -83,7 +83,7 @@ func Store(r *web.Request) *web.Response {
 	}
 
 	if user.EmailVerifiedAt == nil {
-		security.StartPending(r, security.Pending{UserID: user.ID, Email: user.Email, Purpose: identity.EmailCode, Remember: form.Remember})
+		security.StartPending(r, security.Pending{UserID: user.ID, Email: user.Email, Purpose: identity.EmailCode, Remember: form.Remember}, true)
 		if err := identity.SendCode(r, user, identity.EmailCode, ""); err != nil && !errors.Is(err, identity.ErrResendTooSoon) {
 			return web.Fail(err)
 		}
@@ -91,29 +91,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Redirect("/verify")
 	}
 
-	device, newCookie := security.Device(r)
-	trusted, err := identity.DeviceTrusted(r, user.ID, device)
-	if err != nil {
-		return web.Fail(err)
-	}
-	if !trusted {
-		security.StartPending(r, security.Pending{UserID: user.ID, Email: user.Email, Purpose: identity.DeviceCode, Remember: form.Remember})
-		if err := identity.SendCode(r, user, identity.DeviceCode, device); err != nil && !errors.Is(err, identity.ErrResendTooSoon) {
-			return web.Fail(err)
-		}
-		res := web.Redirect("/verify")
-		if newCookie != nil {
-			res.WithCookie(newCookie)
-		}
-
-		return res
-	}
-
-	if err := security.LogIn(r, user, form.Remember); err != nil {
-		return web.Fail(err)
-	}
-
-	return security.RedirectHome(r, user)
+	return security.FinishLogin(r, user, form.Remember, false)
 }
 
 func Destroy(r *web.Request) *web.Response {

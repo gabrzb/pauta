@@ -8,6 +8,7 @@ import AdminLayout from '@/layouts/admin-layout';
 import SuperadminLayout from '@/layouts/superadmin-layout';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import { visitOptions } from '@/lib/transitions';
 import type { Prefs } from '@/types';
 
 // Pages outside the workspace Shell.
@@ -57,6 +58,7 @@ router.on('success', (event) => {
 
 void createInertiaApp({
     serverHead: true,
+    defaults: { visitOptions },
     progress: {
         color: '#BE123C',
     },

@@ -6,7 +6,6 @@ import { AuthLayout } from '@/layouts/auth-layout';
 export default function Join() {
     return (
         <AuthLayout
-            aside={false}
             title="Entrar em outro workspace"
             sub="Use o código do convite que você recebeu. Quem administra o workspace pode enviar um."
         >

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, usePage } from '@inertiajs/react';
 import { Search, SquarePen } from 'lucide-react';
 import { Avatar, PresenceDot, hhmm, plain, shortDay } from '@/components/chat';
+import { RowsSkeleton } from '@/components/loading';
 import { Monogram } from '@/components/monogram';
 import { NewMessage } from '@/components/people-picker';
 import { Button } from '@/components/ui/button';
@@ -37,7 +38,7 @@ export function DmList() {
                 })
                     .then((res) => (res.ok ? res.json() : []))
                     .then((list: Match[]) => setFound({ q: term, list }))
-                    .catch(() => {}),
+                    .catch(() => ctl.signal.aborted || setFound({ q: term, list: [] })),
             200,
         );
         return () => (clearTimeout(t), ctl.abort());
@@ -85,7 +86,7 @@ export function DmList() {
                     />
                 </label>
                 {!term && (
-                    <div role="group" aria-label="Filtrar conversas" className="flex gap-1.5">
+                    <div role="group" aria-label="Filtrar conversas" className="flex flex-wrap gap-1.5">
                         {(
                             [
                                 ['todas', 'Todas', 0],
@@ -208,12 +209,11 @@ export function DmList() {
                         </section>
                     );
                 })}
-                {!groups.length && (
+                {!groups.length && term && found.q !== term && <RowsSkeleton className="p-2" />}
+                {!groups.length && (!term || found.q === term) && (
                     <p className="px-2 py-6 text-center text-muted-foreground">
                         {term
-                            ? found.q === term
-                                ? `Nada encontrado para “${q.trim()}”.`
-                                : 'Buscando…'
+                            ? `Nada encontrado para “${q.trim()}”.`
                             : filter === 'unread'
                               ? 'Nenhuma conversa não lida.'
                               : filter === 'mentions'

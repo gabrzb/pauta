@@ -1,6 +1,7 @@
 package security
 
 import (
+	"errors"
 	"net/http"
 	"net/url"
 	"strings"
@@ -9,6 +10,9 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/cookie"
 	"go.laravel.com/date"
+	"go.laravel.com/hash"
+	"go.laravel.com/rate"
+	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
 	"app/models"
@@ -70,7 +74,66 @@ func LogIn(r *web.Request, user *models.User, remember bool) error {
 	return nil
 }
 
-// Pending is a login waiting for a 6-digit code. It lives only in this
+// FinishLogin logs in a user whose password, provider or access code checked
+// out, or sends them to /verify when a second step is due. Every login goes
+// through it. byEmail says that what they logged in with already proved the
+// e-mail, which also makes this browser trusted.
+func FinishLogin(r *web.Request, user *models.User, remember, byEmail bool) *web.Response {
+	device, newCookie := Device(r)
+	needed, err := identity.NeedsSecondStep(r, user, device, byEmail)
+	if err != nil {
+		return web.Fail(err)
+	}
+	var res *web.Response
+	if needed {
+		emailed := identity.Methods(user)[0] == identity.ByEmail
+		if emailed {
+			if err := identity.SendCode(r, user, identity.DeviceCode, device); err != nil && !errors.Is(err, identity.ErrResendTooSoon) {
+				return web.Fail(err)
+			}
+		}
+		StartPending(r, Pending{UserID: user.ID, Email: user.Email, Purpose: identity.DeviceCode, Remember: remember}, emailed)
+		res = web.Redirect("/verify")
+	} else {
+		if byEmail {
+			if err := identity.TrustDevice(r, user.ID, device); err != nil {
+				return web.Fail(err)
+			}
+		}
+		if err := LogIn(r, user, remember); err != nil {
+			return web.Fail(err)
+		}
+		res = RedirectHome(r, user)
+	}
+	if newCookie != nil {
+		res.WithCookie(newCookie)
+	}
+
+	return res
+}
+
+// ConfirmPassword checks the password a signed-in user typed again to change
+// how they log in. An account that only uses Google has none to ask for.
+func ConfirmPassword(r *web.Request, password string) error {
+	user := models.CurrentUser(r)
+	if user.Password == nil {
+		return nil
+	}
+	_, err := rate.Attempt(r, "confirm-password:"+user.AuthIdentifier(), rate.PerMinute(10), rate.PerHour(30))
+	if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
+		return tooMany.On("current_password", "Muitas tentativas. Tente de novo em :seconds s.")
+	}
+	if err != nil {
+		return err
+	}
+	if !hash.Check(password, *user.Password) {
+		return &web.InputError{Fields: validation.Errors{{Field: "current_password", Messages: []string{"Senha incorreta."}}}}
+	}
+
+	return nil
+}
+
+// Pending is a login waiting for its code. It lives only in this
 // session, so another browser can't finish it. UserID is 0 for a sign-up whose
 // e-mail already had an account: no code will ever match.
 type Pending struct {
@@ -83,12 +146,16 @@ type Pending struct {
 	Remember bool `json:"remember"`
 	// SentAt is when the last code went out (or would have, for UserID 0),
 	// in Unix milliseconds: both kinds of pending login wait 60 s alike.
+	// It is 0 while no code went out: the login started with another method.
 	SentAt int64 `json:"sent_at"`
 }
 
-// StartPending begins a login waiting for the code that just went out.
-func StartPending(r *web.Request, pending Pending) {
-	pending.SentAt = date.Now(r).UnixMilli()
+// StartPending begins a login waiting for its code; emailed says whether one
+// just went out.
+func StartPending(r *web.Request, pending Pending, emailed bool) {
+	if emailed {
+		pending.SentAt = date.Now(r).UnixMilli()
+	}
 	r.Session().Regenerate()
 	r.Session().Put(pendingKey, pending)
 }
