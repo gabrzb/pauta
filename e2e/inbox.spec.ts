@@ -20,9 +20,17 @@ test('DMs and mentions of two workspaces come together', async ({ page, browser 
     const composer = renata.getByPlaceholder(/^Mensagem/);
     await composer.fill('@Carla Mendes os contratos voltaram assinados?');
     await composer.press('Escape');
+    await renata.route('**/messages', async (route) => {
+        await new Promise((r) => setTimeout(r, 1500));
+        await route.continue();
+    });
     await composer.press('Enter');
     await renata.getByRole('button', { name: 'Nova mensagem', exact: true }).click();
-    await renata.getByRole('dialog').getByText('Carla Mendes').click();
+    const picked = renata.getByRole('dialog').getByText('Carla Mendes');
+    await expect(picked).toBeVisible();
+    await expect(renata.locator('[id^="m-local:"]')).toHaveCount(1);
+    await expect(renata.locator('[id^="m-local:"]')).toHaveCount(0);
+    await picked.click();
     await renata.getByRole('button', { name: 'Abrir conversa' }).click();
     const dm = renata.getByPlaceholder('Mensagem para Carla Mendes');
     await dm.fill('Preciso fechar o lote hoje');

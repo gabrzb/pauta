@@ -101,6 +101,7 @@ export interface Message {
     parentId?: string;
     replyTo?: { id: string; userId: string; text: string };
     links?: { id: string; channel: string; text: string }[];
+    clientId?: string;
     status?: 'fila' | 'erro';
 }
 

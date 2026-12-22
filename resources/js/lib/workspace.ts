@@ -70,8 +70,10 @@ export function useWorkspace() {
         presence: onlineIds?.has(u.id) ? ('online' as const) : u.presence,
         lastSeen: seenAgo(u.lastSeenAt),
     }));
+    // The answer brings the sent message a moment before the outbox lets go of it.
+    const arrived = new Set((props.messages ?? []).map((m) => `local:${m.clientId}`));
     const outgoing = useOutbox()
-        .filter((o) => o.ws === ws)
+        .filter((o) => o.ws === ws && !arrived.has(o.msg.id))
         .map((o) => o.msg);
     const self = fromAuthUser(props.auth.user);
     const me = props.me ?? {

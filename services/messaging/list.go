@@ -31,6 +31,7 @@ type Item struct {
 	Reactions   []Reaction   `json:"reactions"`
 	Attachments []files.File `json:"attachments"`
 	Links       []Linked     `json:"links,omitempty"`
+	ClientID    *string      `json:"clientId,omitempty"`
 }
 
 type Quote struct {
@@ -182,7 +183,7 @@ func describe(ctx context.Context, messages []models.Message) ([]Item, error) {
 		items[i] = Item{
 			ID: strconv.FormatInt(m.ID, 10), ConvID: strconv.FormatInt(m.ConversationID, 10), UserID: strconv.FormatInt(m.UserID, 10),
 			TS: m.CreatedAt, Text: m.Body, Edited: m.EditedAt != nil, Pinned: m.PinnedAt != nil,
-			Reactions: reactions[m.ID], Attachments: attachments[m.ID],
+			Reactions: reactions[m.ID], Attachments: attachments[m.ID], ClientID: m.ClientID,
 		}
 		if items[i].Reactions == nil {
 			items[i].Reactions = []Reaction{}

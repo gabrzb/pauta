@@ -39,6 +39,8 @@ function deliver(o: Outgoing) {
         preserveScroll: true,
         preserveState: true,
         async: true,
+        // A full answer comes without these and would empty the picker or the inbox if one is open.
+        except: ['findable', 'mentions'],
         onSuccess: () => drop(o.msg.id),
         onError: () => setStatus(o.msg.id, 'erro'),
         onHttpException: () => setStatus(o.msg.id, 'erro'),
