@@ -25,6 +25,7 @@ import (
 	"app/handlers/conversationpeople"
 	"app/handlers/conversations"
 	"app/handlers/dms"
+	"app/handlers/dmsearches"
 	"app/handlers/drafts"
 	"app/handlers/employeeblocks"
 	"app/handlers/employeecodes"
@@ -40,6 +41,7 @@ import (
 	"app/handlers/memberpasswords"
 	"app/handlers/members"
 	"app/handlers/memberships"
+	"app/handlers/mentionreads"
 	"app/handlers/messages"
 	"app/handlers/mutes"
 	"app/handlers/passwords"
@@ -140,11 +142,13 @@ func Web(route *routing.Router, cfg *config.Config) {
 			route.Delete("/c/{id}/mute", mutes.Destroy)
 			route.Post("/c/{id}/archive", archives.Store)
 			route.Delete("/c/{id}/archive", archives.Destroy)
-			route.Inertia("/dms", "Conversations/Dms")
+			route.Get("/dms", dms.Index)
+			route.Get("/dms/search", dmsearches.Index)
 			route.Post("/dms", dms.Store)
 			route.Inertia("/channels", "Conversations/Index")
 			route.Post("/channels", conversations.Store)
 			route.Get("/activity", activity.Index)
+			route.Post("/mentions/read", mentionreads.Store)
 			route.Get("/threads", threads.Index)
 			route.Get("/saved", savedmessages.Index)
 			route.Get("/drafts", drafts.Index)

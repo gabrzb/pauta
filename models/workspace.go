@@ -24,6 +24,12 @@ func OpenWorkspaces() *db.Query {
 	return db.Table("workspaces").Select("id").WhereNull("suspended_at")
 }
 
+// EnterableWorkspaces are the IDs of the workspaces userID may use, as AdmittedMembers has it.
+func EnterableWorkspaces(userID int64) *db.Query {
+	return db.Table("workspace_members").Select("workspace_id").WhereEq("user_id", userID).WhereNull("removed_at").
+		WhereEq("access_state", AccessActive).WhereIn("workspace_id", OpenWorkspaces())
+}
+
 // Initials is the workspace's badge on the rail: "Atlas Logística" is "AL".
 func (w Workspace) Initials() string {
 	return Initials(w.Name)

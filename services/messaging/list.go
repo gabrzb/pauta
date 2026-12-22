@@ -34,6 +34,8 @@ type Item struct {
 	Pinned      bool         `json:"pinned"`
 	Reactions   []Reaction   `json:"reactions"`
 	Attachments []files.File `json:"attachments"`
+	// Links are the messages the text links to, among those the reader may see.
+	Links []Linked `json:"links,omitempty"`
 }
 
 // Quote is the start of the message a reply answers; Text is empty once it's deleted.
@@ -101,9 +103,11 @@ func Page(ctx context.Context, actor *models.Actor, convID, from int64) (*Window
 	if err != nil {
 		return nil, err
 	}
-	w.Messages, err = describe(ctx, append(top, replies...))
+	if w.Messages, err = describe(ctx, append(top, replies...)); err != nil {
+		return nil, err
+	}
 
-	return w, err
+	return w, addLinks(ctx, actor.UserID, w.Messages)
 }
 
 // Saved returns the IDs of the messages the actor saved in their workspace.

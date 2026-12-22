@@ -42,6 +42,8 @@ type InboxChanged struct {
 	Mentioned []string `json:"mentioned"`
 	// Joined tells that UserIDs were just added to the channel, with no new message.
 	Joined bool `json:"joined,omitempty"`
+	// Workspace is the slug of the new message's workspace, which may not be the open one.
+	Workspace string `json:"workspace,omitempty"`
 }
 
 func (e InboxChanged) BroadcastOn() []broadcast.Channel {

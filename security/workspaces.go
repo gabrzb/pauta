@@ -27,8 +27,7 @@ type actorKey struct{}
 type WorkspaceSwitcher struct {
 	models.Workspace
 	Initials string `json:"initials"`
-	// shortcut: always 0 until messages exist (Task 7), then count unread per workspace.
-	Unread int `json:"unread"`
+	conversations.WorkspaceUnread
 }
 
 // ResolveWorkspace loads the workspace of the {ws} route parameter and the
@@ -67,10 +66,6 @@ func (ResolveWorkspace) Handle(r *web.Request, next web.Next) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	switcher := make([]WorkspaceSwitcher, len(all))
-	for i, w := range all {
-		switcher[i] = WorkspaceSwitcher{Workspace: w, Initials: w.Initials()}
-	}
 	can := make(map[models.Permission]bool, len(models.Permissions))
 	for _, perm := range models.Permissions {
 		can[perm] = actor.Can(perm)
@@ -82,7 +77,23 @@ func (ResolveWorkspace) Handle(r *web.Request, next web.Next) *web.Response {
 	// These pages have no title of their own: the tab shows the platform's name.
 	head.Merge(r, head.Head{Title: platform.Name(r, settings), TitleTemplate: "%s"})
 	inertia.Share(r, "workspace", WorkspaceSwitcher{Workspace: *ws, Initials: ws.Initials()})
-	inertia.Share(r, "workspaces", switcher)
+	// Lazy, so the conversation the page opens is already read when they count.
+	inertia.Share(r, "workspaces", inertia.Lazy(func(ctx context.Context) ([]WorkspaceSwitcher, error) {
+		unread, err := conversations.UnreadByWorkspace(ctx, user.ID)
+		switcher := make([]WorkspaceSwitcher, len(all))
+		for i, w := range all {
+			switcher[i] = WorkspaceSwitcher{Workspace: w, Initials: w.Initials(), WorkspaceUnread: unread[w.ID]}
+		}
+
+		return switcher, err
+	}))
+	inertia.Share(r, "newMentions", inertia.Lazy(func(ctx context.Context) (int, error) {
+		return messaging.NewMentions(ctx, user.ID)
+	}))
+	// What the mentions inbox lists, asked for when it opens.
+	inertia.Share(r, "mentions", inertia.Optional(func(ctx context.Context) ([]messaging.Note, error) {
+		return messaging.Activity(ctx, user.ID, messaging.KindMention, messaging.InboxSize)
+	}))
 	inertia.Share(r, "role", actor.Role)
 	inertia.Share(r, "can", can)
 	side, err := conversations.ForSidebar(r, actor)

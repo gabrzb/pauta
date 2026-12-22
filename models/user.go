@@ -28,9 +28,11 @@ type User struct {
 	// Superadmin creates workspaces and belongs to none; only commands.Superadmin grants it.
 	Superadmin bool `json:"superadmin"`
 	// DigestedMessageID is the newest mention an e-mail digest already carried.
-	DigestedMessageID *int64    `json:"-"`
-	CreatedAt         time.Time `json:"created_at"`
-	UpdatedAt         time.Time `json:"updated_at"`
+	DigestedMessageID *int64 `json:"-"`
+	// ReadMentionID is the newest message "Marcar como lidas" covered in the mentions inbox.
+	ReadMentionID *int64    `json:"-"`
+	CreatedAt     time.Time `json:"created_at"`
+	UpdatedAt     time.Time `json:"updated_at"`
 }
 
 func (u User) AuthIdentifier() string {

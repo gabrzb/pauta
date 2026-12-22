@@ -57,7 +57,12 @@ func posted(ctx context.Context, actor *models.Actor, conv *models.Conversation,
 		}
 	}
 
-	return event.Dispatch(ctx, events.InboxChanged{UserIDs: members, ConversationID: conv.ID, Mentioned: mentioned})
+	slug, err := db.Table("workspaces").WhereEq("id", conv.WorkspaceID).Value[string](ctx, "slug")
+	if err != nil {
+		return err
+	}
+
+	return event.Dispatch(ctx, events.InboxChanged{UserIDs: members, ConversationID: conv.ID, Mentioned: mentioned, Workspace: slug})
 }
 
 // mentions reports whether the mentions reach userID, by name or by @canal.

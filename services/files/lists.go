@@ -59,22 +59,34 @@ func ForMessages(ctx context.Context, ids []int64) (map[int64][]File, error) {
 // SharedWith returns the newest 500 files sent in the conversations the
 // actor is in.
 func SharedWith(ctx context.Context, actor *models.Actor) ([]Shared, error) {
-	rows, err := db.Table("attachments").
+	return shared(ctx, actor, func(q *db.Query) *db.Query { return q.Limit(500) })
+}
+
+// InConversation returns the newest 5 files sent in conversation convID, none
+// when the actor isn't in it.
+func InConversation(ctx context.Context, actor *models.Actor, convID int64) ([]Shared, error) {
+	return shared(ctx, actor, func(q *db.Query) *db.Query {
+		return q.WhereEq("attachments.conversation_id", convID).Limit(5)
+	})
+}
+
+func shared(ctx context.Context, actor *models.Actor, narrow func(*db.Query) *db.Query) ([]Shared, error) {
+	rows, err := narrow(db.Table("attachments").
 		Join("messages", "messages.id", "=", "attachments.message_id").
 		WhereEq("attachments.workspace_id", actor.WorkspaceID).WhereEq("attachments.status", models.AttachmentReady).
 		WhereNull("messages.deleted_at").
 		WhereIn("attachments.conversation_id", db.Table("conversation_members").Select("conversation_id").WhereEq("user_id", actor.UserID)).
 		Select("attachments.id", "attachments.message_id", "attachments.name", "attachments.size", "attachments.mime",
 			"attachments.uploader_id", "attachments.conversation_id", "attachments.created_at").
-		OrderByDesc("attachments.id").Limit(500).
+		OrderByDesc("attachments.id")).
 		Get[row](ctx)
-	shared := make([]Shared, len(rows))
+	list := make([]Shared, len(rows))
 	for i, r := range rows {
-		shared[i] = Shared{
+		list[i] = Shared{
 			File: r.file(), UserID: strconv.FormatInt(r.UploaderID, 10),
 			ConvID: strconv.FormatInt(r.ConversationID, 10), TS: r.CreatedAt,
 		}
 	}
 
-	return shared, err
+	return list, err
 }

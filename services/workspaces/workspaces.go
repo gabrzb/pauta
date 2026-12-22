@@ -85,6 +85,21 @@ func ForUser(ctx context.Context, userID int64) ([]models.Workspace, error) {
 		Get(ctx)
 }
 
+// InCommon lists the slugs of the workspaces that everyone in conversation
+// convID may enter, oldest first.
+func InCommon(ctx context.Context, convID int64) ([]string, error) {
+	seats := db.Table("conversation_members").Select("user_id").WhereEq("conversation_id", convID)
+	people, err := seats.Count(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	return models.AdmittedMembers().Join("workspaces", "workspaces.id", "=", "workspace_members.workspace_id").
+		WhereIn("workspace_members.user_id", seats).
+		GroupBy("workspaces.id", "workspaces.slug").HavingRaw("count(*) = ?", people).
+		OrderBy("workspaces.id").Pluck[string](ctx, "workspaces.slug")
+}
+
 // Employee reports whether userID came in as an employee (Só mensagens) of
 // some workspace, even one that has since blocked or removed them.
 func Employee(ctx context.Context, userID int64) (bool, error) {

@@ -15,7 +15,7 @@ import {
     Plus,
     Search,
     Settings,
-    ShieldCheck,
+    ShieldUser,
     MessageSquareLock,
     SquarePen,
     User as UserIcon,
@@ -41,23 +41,116 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Avatar, PresenceDot, fast } from '@/components/chat';
 import { CreateChannel } from '@/components/channels';
+import { DmList } from '@/components/dms';
 import { NewMessage } from '@/components/people-picker';
 import { SearchDialog } from '@/components/search';
 import { RightPanel } from '@/components/panel';
 import { Realtime } from '@/components/realtime';
 import { echoIsConfigured } from '@laravel/echo-react';
+import type { WorkspaceProps } from '@/types';
+
+/** Whether the page is about the DMs of every workspace. An employee has only those of theirs, in the sidebar. */
+function inDms(s: ReturnType<typeof useWorkspace>) {
+    const open = s.conv(s.url.match(/\/c\/(\d+)/)?.[1] ?? '');
+    return !s.isRestricted && (isCurrent(s.url, `/w/${s.ws}/dms`) || (!!open && open.kind !== 'canal'));
+}
+
+const railButton =
+    'flex size-[38px] items-center justify-center rounded-lg text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring';
+
+function RailBadge({ n }: { n: number }) {
+    return (
+        <span className="absolute -top-1 -right-1.5 min-w-4 rounded-full bg-primary px-1 text-center text-[10px] leading-4 font-bold text-primary-foreground">
+            {n}
+        </span>
+    );
+}
+
+function RailMark() {
+    return (
+        <motion.span
+            layoutId="ws-ind"
+            transition={fast}
+            className="absolute top-2 -left-3.5 h-5 w-[3px] rounded-r bg-foreground"
+        />
+    );
+}
+
+function AccountMenu() {
+    const base = `/w/${useWorkspace().ws}`;
+    return (
+        <DropdownMenu>
+            <DropdownMenuTrigger
+                render={
+                    <button
+                        aria-label="Conta e configurações"
+                        title="Conta e configurações"
+                        className={cn(railButton, 'mt-auto hover:bg-accent')}
+                    />
+                }
+            >
+                <Settings className="size-4" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent side="right" align="end" className="w-52">
+                <DropdownMenuItem onClick={() => router.visit(`${base}/profile`)}>
+                    <UserIcon />
+                    Perfil
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => router.visit(`${base}/preferences`)}>
+                    <Settings />
+                    Preferências
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => router.post('/logout')}>
+                    <LogOut />
+                    Sair
+                </DropdownMenuItem>
+            </DropdownMenuContent>
+        </DropdownMenu>
+    );
+}
 
 function Rail() {
     const s = useWorkspace();
+    const dms = inDms(s);
+    const unreadDms = s.workspaces.reduce((n, w) => n + (w.unreadDms ?? 0), 0);
     return (
         <nav
             aria-label="Workspaces"
             className="hidden w-16 shrink-0 flex-col items-center gap-2.5 bg-rail py-3 md:flex"
         >
+            {!s.isRestricted && (
+                <>
+                    <Tooltip>
+                        <TooltipTrigger
+                            render={
+                                <Link
+                                    href={`/w/${s.ws}/dms`}
+                                    aria-current={dms ? 'page' : undefined}
+                                    aria-label={`Mensagens diretas${unreadDms ? `, ${unreadDms} não lidas` : ''}`}
+                                    className={cn(
+                                        railButton,
+                                        'relative border',
+                                        dms
+                                            ? 'border-transparent bg-foreground text-background hover:text-background'
+                                            : 'bg-card text-foreground',
+                                    )}
+                                />
+                            }
+                        >
+                            {dms && <RailMark />}
+                            <MessagesSquare className="size-4" />
+                            {unreadDms > 0 && <RailBadge n={unreadDms} />}
+                        </TooltipTrigger>
+                        <TooltipContent side="right">Mensagens diretas</TooltipContent>
+                    </Tooltip>
+                    <span aria-hidden className="h-0.5 w-[22px] rounded-full bg-muted-foreground/45" />
+                </>
+            )}
             {s.workspaces
                 .filter((w) => !s.isRestricted || w.id === s.ws)
                 .map((w) => {
-                    const on = w.id === s.ws;
+                    const on = w.id === s.ws && !dms;
                     return (
                         <Tooltip key={w.id}>
                             <TooltipTrigger
@@ -70,13 +163,7 @@ function Rail() {
                                     />
                                 }
                             >
-                                {on && (
-                                    <motion.span
-                                        layoutId="ws-ind"
-                                        transition={fast}
-                                        className="absolute top-2 -left-3.5 h-5 w-[3px] rounded-r bg-foreground"
-                                    />
-                                )}
+                                {on && <RailMark />}
                                 <span
                                     className={cn(
                                         'flex size-[38px] items-center justify-center rounded-lg border text-[0.8rem] font-bold transition-colors',
@@ -87,11 +174,7 @@ function Rail() {
                                 >
                                     {w.initials}
                                 </span>
-                                {w.unread > 0 && !on && (
-                                    <span className="absolute -top-1 -right-1.5 min-w-4 rounded-full bg-primary px-1 text-[10px] leading-4 font-bold text-primary-foreground">
-                                        {w.unread}
-                                    </span>
-                                )}
+                                {w.unread > 0 && !on && <RailBadge n={w.unread} />}
                             </TooltipTrigger>
                             <TooltipContent side="right">{w.name}</TooltipContent>
                         </Tooltip>
@@ -104,7 +187,7 @@ function Rail() {
                             <Link
                                 href="/join"
                                 aria-label="Entrar em outro workspace"
-                                className="flex size-[38px] items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring outline-none"
+                                className={cn(railButton, 'border border-dashed hover:bg-accent')}
                             />
                         }
                     >
@@ -113,6 +196,7 @@ function Rail() {
                     <TooltipContent side="right">Entrar em outro workspace</TooltipContent>
                 </Tooltip>
             )}
+            <AccountMenu />
         </nav>
     );
 }
@@ -208,7 +292,6 @@ export function SidebarContent({ onSearch }: { onSearch: () => void }) {
     const base = `/w/${s.ws}`;
     const channels = s.convs.filter((c) => c.kind === 'canal');
     const dms = s.convs.filter((c) => c.kind !== 'canal');
-    const mentions = s.convs.reduce((n, c) => n + (c.mentions ?? 0), 0);
     const name = (
         <>
             <span
@@ -223,16 +306,12 @@ export function SidebarContent({ onSearch }: { onSearch: () => void }) {
     return (
         <>
             <div className="flex h-13 shrink-0 items-center justify-between border-b border-sidebar-border px-3.5">
-                {(s.isAdmin || !s.isRestricted) && (
+                {/* From md up, the rail switches workspaces. */}
+                {!s.isRestricted && (
                     <DropdownMenu>
                         <DropdownMenuTrigger
                             render={
-                                <button
-                                    className={cn(
-                                        'flex items-center gap-1.5 rounded-md px-1 text-[0.95rem] font-bold outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring',
-                                        !s.isAdmin && 'md:hidden',
-                                    )}
-                                />
+                                <button className="flex items-center gap-1.5 rounded-md px-1 text-[0.95rem] font-bold outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring md:hidden" />
                             }
                         >
                             {name}
@@ -241,15 +320,8 @@ export function SidebarContent({ onSearch }: { onSearch: () => void }) {
                         <DropdownMenuContent className="w-60">
                             <DropdownMenuGroup>
                                 <DropdownMenuLabel>{w.domain}</DropdownMenuLabel>
-                                {s.isAdmin && (
-                                    <DropdownMenuItem onClick={() => router.visit(`${base}/admin`)}>
-                                        <ShieldCheck />
-                                        Administração
-                                    </DropdownMenuItem>
-                                )}
                             </DropdownMenuGroup>
-                            {/* From md up, the rail switches workspaces. */}
-                            <DropdownMenuGroup className="md:hidden">
+                            <DropdownMenuGroup>
                                 <DropdownMenuLabel>Alternar workspace</DropdownMenuLabel>
                                 {s.workspaces
                                     .filter((x) => x.id !== w.id)
@@ -267,23 +339,33 @@ export function SidebarContent({ onSearch }: { onSearch: () => void }) {
                         </DropdownMenuContent>
                     </DropdownMenu>
                 )}
-                {!s.isAdmin && (
-                    <p
-                        className={cn(
-                            'flex items-center gap-1.5 px-1 text-[0.95rem] font-bold',
-                            !s.isRestricted && 'max-md:hidden',
-                        )}
-                    >
-                        {name}
-                    </p>
-                )}
-                <NewMessage
-                    trigger={
-                        <Button variant="outline" size="icon-sm" aria-label="Nova mensagem" title="Nova mensagem" />
-                    }
+                <p
+                    className={cn(
+                        'min-w-0 truncate px-1 text-[0.95rem] font-bold',
+                        s.isRestricted ? 'flex items-center gap-1.5' : 'max-md:hidden',
+                    )}
                 >
-                    <SquarePen />
-                </NewMessage>
+                    {name}
+                </p>
+                <div className="flex shrink-0 gap-1.5">
+                    {s.isAdmin && (
+                        <Button
+                            size="icon-sm"
+                            aria-label="Administração"
+                            title="Administração"
+                            render={<Link href={`${base}/admin`} />}
+                        >
+                            <ShieldUser />
+                        </Button>
+                    )}
+                    <NewMessage
+                        trigger={
+                            <Button variant="outline" size="icon-sm" aria-label="Nova mensagem" title="Nova mensagem" />
+                        }
+                    >
+                        <SquarePen />
+                    </NewMessage>
+                </div>
             </div>
             <nav
                 aria-label="Navegação do workspace"
@@ -303,7 +385,6 @@ export function SidebarContent({ onSearch }: { onSearch: () => void }) {
                     </span>
                 </button>
                 <div className="contents max-md:hidden">
-                    <Item to={`${base}/activity`} icon={Bell} label="Atividade" count={mentions} />
                     <PersonalLinks />
                 </div>
                 <Section
@@ -399,28 +480,17 @@ export function SidebarContent({ onSearch }: { onSearch: () => void }) {
                         </span>
                     </span>
                 </Link>
-                <DropdownMenu>
-                    <DropdownMenuTrigger
-                        render={<Button variant="ghost" size="icon-sm" aria-label="Conta e configurações" />}
-                    >
-                        <Settings />
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-52">
-                        <DropdownMenuItem onClick={() => router.visit(`${base}/profile`)}>
-                            <UserIcon />
-                            Perfil
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => router.visit(`${base}/preferences`)}>
-                            <Settings />
-                            Preferências
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem onClick={() => router.post('/logout')}>
-                            <LogOut />
-                            Sair
-                        </DropdownMenuItem>
-                    </DropdownMenuContent>
-                </DropdownMenu>
+                <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label="Atividade"
+                    title="Atividade"
+                    aria-current={isCurrent(s.url, `${base}/activity`) ? 'page' : undefined}
+                    className="aria-[current=page]:text-primary"
+                    render={<Link href={`${base}/activity`} />}
+                >
+                    <Bell />
+                </Button>
             </div>
         </>
     );
@@ -440,8 +510,8 @@ function Section({ title, action, note }: { title: string; action?: ReactNode; n
 function BottomNav({ onSearch }: { onSearch: () => void }) {
     const s = useWorkspace();
     const ws = s.ws;
-    const mentions = s.convs.reduce((n, c) => n + (c.mentions ?? 0), 0);
-    const dmUnread = s.convs.filter((c) => c.kind !== 'canal').reduce((n, c) => n + s.unread(c.id), 0);
+    const mentions = usePage<WorkspaceProps>().props.newMentions ?? 0;
+    const dmUnread = s.workspaces.reduce((n, w) => n + (w.unreadDms ?? 0), 0);
     const tabs = [
         {
             to: `/w/${ws}`,
@@ -542,7 +612,9 @@ export default function Shell({ children }: { children: ReactNode }) {
     const s = useWorkspace();
     const ws = s.ws;
     const pathname = s.url.split('?')[0];
-    const home = pathname === `/w/${ws}` || pathname === `/w/${ws}/`;
+    const dms = inDms(s);
+    // The pages that, on a phone, are the list itself.
+    const home = [`/w/${ws}`, `/w/${ws}/`, `/w/${ws}/dms`].includes(pathname);
 
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
@@ -583,11 +655,12 @@ export default function Shell({ children }: { children: ReactNode }) {
                     <Rail />
                     <aside
                         className={cn(
-                            'w-full shrink-0 flex-col border-r border-sidebar-border bg-sidebar md:flex md:w-66',
+                            'w-full shrink-0 flex-col border-r border-sidebar-border bg-sidebar md:flex',
+                            dms ? 'md:w-72 xl:w-85' : 'md:w-66',
                             home ? 'flex' : 'hidden',
                         )}
                     >
-                        <SidebarContent onSearch={() => setSearch(true)} />
+                        {dms ? <DmList /> : <SidebarContent onSearch={() => setSearch(true)} />}
                     </aside>
                     <main
                         id="conteudo"
@@ -604,7 +677,10 @@ export default function Shell({ children }: { children: ReactNode }) {
                                 exit={{ opacity: 0, x: 16 }}
                                 transition={fast}
                                 aria-label="Painel lateral"
-                                className="flex w-full shrink-0 flex-col border-l bg-background md:w-80 xl:w-96"
+                                className={cn(
+                                    'flex w-full shrink-0 flex-col border-l bg-background',
+                                    dms ? 'md:w-75' : 'md:w-80 xl:w-96',
+                                )}
                             >
                                 <RightPanel spec={panel} onClose={() => setPanel(null)} />
                             </motion.aside>

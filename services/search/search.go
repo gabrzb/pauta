@@ -135,6 +135,47 @@ func messages(ctx context.Context, actor *models.Actor, f Filters) ([]Message, e
 	return list, err
 }
 
+// DMMatch is the newest message of a DM that matches a search.
+type DMMatch struct {
+	ID       string    `json:"id"`
+	ConvID   string    `json:"convId"`
+	ParentID string    `json:"parentId,omitempty"`
+	Text     string    `json:"text"`
+	TS       time.Time `json:"ts"`
+}
+
+// DMs finds term in the DMs userID is in, in every workspace they may use.
+func DMs(ctx context.Context, userID int64, term string) ([]DMMatch, error) {
+	list := []DMMatch{}
+	if term = strings.TrimSpace(term); term == "" {
+		return list, nil
+	}
+	mine := db.Table("conversation_members").Select("conversation_members.conversation_id").
+		Join("conversations", "conversations.id", "=", "conversation_members.conversation_id").
+		WhereEq("conversation_members.user_id", userID).WhereNe("conversations.kind", models.KindChannel).
+		WhereIn("conversations.workspace_id", models.EnterableWorkspaces(userID))
+	rows, err := db.Table("messages").WhereNull("deleted_at").WhereIn("conversation_id", mine).
+		WhereFullText(db.FullText{Columns: []string{"body"}, Terms: term, Mode: db.WebSearch, Language: "portuguese"}).
+		SelectRaw("distinct on (conversation_id) id, conversation_id, parent_id, body, created_at").
+		OrderBy("conversation_id").OrderByDesc("id").
+		Get[struct {
+		ID             int64
+		ConversationID int64
+		ParentID       *int64
+		Body           string
+		CreatedAt      time.Time
+	}](ctx)
+	for _, r := range rows {
+		m := DMMatch{ID: itoa(r.ID), ConvID: itoa(r.ConversationID), Text: r.Body, TS: r.CreatedAt}
+		if r.ParentID != nil {
+			m.ParentID = itoa(*r.ParentID)
+		}
+		list = append(list, m)
+	}
+
+	return list, err
+}
+
 func files(ctx context.Context, actor *models.Actor, f Filters) ([]File, error) {
 	type row struct {
 		ID             int64
