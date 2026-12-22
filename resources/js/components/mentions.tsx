@@ -3,6 +3,7 @@ import { Popover } from '@base-ui/react/popover';
 import { Link, router, usePage } from '@inertiajs/react';
 import { Inbox } from 'lucide-react';
 import { Avatar, plain, when } from '@/components/chat';
+import { RowsSkeleton } from '@/components/loading';
 import { Monogram } from '@/components/monogram';
 import { Button } from '@/components/ui/button';
 import { messagePath, useWorkspace } from '@/lib/workspace';
@@ -109,9 +110,14 @@ export function MentionsInbox() {
                                     <NoteRow n={n} onOpen={() => setOpen(false)} />
                                 </li>
                             ))}
-                            {!mentions?.length && (
+                            {!mentions && (
+                                <li>
+                                    <RowsSkeleton rows={4} />
+                                </li>
+                            )}
+                            {mentions?.length === 0 && (
                                 <li className="px-2.5 py-6 text-center text-muted-foreground">
-                                    {mentions ? 'Ninguém mencionou você ainda.' : 'Carregando…'}
+                                    Ninguém mencionou você ainda.
                                 </li>
                             )}
                         </ul>

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, router } from '@inertiajs/react';
-import { Archive, ArrowDown, ArrowLeft, BellOff, Hash, Info, Lock, Pin, Users } from 'lucide-react';
+import { Archive, ArrowDown, ArrowLeft, BellOff, Hash, Info, Loader2, Lock, Pin, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Avatar, Composer, EmptyState, MessageList, Quote, setReplying, useReplying } from '@/components/chat';
 import { MentionsInbox } from '@/components/mentions';
@@ -46,6 +46,7 @@ export default function Show({ conversation: c, access, older = 0, newer = false
     const [firstUnread] = useState(unread);
     const [away, setAway] = useState(false);
     const [missed, setMissed] = useState(false);
+    const [loadingOlder, setLoadingOlder] = useState(false);
     // The first message shown when older ones were asked for, and where it was.
     const kept = useRef<{ el: HTMLElement; top: number } | null>(null);
     const log = useRef<HTMLDivElement>(null);
@@ -245,12 +246,19 @@ export default function Show({ conversation: c, access, older = 0, newer = false
                         <Button
                             variant="outline"
                             size="sm"
+                            disabled={loadingOlder}
                             onClick={() => {
                                 const el = document.getElementById(`m-${firstId}`);
                                 kept.current = el && { el, top: el.offsetTop };
-                                router.reload({ data: { desde: older }, only: ['messages', 'older', 'newer'] });
+                                router.reload({
+                                    data: { desde: older },
+                                    only: ['messages', 'older', 'newer'],
+                                    onStart: () => setLoadingOlder(true),
+                                    onFinish: () => setLoadingOlder(false),
+                                });
                             }}
                         >
+                            {loadingOlder && <Loader2 className="animate-spin" />}
                             Mensagens anteriores
                         </Button>
                     </div>

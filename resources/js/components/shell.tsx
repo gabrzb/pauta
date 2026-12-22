@@ -27,6 +27,7 @@ import {
     ArrowLeftRight,
 } from 'lucide-react';
 import { WorkspaceActionsContext, lastWorkspace, serverActions, usePanel, useWorkspace } from '@/lib/workspace';
+import { PageLoading, isListPath, usePendingPath } from '@/components/loading';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -644,8 +645,9 @@ export default function Shell({ children }: { children: ReactNode }) {
     const pathname = s.url.split('?')[0];
     const dms = inDms(s);
     const settings = SETTINGS.some((i) => isCurrent(s.url, `/w/${ws}${i.to}`));
-    // The pages that, on a phone, are the list itself.
-    const home = [`/w/${ws}`, `/w/${ws}/`, `/w/${ws}/dms`].includes(pathname);
+    const pending = usePendingPath();
+    // On a phone the list gives way as soon as the page opened from it is on its way.
+    const home = isListPath(pathname) && (!pending || isListPath(pending));
 
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
@@ -700,9 +702,10 @@ export default function Shell({ children }: { children: ReactNode }) {
                     )}
                     <main
                         id="conteudo"
-                        className={cn('min-w-0 flex-1 flex-col md:flex', home || panel ? 'hidden' : 'flex')}
+                        className={cn('relative min-w-0 flex-1 flex-col md:flex', home || panel ? 'hidden' : 'flex')}
                     >
                         {children}
+                        <PageLoading path={pending} />
                     </main>
                     <AnimatePresence mode="wait">
                         {panel && (
