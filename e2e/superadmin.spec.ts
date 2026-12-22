@@ -44,8 +44,10 @@ test('the superadmin suspends and reactivates a workspace, cancels an invite and
     await root.getByRole('link', { name: 'Histórico' }).click();
     await root.getByLabel('Ação').selectOption('workspace.suspended');
     await expect(root.getByRole('row').filter({ hasText: 'Suspendeu o workspace' })).toContainText('Porto Norte');
+    const exportLink = root.getByRole('link', { name: 'Exportar CSV' });
+    await expect(exportLink).toHaveAttribute('href', /workspace\.suspended/);
     const download = root.waitForEvent('download');
-    await root.getByRole('link', { name: 'Exportar CSV' }).click();
+    await exportLink.click();
     const file = await download;
     expect(file.suggestedFilename()).toBe('historico.csv');
     const sheet = await readFile((await file.path())!, 'utf8');
