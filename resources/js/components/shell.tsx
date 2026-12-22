@@ -51,7 +51,6 @@ import { BackToWorkspace, SideMenu } from '@/layouts/admin-layout';
 import { echoIsConfigured } from '@laravel/echo-react';
 import type { WorkspaceProps } from '@/types';
 
-/** Whether the page is about the DMs of every workspace. An employee has only those of theirs, in the sidebar. */
 function inDms(s: ReturnType<typeof useWorkspace>) {
     const open = s.conv(s.url.match(/\/c\/(\d+)/)?.[1] ?? '');
     return !s.isRestricted && (isCurrent(s.url, `/w/${s.ws}/dms`) || (!!open && open.kind !== 'canal'));
@@ -117,7 +116,6 @@ const SETTINGS = [
     { to: '/preferences', label: 'Preferências', icon: Settings },
 ];
 
-/** The person's own settings, with a menu like the admin area's. A phone reaches them from "Você". */
 function SettingsMenu() {
     const { ws } = useWorkspace();
     return (
@@ -232,7 +230,6 @@ function Rail() {
     );
 }
 
-/** Like react-router's NavLink: active on its own route and, without `end`, on child routes. */
 function isCurrent(url: string, to: string, end = false) {
     const path = url.split('?')[0];
     return path === to || (!end && path.startsWith(`${to}/`));
@@ -254,7 +251,6 @@ function Item({
     count?: number;
     bold?: boolean;
     dot?: ReactNode;
-    /** On a phone, a DM shows the person and a preview instead of the dot. */
     avatar?: ReactNode;
     sub?: string;
 }) {
@@ -302,7 +298,6 @@ function Item({
     );
 }
 
-/** The pages of what is mine, in the sidebar and, on a phone, in "Você". */
 export function PersonalLinks() {
     const s = useWorkspace();
     const base = `/w/${s.ws}`;
@@ -337,7 +332,6 @@ export function SidebarContent({ onSearch }: { onSearch: () => void }) {
     return (
         <>
             <div className="flex h-13 shrink-0 items-center justify-between border-b border-sidebar-border px-3.5">
-                {/* From md up, the rail switches workspaces. */}
                 {!s.isRestricted && (
                     <DropdownMenu>
                         <DropdownMenuTrigger
@@ -646,7 +640,6 @@ export default function Shell({ children }: { children: ReactNode }) {
     const dms = inDms(s);
     const settings = SETTINGS.some((i) => isCurrent(s.url, `/w/${ws}${i.to}`));
     const pending = usePendingPath();
-    // On a phone the list gives way as soon as the page opened from it is on its way.
     const home = isListPath(pathname) && (!pending || isListPath(pending));
 
     useEffect(() => {

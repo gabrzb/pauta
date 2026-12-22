@@ -20,7 +20,6 @@ export interface SecurityMethods {
     email: boolean;
     authenticator: boolean;
     key: boolean;
-    /** Whether the account has a password, asked again before a change. */
     password: boolean;
 }
 
@@ -95,7 +94,6 @@ interface Enrollment {
     uri: string;
 }
 
-/** The second steps of the person's login: which are on, and turning each on or off. */
 export function Security({ security }: { security: SecurityMethods }) {
     const [change, setChange] = useState<Change>();
     const [enrollment, setEnrollment] = useState<Enrollment>();

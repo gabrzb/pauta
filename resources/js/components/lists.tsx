@@ -3,7 +3,6 @@ import { Avatar, RichText, when } from '@/components/chat';
 import { messagePath, useWorkspace } from '@/lib/workspace';
 import type { Message } from '@/types';
 
-/** A message out of its conversation (Atividade, Threads, Itens salvos), linking to it. */
 export function MessageCard({ m, note }: { m: Message; note?: string }) {
     const s = useWorkspace();
     const c = s.conv(m.convId);

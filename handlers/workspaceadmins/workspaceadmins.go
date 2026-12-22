@@ -1,4 +1,3 @@
-// Package workspaceadmins invites people to run a workspace and cancels the invites.
 package workspaceadmins
 
 import (
@@ -54,7 +53,6 @@ func Store(r *web.Request) *web.Response {
 	return web.Back()
 }
 
-// Destroy cancels the invites of an e-mail that hasn't accepted yet.
 func Destroy(r *web.Request) *web.Response {
 	id, err := r.PathInt("id")
 	if err != nil {

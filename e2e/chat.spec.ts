@@ -6,7 +6,6 @@ const send = async (page: Page, text: string) => {
     await page.getByPlaceholder(/^Mensagem em/).press('Enter');
 };
 
-/** Opens path once the page's subscription to the conversation went through. */
 const openLive = async (page: Page, path: string) => {
     const subscribed = page.waitForResponse(
         (r) => r.url().endsWith('/broadcasting/auth') && !!r.request().postData()?.includes('conversations'),
@@ -15,7 +14,6 @@ const openLive = async (page: Page, path: string) => {
     expect((await subscribed).ok()).toBe(true);
 };
 
-// One account in two tabs: new accounts would run into the sign-up limit (5 a minute per IP).
 test('a message from one tab shows up in the other without a reload, and offline ones wait in the queue', async ({
     page,
     context,
@@ -56,7 +54,6 @@ test('going back in time keeps the place, still gets new messages, and the searc
     const log = page.getByRole('log');
     const composer = page.getByPlaceholder(/^Mensagem em/);
 
-    // Sent as soon as typed: the draft must not come back.
     await composer.pressSequentially('Rota 1 saiu');
     await composer.press('Enter');
     await expect(log.getByText('Rota 1 saiu', { exact: true })).toBeVisible();
@@ -122,7 +119,6 @@ test('people are added to a private channel, find where the unread start, and wr
     await page.getByRole('dialog').getByRole('button', { name: 'Adicionar' }).click();
     await expect(page.getByText('Membros · 2')).toBeVisible();
 
-    // Without a reload, the channel is in Bruno's sidebar.
     await b.getByRole('link', { name: 'diretoria' }).click();
     await expect(b.getByPlaceholder('Mensagem em #diretoria')).toBeVisible();
     await expect(b.getByText('Novas mensagens')).toHaveCount(0);
@@ -145,7 +141,6 @@ test('people are added to a private channel, find where the unread start, and wr
     await expect(b.getByRole('log').getByText('Pauta 45', { exact: true })).toBeInViewport();
     await expect(b.getByRole('button', { name: 'Ir para o fim' })).toHaveCount(0);
 
-    // The workspace opens at the last conversation.
     await b.goto('/w/rede-leste');
     await expect(b).toHaveURL(new RegExp(`${diretoria}$`));
 

@@ -4,7 +4,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
-/** Takes the code of an invite to its page. */
 export function InviteCodeForm() {
     const [code, setCode] = useState('');
 

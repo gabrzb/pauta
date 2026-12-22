@@ -1,5 +1,3 @@
-// Package loginkeys is the generated key the signed-in person may use as
-// their second step.
 package loginkeys
 
 import (
@@ -17,7 +15,6 @@ type Form struct {
 	CurrentPassword string `json:"current_password"`
 }
 
-// Store shows the new key once; the one before stops working.
 func Store(r *web.Request) *web.Response {
 	form, err := r.Validate[Form]()
 	if err != nil {

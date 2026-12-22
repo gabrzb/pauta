@@ -1,4 +1,3 @@
-// Package sheet turns rows into CSV files that Excel opens in Portuguese.
 package sheet
 
 import (
@@ -10,7 +9,6 @@ import (
 	"go.laravel.com/web"
 )
 
-// Download sends rows as a CSV file called name, one at a time.
 func Download(name string, header []string, rows iter.Seq2[[]string, error]) *web.Response {
 	return web.StreamDownload(name, func(w io.Writer) error {
 		// The mark makes Excel read the accents, and in Portuguese it splits columns on ";".

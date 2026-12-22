@@ -1,5 +1,3 @@
-// Package groups is the admin's list of groups, the new group form and a
-// group's page.
 package groups
 
 import (

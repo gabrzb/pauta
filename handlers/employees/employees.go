@@ -1,5 +1,3 @@
-// Package employees is the Funcionários page: Só mensagens members who log in
-// with an AT-XXXXX code.
 package employees
 
 import (
@@ -40,8 +38,6 @@ func Index(r *web.Request) *web.Response {
 	return inertia.Render("People/Employees", inertia.Props{"employees": list, "groups": all})
 }
 
-// Store adds the lines it can and reports the others. The codes go only to
-// each person's e-mail: whoever reads a code can take the account.
 func Store(r *web.Request) *web.Response {
 	form, err := r.Validate[NewEmployees]()
 	if err != nil {

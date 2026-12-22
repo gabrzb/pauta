@@ -13,9 +13,6 @@ import (
 	"app/models"
 )
 
-// OpenDM returns the actor's DM with userIDs (a group DM when there are
-// several), creating it the first time. Without dm_any, the actor only writes
-// to people who share a channel with them.
 func OpenDM(ctx context.Context, actor *models.Actor, userIDs []int64) (int64, error) {
 	others := slices.DeleteFunc(uniqueIDs(userIDs), func(id int64) bool { return id == actor.UserID })
 	if len(others) == 0 {
@@ -73,8 +70,6 @@ func OpenDM(ctx context.Context, actor *models.Actor, userIDs []int64) (int64, e
 	})
 }
 
-// sharingAChannel counts the people of userIDs who are in some channel with
-// the actor.
 func sharingAChannel(ctx context.Context, actor *models.Actor, userIDs []int64) (int, error) {
 	channels := db.Table("conversation_members").Select("conversation_id").WhereEq("user_id", actor.UserID).
 		WhereIn("conversation_id", db.Table("conversations").Select("id").

@@ -1,4 +1,3 @@
-// Package groupmembers puts people in a group and takes them out.
 package groupmembers
 
 import (
@@ -18,8 +17,7 @@ import (
 
 type Selection struct {
 	UserIDs []int64 `json:"user_ids"`
-	// Notify sends each person taken out a DM ("Avisar por mensagem direta").
-	Notify bool `json:"notify"`
+	Notify  bool    `json:"notify"`
 }
 
 func (f *Selection) Rules() validation.Rules {

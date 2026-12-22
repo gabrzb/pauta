@@ -11,13 +11,11 @@ import (
 	"app/services/conversations"
 )
 
-// ThreadItem is a thread on the Threads page, with how many replies it has.
 type ThreadItem struct {
 	Item
 	Replies int `json:"replies"`
 }
 
-// DraftItem is an unsent message on the Rascunhos page.
 type DraftItem struct {
 	Key      string `json:"key"`
 	ConvID   string `json:"convId"`
@@ -27,8 +25,6 @@ type DraftItem struct {
 
 const listSize = 50
 
-// readable is the conversations of the actor's workspace they are in: every
-// personal list shows only messages from those.
 func readable(actor *models.Actor) *db.Query {
 	return db.Table("conversation_members").Select("conversation_members.conversation_id").
 		Join("conversations", "conversations.id", "=", "conversation_members.conversation_id").
@@ -40,14 +36,12 @@ func visible(actor *models.Actor) *model.Builder[models.Message] {
 	return model.Query[models.Message]().WhereNull("messages.deleted_at").WhereIn("messages.conversation_id", readable(actor))
 }
 
-// threadsOf is the threads userID started or answered.
 func threadsOf(userID int64) *db.Query {
 	return db.Table("messages").Select("id").WhereEq("user_id", userID).WhereNull("parent_id").
 		WhereExists(db.Table("messages as replies").WhereColumn("replies.parent_id", "=", "messages.id")).
 		Union(db.Table("messages").Select("parent_id").WhereEq("user_id", userID).WhereNotNull("parent_id"))
 }
 
-// Threads lists the threads the actor started or answered, newest first.
 func Threads(ctx context.Context, actor *models.Actor) ([]ThreadItem, error) {
 	roots, err := visible(actor).WhereIn("messages.id", threadsOf(actor.UserID)).OrderByDesc("messages.id").Limit(listSize).Get(ctx)
 	if err != nil {
@@ -76,7 +70,6 @@ func Threads(ctx context.Context, actor *models.Actor) ([]ThreadItem, error) {
 	return list, err
 }
 
-// SavedItems lists the actor's saved messages they still may read, newest save first.
 func SavedItems(ctx context.Context, actor *models.Actor) ([]Item, error) {
 	order, err := db.Table("saved_messages").WhereEq("user_id", actor.UserID).
 		OrderByDesc("created_at").Pluck[int64](ctx, "message_id")
@@ -101,7 +94,6 @@ func SavedItems(ctx context.Context, actor *models.Actor) ([]Item, error) {
 	return describe(ctx, sorted)
 }
 
-// DraftList lists the actor's drafts in conversations they are still in.
 func DraftList(ctx context.Context, actor *models.Actor) ([]DraftItem, error) {
 	rows, err := model.Query[models.Draft]().WhereEq("user_id", actor.UserID).
 		WhereIn("conversation_id", readable(actor)).OrderByDesc("updated_at").Get(ctx)
@@ -117,7 +109,6 @@ func DraftList(ctx context.Context, actor *models.Actor) ([]DraftItem, error) {
 	return list, err
 }
 
-// Pinned lists the pinned messages of a conversation the actor is in, newest pin first.
 func Pinned(ctx context.Context, actor *models.Actor, convID int64) ([]Item, error) {
 	if _, err := conversations.Member(ctx, actor, convID); err != nil {
 		return nil, err

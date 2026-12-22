@@ -1,4 +1,3 @@
-// Package preferences is the signed-in person's own settings, the same in every workspace.
 package preferences
 
 import (

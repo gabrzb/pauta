@@ -2,9 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import art from '../../images/pauta-p.webp';
 import { lastWorkspace } from '@/lib/workspace';
 
-/** A round stamp with the company's name running around its initials. */
 function Seal({ name, initials }: { name: string; initials: string }) {
-    // The ring fits about 58 characters: the name repeats to fill it, and a longer one is cut.
     const label = `${name.toUpperCase().slice(0, 55)} • `;
     const ring = label.repeat(Math.max(1, Math.floor(58 / label.length))).replaceAll(' ', '\u00a0');
     return (
@@ -40,7 +38,6 @@ function Seal({ name, initials }: { name: string; initials: string }) {
  * follows the window, and below it the P is only the logo above the form.
  */
 export function PautaStage({ title, children, footer }: { title: string; children: ReactNode; footer: ReactNode }) {
-    // Read after mounting: the server can't know it.
     const [company, setCompany] = useState<ReturnType<typeof lastWorkspace.get>>(null);
     useEffect(() => setCompany(lastWorkspace.get()), []);
     return (

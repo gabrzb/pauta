@@ -7,14 +7,12 @@ import { cn } from '@/lib/utils';
 
 interface Props {
     employee: boolean;
-    /** The workspaces this person is in that a superadmin suspended. */
     suspended: string[];
     [key: string]: unknown;
 }
 
 const logOut = (then?: string) => router.post('/logout', {}, { onSuccess: () => then && router.visit(then) });
 
-/** Where a logged-in person without a workspace lands. */
 export default function None() {
     const { employee, suspended } = usePage<Props>().props;
 

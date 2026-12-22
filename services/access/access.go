@@ -1,5 +1,3 @@
-// Package access holds roles, the workspace's permission profiles, the actor
-// and the audit log.
 package access
 
 import (
@@ -15,8 +13,6 @@ import (
 	"app/policies"
 )
 
-// EffectiveRole is the broadest of the member's own role and the profiles of
-// their groups, read afresh: leaving a group takes its profile away at once.
 func EffectiveRole(ctx context.Context, member *models.WorkspaceMember) (models.Role, error) {
 	profiles, err := db.Table("groups").Join("group_members", "group_members.group_id", "=", "groups.id").
 		WhereEq("groups.workspace_id", member.WorkspaceID).WhereEq("group_members.user_id", member.UserID).
@@ -31,8 +27,6 @@ func EffectiveRole(ctx context.Context, member *models.WorkspaceMember) (models.
 	return role, err
 }
 
-// LoadActor builds the actor for member, reading its permissions fresh, so a
-// profile change applies on the member's next request.
 func LoadActor(ctx context.Context, member *models.WorkspaceMember) (*models.Actor, error) {
 	role, err := EffectiveRole(ctx, member)
 	if err != nil {
@@ -56,8 +50,6 @@ func LoadActor(ctx context.Context, member *models.WorkspaceMember) (*models.Act
 	return actor, nil
 }
 
-// AdministersElsewhere refuses to make people admins of a workspace: each of
-// Names already administers another one.
 type AdministersElsewhere struct {
 	Names []string
 }
@@ -70,8 +62,6 @@ func (e *AdministersElsewhere) Error() string {
 	return "Já administram outro workspace: " + strings.Join(e.Names, ", ") + "."
 }
 
-// Administrators queries the memberships that run their workspace: owners,
-// admins, and whoever a group gives the admin profile.
 func Administrators() *db.Query {
 	return db.Table("workspace_members").
 		WhereNull("workspace_members.removed_at").
@@ -105,9 +95,6 @@ func MayAdminister(ctx context.Context, workspaceID int64, userIDs []int64) erro
 	return nil
 }
 
-// Audit records an administrative action by actor on a target. An actor
-// without a workspace acts on the platform itself, and one without a user is
-// a command on the server.
 func Audit(ctx context.Context, actor *models.Actor, action, targetType string, targetID int64, data map[string]any) error {
 	if data == nil {
 		data = map[string]any{}
@@ -134,7 +121,6 @@ func Audit(ctx context.Context, actor *models.Actor, action, targetType string, 
 	})
 }
 
-// Profiles returns the permissions the workspace gives each configurable role.
 func Profiles(ctx context.Context, actor *models.Actor) (map[models.Role]map[models.Permission]bool, error) {
 	if err := auth.AuthorizeFor(ctx, actor, policies.Administer()); err != nil {
 		return nil, err
@@ -155,8 +141,6 @@ func Profiles(ctx context.Context, actor *models.Actor) (map[models.Role]map[mod
 	return profiles, nil
 }
 
-// SaveProfile sets the permissions of role to allowed, where a permission
-// left out is denied. Members with the role get them on their next request.
 func SaveProfile(ctx context.Context, actor *models.Actor, role models.Role, allowed map[models.Permission]bool) error {
 	if err := auth.AuthorizeFor(ctx, actor, policies.EditProfile(role)); err != nil {
 		return err

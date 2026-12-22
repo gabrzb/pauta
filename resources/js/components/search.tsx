@@ -81,7 +81,6 @@ export function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChan
     const [r, setR] = useState<Results>(EMPTY);
     const [searching, setSearching] = useState(true);
     const found = Object.values(r).some((list) => list.length > 0);
-    // The server searches only what the person may read; a newer answer replaces an older one.
     useEffect(() => {
         if (!open) return;
         setSearching(true);

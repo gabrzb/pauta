@@ -1,5 +1,3 @@
-// Package messaging holds messages and what people do with them: threads,
-// mentions, reactions, pins, saved messages and drafts.
 package messaging
 
 import (
@@ -17,19 +15,14 @@ import (
 	"app/services/files"
 )
 
-// Post is a message as its author writes it.
 type Post struct {
-	Body     string
-	ParentID *int64
-	// ReplyToID quotes a message of the same conversation.
-	ReplyToID *int64
-	// ClientID makes sending idempotent: the same one twice is one message.
-	ClientID *string
-	// AttachmentIDs are the actor's uploads in the conversation the message takes.
+	Body          string
+	ParentID      *int64
+	ReplyToID     *int64
+	ClientID      *string
 	AttachmentIDs []int64
 }
 
-// Send posts in conversation convID, or in the thread of p.ParentID.
 func Send(ctx context.Context, actor *models.Actor, convID int64, p Post) (*models.Message, error) {
 	conv, err := conversations.Member(ctx, actor, convID)
 	if err != nil {
@@ -83,7 +76,6 @@ func Send(ctx context.Context, actor *models.Actor, convID int64, p Post) (*mode
 	return &msg, err
 }
 
-// Edit changes the body of one of the actor's messages.
 func Edit(ctx context.Context, actor *models.Actor, id int64, body string) error {
 	msg, conv, err := ownMessage(ctx, actor, id)
 	if err != nil {
@@ -105,8 +97,6 @@ func Edit(ctx context.Context, actor *models.Actor, id int64, body string) error
 	})
 }
 
-// Delete takes one of the actor's messages away for everyone, with the
-// replies of its thread.
 func Delete(ctx context.Context, actor *models.Actor, id int64) error {
 	msg, _, err := ownMessage(ctx, actor, id)
 	if err != nil {
@@ -127,7 +117,6 @@ func Delete(ctx context.Context, actor *models.Actor, id int64) error {
 	return changed(ctx, msg, events.MessageDeleted)
 }
 
-// React adds the actor's emoji to a message, or takes it back.
 func React(ctx context.Context, actor *models.Actor, id int64, emoji string) error {
 	msg, conv, err := Visible(ctx, actor, id)
 	if err != nil {
@@ -157,7 +146,6 @@ func React(ctx context.Context, actor *models.Actor, id int64, emoji string) err
 	return changed(ctx, msg, events.MessageReacted)
 }
 
-// Pin pins a message to its conversation, or unpins it.
 func Pin(ctx context.Context, actor *models.Actor, id int64, pinned bool) error {
 	msg, conv, err := Visible(ctx, actor, id)
 	if err != nil {
@@ -180,7 +168,6 @@ func Pin(ctx context.Context, actor *models.Actor, id int64, pinned bool) error 
 	return changed(ctx, msg, events.MessagePinned)
 }
 
-// Save keeps a message in the actor's saved items, or takes it out.
 func Save(ctx context.Context, actor *models.Actor, id int64, saved bool) error {
 	msg, _, err := Visible(ctx, actor, id)
 	if err != nil {
@@ -197,8 +184,6 @@ func Save(ctx context.Context, actor *models.Actor, id int64, saved bool) error 
 	return err
 }
 
-// Visible returns message id and its conversation when the actor is in it;
-// anything else is not found.
 func Visible(ctx context.Context, actor *models.Actor, id int64) (*models.Message, *models.Conversation, error) {
 	msg, err := model.Query[models.Message]().WhereNull("deleted_at").Find(ctx, id)
 	if err != nil {

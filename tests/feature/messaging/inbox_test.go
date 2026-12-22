@@ -11,7 +11,6 @@ import (
 	"app/tests"
 )
 
-// inbox is the texts of the mentions Carla's inbox marks as new, and the number on its badge.
 func (r room) inbox(t *testing.T, path string) (fresh []string, badge int) {
 	t.Helper()
 	page := r.client.ActingAs(&r.carla).Get(path).AssertOK()
@@ -43,10 +42,8 @@ func TestTheMentionsInboxReachesEveryWorkspace(t *testing.T) {
 		AssertProp("items.1.workspace", "atlas").AssertProp("items.1.new", true)
 	page.AssertProp("workspaces.0.unread", float64(1)).AssertProp("workspaces.1.unread", float64(1))
 
-	// Reading the channel reads its mention.
 	r.client.ActingAs(&r.carla).Get(r.convPath()).AssertProp("newMentions", float64(1)).AssertProp("workspaces.0.unread", float64(0))
 
-	// Whoever leaves a workspace stops seeing it.
 	if _, err := db.Table("workspace_members").WhereEq("workspace_id", lume.ID).WhereEq("user_id", r.carla.ID).
 		Update(r.client.Context(), db.Values{"removed_at": db.Raw("now()")}); err != nil {
 		t.Fatal(err)
@@ -80,7 +77,6 @@ func TestMarkingMentionsReadSparesTheOnesAfter(t *testing.T) {
 	if fresh, badge := r.inbox(t, "/w/atlas/activity"); len(fresh) != 1 || badge != 1 {
 		t.Errorf("new = %v, badge = %d", fresh, badge)
 	}
-	// The channel itself stays unread.
 	r.client.ActingAs(&r.carla).Get("/w/atlas/activity").AssertProp("workspaces.0.unread", float64(2))
 }
 

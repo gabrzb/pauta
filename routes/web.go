@@ -92,7 +92,6 @@ func Web(route *routing.Router, cfg *config.Config) {
 
 	route.Get("/logo/{file}", logos.Show)
 
-	// Open to a logged-in user too, who keeps their session after the reset.
 	route.Inertia("/forgot-password", "Auth/Forgot").WithHead(head.Head{Title: "Recuperar senha"})
 	route.Post("/forgot-password", passwords.Store).Middleware(middleware.ThrottlePerMinute(5).WithBucket("forgot-password"))
 	route.Get("/reset-password/{token}", passwords.Edit).Name("password.reset").WithHead(head.Head{Title: "Escolha uma nova senha"})
@@ -106,7 +105,6 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Inertia("/join", "Workspaces/Join").WithHead(head.Head{Title: "Entrar em outro workspace"})
 		route.Post("/invite/{code}", memberships.Store).Middleware(middleware.ThrottlePerMinute(30).WithBucket("invite"))
 
-		// The account's own second step, the same in every workspace.
 		route.Prefix("/security").Group(func(route *routing.Router) {
 			route.Put("/email", emailconfirmations.Update)
 			route.Post("/authenticator", authenticators.Store)

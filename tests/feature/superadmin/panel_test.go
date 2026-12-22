@@ -62,7 +62,6 @@ func TestTheHistoryTellsAndFiltersAdministrativeActions(t *testing.T) {
 	bruno, member := tests.Member(t, client, ws, models.RoleMember)
 	root := client.Create(factories.User, func(u *models.User) { u.Name = "Equipe"; u.Email = "equipe@pauta.app" })
 	client.Command("superadmin equipe@pauta.app").AssertSuccessful()
-	// Granting it again changes nothing, so it isn't told twice.
 	client.Command("superadmin equipe@pauta.app").AssertSuccessful()
 	client.Travel(48 * time.Hour)
 	if err := access.Audit(client.Context(), &models.Actor{UserID: owner.ID, WorkspaceID: ws.ID}, "member.blocked", "workspace_member", member.ID, nil); err != nil {
@@ -165,7 +164,6 @@ func TestTheTablesExportEveryRowTheFiltersMatch(t *testing.T) {
 	if lines := strings.Count(sheet.Body, "\n"); lines != 22 {
 		t.Errorf("want the header and 21 workspaces, got %d lines", lines)
 	}
-	// Excel would run a name that starts with "=".
 	if !strings.HasPrefix(sheet.Body, "\ufeffWorkspace;Situação;") || !strings.Contains(sheet.Body, "\n'=Filial 00;Ativo;;chefe@filial.com.br;") {
 		t.Errorf("unexpected sheet:\n%s", sheet.Body)
 	}

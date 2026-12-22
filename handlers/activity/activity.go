@@ -1,5 +1,3 @@
-// Package activity is the Atividade page: mentions and replies to the
-// person's threads, in every workspace of theirs.
 package activity
 
 import (

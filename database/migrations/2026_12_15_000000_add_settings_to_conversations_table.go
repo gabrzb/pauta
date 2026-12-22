@@ -16,7 +16,6 @@ func addSettingsToConversationsTable(ctx context.Context) error {
 	}
 
 	return schema.Alter(ctx, "conversation_members", func(table *schema.Blueprint) {
-		// No foreign key: a deleted message shouldn't move what the member has read.
 		table.ForeignID("last_read_message_id").Nullable()
 		table.Boolean("muted").Default(false)
 	})

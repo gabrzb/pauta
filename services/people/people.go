@@ -1,5 +1,3 @@
-// Package people holds the workspace's members, as the admin manages them,
-// and each person's own profile.
 package people
 
 import (
@@ -20,7 +18,6 @@ import (
 	"app/services/identity"
 )
 
-// Member is a row of the admin's member list.
 type Member struct {
 	ID         int64       `json:"id"`
 	UserID     int64       `json:"user_id"`
@@ -29,11 +26,9 @@ type Member struct {
 	Role       models.Role `json:"role"`
 	Title      string      `json:"title"`
 	LastSeenAt *time.Time  `json:"last_seen_at"`
-	// shortcut: always 0 until messages exist (Task 7), then count each member's messages.
-	Messages int `json:"messages"`
+	Messages   int         `json:"messages"`
 }
 
-// Profile is what a person shows the workspace about themselves.
 type Profile struct {
 	Name       string  `json:"name"`
 	Email      string  `json:"email"`
@@ -43,7 +38,6 @@ type Profile struct {
 	Avatar     string  `json:"avatar"`
 }
 
-// List returns the workspace's members, by name.
 func List(ctx context.Context, actor *models.Actor) ([]Member, error) {
 	if err := auth.AuthorizeFor(ctx, actor, policies.Administer()); err != nil {
 		return nil, err
@@ -59,7 +53,6 @@ func List(ctx context.Context, actor *models.Actor) ([]Member, error) {
 		Get[Member](ctx)
 }
 
-// RoleCounts counts the workspace's members with each role.
 func RoleCounts(ctx context.Context, actor *models.Actor) (map[models.Role]int, error) {
 	if err := auth.AuthorizeFor(ctx, actor, policies.Administer()); err != nil {
 		return nil, err
@@ -83,8 +76,6 @@ func RoleCounts(ctx context.Context, actor *models.Actor) (map[models.Role]int, 
 	return counts, nil
 }
 
-// Find returns the member id names in the actor's workspace, and their user.
-// A member of another workspace, or a removed one, is not found.
 func Find(ctx context.Context, actor *models.Actor, id int64) (*models.WorkspaceMember, *models.User, error) {
 	member, err := models.ActiveMembers().WhereEq("workspace_id", actor.WorkspaceID).Find(ctx, id)
 	if err != nil {
@@ -98,7 +89,6 @@ func Find(ctx context.Context, actor *models.Actor, id int64) (*models.Workspace
 	return &member, &user, nil
 }
 
-// ChangeRole gives member id the role, and returns who they are.
 func ChangeRole(ctx context.Context, actor *models.Actor, id int64, role models.Role) (*models.User, error) {
 	return db.TransactionValue(ctx, func(ctx context.Context) (*models.User, error) {
 		member, user, err := Find(ctx, actor, id)
@@ -123,8 +113,6 @@ func ChangeRole(ctx context.Context, actor *models.Actor, id int64, role models.
 	})
 }
 
-// Remove takes member id out of the workspace and its groups and ends their sessions. Their
-// messages stay, under their name; coming back takes a new invite.
 func Remove(ctx context.Context, actor *models.Actor, id int64) (*models.User, error) {
 	return db.TransactionValue(ctx, func(ctx context.Context) (*models.User, error) {
 		member, user, err := Find(ctx, actor, id)
@@ -154,7 +142,6 @@ func Remove(ctx context.Context, actor *models.Actor, id int64) (*models.User, e
 	})
 }
 
-// ProfileOf returns the actor's own profile in their workspace.
 func ProfileOf(ctx context.Context, actor *models.Actor) (Profile, error) {
 	profile, err := db.Table("workspace_members").
 		Join("users", "users.id", "=", "workspace_members.user_id").
@@ -167,8 +154,6 @@ func ProfileOf(ctx context.Context, actor *models.Actor) (Profile, error) {
 	return profile, err
 }
 
-// UpdateProfile saves the actor's name, and their title and status in the
-// workspace. The e-mail is the administration's to set.
 func UpdateProfile(ctx context.Context, actor *models.Actor, name, title, status string) error {
 	return db.Transaction(ctx, func(ctx context.Context) error {
 		if _, err := model.Query[models.User]().WhereEq("id", actor.UserID).Update(ctx, db.Values{"name": name}); err != nil {

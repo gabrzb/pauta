@@ -1,5 +1,3 @@
-// Package workspaces is the superadmin's page: every workspace, who runs it,
-// and the form that creates one.
 package workspaces
 
 import (

@@ -1,4 +1,3 @@
-// Package search answers the Ctrl K dialog with JSON.
 package search
 
 import (
@@ -21,8 +20,6 @@ var (
 	types = map[string]bool{"": true, "mensagens": true, "arquivos": true, "canais": true, "pessoas": true}
 )
 
-// Index searches what the actor may see. A filter it doesn't know is
-// dropped, never passed on to the query.
 func Index(r *web.Request) *web.Response {
 	var p Params
 	if err := r.QueryInto(&p); err != nil {

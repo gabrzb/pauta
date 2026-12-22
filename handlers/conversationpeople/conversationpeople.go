@@ -1,4 +1,3 @@
-// Package conversationpeople lets someone in a channel add other people to it.
 package conversationpeople
 
 import (

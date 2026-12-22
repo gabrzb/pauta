@@ -70,7 +70,6 @@ import {
 
 export const fast = { duration: 0.18, ease: [0.2, 0, 0, 1] as const };
 
-// The design's earthy tones, one per person, kept by their id.
 const AVATAR_COLORS = ['#9B6B4E', '#4E6580', '#6E5A88', '#5F6F5E', '#7A5A5E', '#7A6A4A', '#4F6B64', '#8A5A6E'];
 const avatarColor = (id: string) => AVATAR_COLORS[(Number(id) || id.length) % AVATAR_COLORS.length];
 
@@ -83,7 +82,6 @@ export function Avatar({
     user: Pick<User, 'id' | 'initials' | 'avatar'> & Partial<User>;
     size?: number;
     className?: string;
-    /** The person's workspace, when it isn't the open one. */
     ws?: string;
 }) {
     const open = usePage().url.match(/^\/w\/([^/?#]+)/)?.[1];
@@ -130,7 +128,6 @@ export function PresenceDot({ presence, className }: { presence: User['presence'
     );
 }
 
-// The message the conversation's composer answers, shared by the rows that start a reply and the composer.
 let replying: Message | null = null;
 const replyListeners = new Set<() => void>();
 export function setReplying(m: Message | null) {
@@ -144,7 +141,6 @@ export const useReplying = () =>
         () => replying,
     );
 
-/** The quoted start of the message a reply answers; a click takes the reader to it. */
 export function Quote({ q, onClose }: { q: NonNullable<Message['replyTo']>; onClose?: () => void }) {
     const s = useWorkspace();
     const who = s.user(q.userId).name;
@@ -179,7 +175,6 @@ export function dayLabel(ts: string) {
     if (diff === 1) return 'Ontem';
     return d.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
 }
-/** "hoje", "ontem", "seg" in the last days and "12 dez" before. */
 export function shortDay(ts: string) {
     const label = dayLabel(ts);
     if (label === 'Hoje' || label === 'Ontem') return label.toLowerCase();
@@ -188,11 +183,9 @@ export function shortDay(ts: string) {
         .toLocaleDateString('pt-BR', recent ? { weekday: 'short' } : { day: 'numeric', month: 'short' })
         .replace(/ de |\./g, (x) => (x === '.' ? '' : ' '));
 }
-/** The text without its light formatting, for previews. */
 export const plain = (text: string) => text.replace(/[`*_~]/g, '').trim();
 export const when = (ts: string) => `${dayLabel(ts).toLowerCase()} ${hhmm(ts)}`;
 
-/* Light formatting: **bold**, _italic_, ~strike~, `code`, ```block```, @Name, links. */
 function inline(text: string, users: User[], meName: string, handles: string[]): ReactNode[] {
     const names = users.map((u) => u.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
     const groups = ['canal', ...handles].join('|');
@@ -258,7 +251,6 @@ export function RichText({ text }: { text: string }) {
     );
 }
 
-/** The cards of the messages m links to, and its text without those links. */
 function linkedIn(m: Message) {
     const cards: { id: string; path: string; channel: string; text: string }[] = [];
     const text = m.text.replace(/https?:\/\/\S+#m-(\d+)/g, (url, id: string) => {
@@ -271,7 +263,6 @@ function linkedIn(m: Message) {
 }
 
 export const fileIcon = { pdf: FileText, imagem: Image, planilha: FileSpreadsheet, texto: FileText };
-/** `sending` while the message isn't on the server yet: there's nothing to download. */
 function ImageViewer({ a, m, onClose }: { a: Attachment; m: Message; onClose: () => void }) {
     const s = useWorkspace();
     const [zoom, setZoom] = useState(1);
@@ -393,7 +384,6 @@ export function AttachmentCard({ a, sending, m }: { a: Attachment; sending?: boo
         return (
             <figure className="mt-1.5 w-fit max-w-full sm:max-w-md">
                 {open && m && <ImageViewer a={a} m={m} onClose={() => setOpen(false)} />}
-                {/* The server checks access and sends the browser on to the bucket. */}
                 <a
                     href={`/w/${ws}/files/${a.id}`}
                     target="_blank"
@@ -430,7 +420,6 @@ export function AttachmentCard({ a, sending, m }: { a: Attachment; sending?: boo
                     {a.kind.toUpperCase()} · {formatSize(a.size)}
                 </span>
             </span>
-            {/* A plain link: the server checks access and sends the browser on to the bucket. */}
             {!sending && (
                 <Button
                     variant="ghost"
@@ -754,17 +743,7 @@ export function MessageRow({ m, compact, inThread }: { m: Message; compact?: boo
     );
 }
 
-/** List with day dividers, grouping consecutive messages by the same author (up to 5 min). */
-export function MessageList({
-    list,
-    inThread,
-    unread = 0,
-}: {
-    list: Message[];
-    inThread?: boolean;
-    /** The first message that was unread on opening, which the "Novas mensagens" line comes before. */
-    unread?: number;
-}) {
+export function MessageList({ list, inThread, unread = 0 }: { list: Message[]; inThread?: boolean; unread?: number }) {
     const firstNew = unread ? list.find((m) => Number(m.id) >= unread)?.id : undefined;
     return (
         <AnimatePresence initial={false}>
@@ -807,12 +786,10 @@ export function MessageList({
     );
 }
 
-/* Composer with a formatting bar, mentions and attachments. */
 const wrapWith = (el: HTMLTextAreaElement, a: string, b = a) => {
     const { selectionStart: s, selectionEnd: e, value } = el;
     return { value: value.slice(0, s) + a + value.slice(s, e) + b + value.slice(e), cursor: e + a.length };
 };
-/** A file on its way: the ID arrives once the bucket has it. */
 type Pending = Attachment & { key: string; progress: number };
 
 const kindOf = (f: File): Attachment['kind'] =>
@@ -835,7 +812,6 @@ export function Composer({
     autoFocus,
     compact,
 }: {
-    /** Where attachments go; without it the composer takes none (as when editing). */
     convId?: string;
     draftKey?: string;
     initial?: string;

@@ -1,5 +1,3 @@
-// Package search is the Ctrl K search: messages, files, channels and people
-// the actor may see, and nothing else.
 package search
 
 import (
@@ -15,9 +13,6 @@ import (
 	"app/services/conversations"
 )
 
-// Filters narrow a search. From and In are IDs (0 for any); Since is
-// "hoje", "7d" or "30d" ("" for any date); Type is "mensagens", "arquivos",
-// "canais" or "pessoas" ("" for all).
 type Filters struct {
 	Q     string
 	From  int64
@@ -62,9 +57,6 @@ type Results struct {
 	People   []Person  `json:"pessoas"`
 }
 
-// Search finds what matches f among what the actor may read: messages and
-// files of the conversations they are in (archived ones too), the channels
-// they could open, and the people they could find.
 func Search(ctx context.Context, actor *models.Actor, f Filters) (*Results, error) {
 	f.Q = strings.TrimSpace(f.Q)
 	res := &Results{Messages: []Message{}, Files: []File{}, Channels: []Channel{}, People: []Person{}}
@@ -98,7 +90,6 @@ func wants(f Filters, kind string) bool {
 	return f.Type == "" || f.Type == kind
 }
 
-// readable is the conversations whose messages the actor reads: theirs.
 func readable(actor *models.Actor) *db.Query {
 	return db.Table("conversation_members").Select("conversation_members.conversation_id").
 		Join("conversations", "conversations.id", "=", "conversation_members.conversation_id").
@@ -135,7 +126,6 @@ func messages(ctx context.Context, actor *models.Actor, f Filters) ([]Message, e
 	return list, err
 }
 
-// DMMatch is the newest message of a DM that matches a search.
 type DMMatch struct {
 	ID       string    `json:"id"`
 	ConvID   string    `json:"convId"`
@@ -144,7 +134,6 @@ type DMMatch struct {
 	TS       time.Time `json:"ts"`
 }
 
-// DMs finds term in the DMs userID is in, in every workspace they may use.
 func DMs(ctx context.Context, userID int64, term string) ([]DMMatch, error) {
 	list := []DMMatch{}
 	if term = strings.TrimSpace(term); term == "" {
@@ -200,7 +189,6 @@ func files(ctx context.Context, actor *models.Actor, f Filters) ([]File, error) 
 	return list, err
 }
 
-// narrow applies the person, place and date filters to table's rows.
 func narrow(ctx context.Context, q *db.Query, table, author string, f Filters) *db.Query {
 	if f.From != 0 {
 		q = q.WhereEq(author, f.From)
@@ -211,7 +199,6 @@ func narrow(ctx context.Context, q *db.Query, table, author string, f Filters) *
 	now := date.Now(ctx)
 	switch f.Since {
 	case "hoje":
-		// shortcut: "today" is the server's day; the person's time zone arrives with the preferences (Task 14).
 		q = q.WhereGe(table+".created_at", time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location()))
 	case "7d":
 		q = q.WhereGe(table+".created_at", now.Add(-7*24*time.Hour))
@@ -222,7 +209,6 @@ func narrow(ctx context.Context, q *db.Query, table, author string, f Filters) *
 	return q
 }
 
-// channels are the actor's own, and the public ones when they may browse.
 func channels(ctx context.Context, actor *models.Actor, term string) ([]Channel, error) {
 	type row struct {
 		ID         int64
@@ -256,8 +242,6 @@ func channels(ctx context.Context, actor *models.Actor, term string) ([]Channel,
 	return list, err
 }
 
-// people are the workspace's members with the directory permission, and
-// otherwise those who share a conversation with the actor.
 func people(ctx context.Context, actor *models.Actor, term string) ([]Person, error) {
 	type row struct {
 		UserID int64
@@ -284,7 +268,6 @@ func people(ctx context.Context, actor *models.Actor, term string) ([]Person, er
 	return list, err
 }
 
-// escapeLike makes the % and _ a person types match themselves.
 func escapeLike(s string) string {
 	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s)
 }

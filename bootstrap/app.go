@@ -41,7 +41,6 @@ func Options() laravel.Options {
 				cfg.Session.Secure = config.SecureAlways
 			}
 
-			// No file has a public URL: every download goes through a permission check and a temporary URL.
 			delete(cfg.Filesystems.Disks, "public")
 		},
 		Middleware: func(m *laravel.Middleware, cfg *config.Config) {

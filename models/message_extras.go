@@ -2,7 +2,6 @@ package models
 
 import "time"
 
-// MentionKind is whom a mention reaches: a person, a group or the whole channel.
 type MentionKind string
 
 const (

@@ -26,12 +26,11 @@ func TestAccessCodesCantBeGuessedOverAndOver(t *testing.T) {
 	for i := range 10 {
 		path := "/login/code"
 		if i%2 == 0 {
-			path = "/login/code/preview" // previews count too
+			path = "/login/code/preview"
 		}
 		guesser.PostJSON(path, map[string]string{"code": fmt.Sprintf("AT-ZZZ%02d", i)}).AssertInvalidMessage("code", codelogins.InvalidMessage)
 	}
 
-	// The right code, from the same IP, is refused until the wait is over.
 	guesser.PostJSON("/login/code", map[string]string{"code": code}).AssertInvalid("code").AssertGuest()
 	client.AssertDatabaseHas("access_codes", db.Values{"used_at": nil})
 }
@@ -43,7 +42,6 @@ func TestABlockedOrRemovedEmployeesCodeLetsNobodyIn(t *testing.T) {
 	codes := tests.Employees(t, client, mailtest.New(client), &ana, "atlas", 0,
 		people.NewEmployee{Name: "Diego Martins", EmployeeNumber: "19554", Email: "diego@gmail.com"},
 		people.NewEmployee{Name: "Sandro Reis", EmployeeNumber: "20120", Email: "sandro@gmail.com"})
-	// Set straight in the table, so the codes stay pending: the login itself has to check.
 	if _, err := model.Query[models.WorkspaceMember]().WhereEq("workspace_id", ws.ID).WhereEq("employee_number", "19554").
 		Update(client.Context(), db.Values{"access_state": models.AccessBlocked}); err != nil {
 		t.Fatal(err)
@@ -81,7 +79,6 @@ func TestABlockedEmployeeLosesTheirChannelsAtOnce(t *testing.T) {
 
 	subscribe(client, &diego, fmt.Sprintf("private-conversations.%d", rota.ID)).AssertForbidden()
 	subscribe(client, &diego, "presence-workspaces.atlas").AssertForbidden()
-	// Even a session that somehow outlived the block finds no workspace.
 	client.ActingAs(&diego).Get("/w/atlas").AssertNotFound()
 }
 
@@ -111,7 +108,6 @@ func TestEmployeeActionsStayInTheAdminsWorkspace(t *testing.T) {
 		admin.Post(path+"/block", nil).AssertNotFound()
 		admin.Delete(path + "/block").AssertNotFound()
 	}
-	// A group of another workspace isn't the admin's to fill.
 	feira, err := model.Query[models.Workspace]().WhereEq("slug", "feira").First(client.Context())
 	if err != nil {
 		t.Fatal(err)

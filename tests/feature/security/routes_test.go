@@ -96,7 +96,6 @@ func TestPostsWithoutACSRFTokenAreRejected(t *testing.T) {
 				continue
 			}
 			req := request(t, method, r.URI)
-			// A cross-site browser request: no token, and Sec-Fetch-Site says it came from elsewhere.
 			req.Header.Set("Sec-Fetch-Site", "cross-site")
 
 			res := client.ActingAs(&user).WithoutRedirects().Do(req)
@@ -107,7 +106,6 @@ func TestPostsWithoutACSRFTokenAreRejected(t *testing.T) {
 		}
 	}
 
-	// The real logout form still works from the application's own pages.
 	client.ActingAs(&user).Post("/logout", url.Values{}).AssertOK().AssertGuest()
 }
 
@@ -149,8 +147,6 @@ func request(t *testing.T, method, uri string) *http.Request {
 	return req
 }
 
-// signedOnly reports whether the route is a framework disk mount, which runs
-// outside the web group and accepts writes only through signed upload URLs.
 func signedOnly(uri string) bool {
 	return strings.HasPrefix(uri, "/storage/")
 }

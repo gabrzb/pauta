@@ -1,4 +1,3 @@
-// Package dmsearches finds a text in the DMs of every workspace of a person.
 package dmsearches
 
 import (

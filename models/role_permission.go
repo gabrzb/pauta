@@ -1,7 +1,5 @@
 package models
 
-// Permission is one of the switches an admin may flip for the member, guest
-// and "Só mensagens" roles. Sending messages is always allowed.
 type Permission string
 
 const (
@@ -20,8 +18,6 @@ var Permissions = []Permission{
 	PermBrowseChannels, PermCreateChannels, PermPinAndChannelMention, PermDirectory,
 }
 
-// ConfigurableRoles are the roles whose permissions an admin sets; owners and
-// admins may do everything.
 var ConfigurableRoles = []Role{RoleMessagesOnly, RoleMember, RoleGuest}
 
 type RolePermission struct {

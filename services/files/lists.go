@@ -10,7 +10,6 @@ import (
 	"app/models"
 )
 
-// File is an attachment as a message shows it.
 type File struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
@@ -18,7 +17,6 @@ type File struct {
 	Kind string `json:"kind"`
 }
 
-// Shared is a file as the Arquivos page lists it, with where it was sent.
 type Shared struct {
 	File
 	UserID string    `json:"userId"`
@@ -41,7 +39,6 @@ func (r row) file() File {
 	return File{ID: strconv.FormatInt(r.ID, 10), Name: r.Name, Size: r.Size, Kind: Kind(r.Mime)}
 }
 
-// ForMessages returns the files of messages ids, by message.
 func ForMessages(ctx context.Context, ids []int64) (map[int64][]File, error) {
 	rows, err := db.Table("attachments").WhereIn("message_id", ids).WhereEq("status", models.AttachmentReady).
 		OrderBy("id").Get[row](ctx)
@@ -56,14 +53,10 @@ func ForMessages(ctx context.Context, ids []int64) (map[int64][]File, error) {
 	return byMessage, nil
 }
 
-// SharedWith returns the newest 500 files sent in the conversations the
-// actor is in.
 func SharedWith(ctx context.Context, actor *models.Actor) ([]Shared, error) {
 	return shared(ctx, actor, func(q *db.Query) *db.Query { return q.Limit(500) })
 }
 
-// InConversation returns the newest 5 files sent in conversation convID, none
-// when the actor isn't in it.
 func InConversation(ctx context.Context, actor *models.Actor, convID int64) ([]Shared, error) {
 	return shared(ctx, actor, func(q *db.Query) *db.Query {
 		return q.WhereEq("attachments.conversation_id", convID).Limit(5)

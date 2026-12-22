@@ -66,7 +66,6 @@ function Thread({ id, onClose }: { id: string; onClose: () => void }) {
                         convId={root.convId}
                         draftKey={`thread:${id}`}
                         placeholder="Responder…"
-                        // The files go with the reply only: an upload belongs to one message.
                         onSubmit={(t, f) => (
                             act.send(root.convId, t, id, f),
                             alsoSend && t && act.send(root.convId, t, undefined)
@@ -143,7 +142,6 @@ function Profile({ id, onClose }: { id: string; onClose: () => void }) {
     );
 }
 
-/** What a DM adds to the profile of the person in it. */
 function InThisDm({ person }: { person: string }) {
     const s = useWorkspace();
     const { common = [], files = [] } = usePage<{ common?: string[]; files?: (Attachment & { ts: string })[] }>().props;
@@ -183,7 +181,6 @@ function InThisDm({ person }: { person: string }) {
                             const Icon = fileIcon[f.kind];
                             return (
                                 <li key={f.id}>
-                                    {/* A plain link: the server checks access and sends the browser on to the bucket. */}
                                     <a
                                         href={`/w/${s.ws}/files/${f.id}`}
                                         target="_blank"
@@ -212,7 +209,6 @@ function InThisDm({ person }: { person: string }) {
     );
 }
 
-/** The pinned messages: the page sends them all, not only those among the loaded ones. */
 function Pinned({ id }: { id: string }) {
     const s = useWorkspace();
     const sent = usePage<{ pinned?: Message[] }>().props.pinned;

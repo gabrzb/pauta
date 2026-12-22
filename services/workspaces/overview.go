@@ -16,19 +16,15 @@ import (
 	"app/services/access"
 )
 
-// Row is a workspace as the superadmin sees it: who runs it, and nothing of
-// what is inside.
 type Row struct {
-	ID        int64     `json:"id"`
-	Name      string    `json:"name"`
-	Suspended bool      `json:"suspended"`
-	CreatedAt time.Time `json:"created_at"`
-	Admins    []string  `json:"admins"`
-	// PendingAdmins are the e-mails whose admin invite still works.
-	PendingAdmins []string `json:"pending_admins"`
+	ID            int64     `json:"id"`
+	Name          string    `json:"name"`
+	Suspended     bool      `json:"suspended"`
+	CreatedAt     time.Time `json:"created_at"`
+	Admins        []string  `json:"admins"`
+	PendingAdmins []string  `json:"pending_admins"`
 }
 
-// Status narrows the superadmin's list; any other value lists everything.
 type Status string
 
 const (
@@ -38,15 +34,11 @@ const (
 	StatusInvited   Status = "convite"
 )
 
-// OverviewFilters are what the superadmin looks for: Q is part of the name of
-// a workspace or administrator, or of an invited e-mail.
 type OverviewFilters struct {
 	Q      string `json:"q"`
 	Status Status `json:"status"`
 }
 
-// Overview lists a page of the workspaces that match filters, by name, for a
-// superadmin.
 func Overview(ctx context.Context, user *models.User, filters OverviewFilters, page pagination.Page) (*pagination.Paginator[Row], error) {
 	if err := auth.AuthorizeFor(ctx, user, policies.ManageWorkspaces()); err != nil {
 		return nil, err
@@ -63,7 +55,6 @@ func Overview(ctx context.Context, user *models.User, filters OverviewFilters, p
 	return list.Map(func(ws models.Workspace) Row { return rows[ws.ID] }), nil
 }
 
-// AllOverview is Overview without pages, for the export.
 func AllOverview(ctx context.Context, user *models.User, filters OverviewFilters) ([]Row, error) {
 	if err := auth.AuthorizeFor(ctx, user, policies.ManageWorkspaces()); err != nil {
 		return nil, err
@@ -111,7 +102,6 @@ func matching(ctx context.Context, filters OverviewFilters) *model.Builder[model
 	return query
 }
 
-// overviewRows adds who runs each workspace of list, by the workspace's ID.
 func overviewRows(ctx context.Context, list []models.Workspace) (map[int64]Row, error) {
 	ids := make([]int64, len(list))
 	for i, ws := range list {
@@ -154,7 +144,6 @@ func overviewRows(ctx context.Context, list []models.Workspace) (map[int64]Row, 
 	return rows, nil
 }
 
-// pendingAdminInvites queries the admin invites that still work.
 func pendingAdminInvites(ctx context.Context) *db.Query {
 	return db.Table("invites").WhereEq("role", models.RoleAdmin).WhereNull("accepted_at").
 		WhereGt("expires_at", date.Now(ctx))

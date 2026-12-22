@@ -1,5 +1,3 @@
-// Package logos changes the platform's logo and serves it to everyone: the
-// login page and the e-mails show it.
 package logos
 
 import (

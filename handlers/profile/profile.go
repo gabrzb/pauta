@@ -1,4 +1,3 @@
-// Package profile is the signed-in person's own profile in a workspace.
 package profile
 
 import (

@@ -73,7 +73,6 @@
     --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-/* Palette: wine #BE123C only for primary actions, selection, mentions and links; the rest in warm grays (stone). */
 :root {
     --background: #fafaf9;
     --foreground: #1c1917;
@@ -151,10 +150,6 @@
     --chart-5: #e7e5e4;
 }
 
-/*
- * The change of page (lib/transitions.ts): the menus stay still and the main area moves. "session" is a
- * change of place: logging in or out, or going to another workspace.
- */
 #conteudo {
     view-transition-name: page;
 }

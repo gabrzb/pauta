@@ -1,4 +1,3 @@
-// Package picture scales pictures.
 package picture
 
 import (
@@ -6,8 +5,6 @@ import (
 	"image/color"
 )
 
-// Scale draws the part of img inside from on w by h pixels, averaging the
-// source pixels each one covers.
 func Scale(img image.Image, from image.Rectangle, w, h int) image.Image {
 	dst := image.NewRGBA(image.Rect(0, 0, w, h))
 	for y := range h {

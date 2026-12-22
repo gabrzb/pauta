@@ -15,13 +15,11 @@ interface Line {
     actor: string;
     superadmin: boolean;
     description: string;
-    /** Empty for an action on the platform itself. */
     workspace: string;
 }
 
 interface Props {
     lines: Page<Line>;
-    /** `workspace` is 0 for all of them; the dates are days, as in 2026-12-31. */
     filters: { q: string; workspace: number; action: string; since: string; until: string };
     workspaces: { id: number; name: string }[];
     actions: { value: string; label: string }[];

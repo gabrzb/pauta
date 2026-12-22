@@ -1,4 +1,3 @@
-// Package auditlogs is the superadmin's "Histórico" page.
 package auditlogs
 
 import (
@@ -13,8 +12,6 @@ import (
 	"app/services/platform"
 )
 
-// Query is the page's address: Since and Until are days, as in 2026-12-31,
-// both included.
 type Query struct {
 	Q         string `json:"q"`
 	Workspace int64  `json:"workspace"`
@@ -47,8 +44,6 @@ func Index(r *web.Request) *web.Response {
 	})
 }
 
-// Filters reads the address. A filter it doesn't know is dropped, never
-// passed on to the query.
 func Filters(r *web.Request) (Query, platform.HistoryFilters, error) {
 	var query Query
 	if err := r.QueryInto(&query); err != nil {

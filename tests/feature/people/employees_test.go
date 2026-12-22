@@ -65,8 +65,6 @@ func (d depot) path(m models.WorkspaceMember, rest string) string {
 	return "/w/atlas/admin/employees/" + itoa(m.ID) + rest
 }
 
-// firstAccess spends code in a new browser and chooses a password, as an
-// employee without an account does, and returns that browser, logged in.
 func firstAccess(t *testing.T, client *laraveltest.Client, code string) *laraveltest.Client {
 	t.Helper()
 	phone := client.NewBrowser()
@@ -103,7 +101,6 @@ func TestAddingEmployeesEmailsEachTheirCode(t *testing.T) {
 	d.client.AssertDatabaseHas("conversation_members", db.Values{"conversation_id": d.rota.ID, "user_id": roberto.UserID})
 	d.client.AssertDatabaseMissing("access_codes", db.Values{"code_hash": codes[0]})
 
-	// The admin never sees a code: whoever reads it could take the account.
 	d.client.ActingAs(&d.owner).From("/w/atlas/admin/employees").PostJSON("/w/atlas/admin/employees", map[string]any{
 		"lines": []people.NewEmployee{{Name: "Sandro Reis", EmployeeNumber: "20120", Email: "sandro@gmail.com"}},
 	}).AssertFlash("success", "Código de acesso enviado para Sandro Reis").AssertFlashMissing("codes")
@@ -177,7 +174,6 @@ func TestTheFirstAccessSetsAPasswordAndThenTheEmployeeLogsInWithIt(t *testing.T)
 	code := d.add(t, people.NewEmployee{Name: "Roberto Nunes", EmployeeNumber: "20431", Email: "roberto@gmail.com"})[0]
 	roberto := d.member(t, "20431")
 
-	// Waiting for the code, the account doesn't reach the workspace.
 	user, err := model.Find[models.User](d.client.Context(), roberto.UserID)
 	if err != nil {
 		t.Fatal(err)
@@ -188,7 +184,6 @@ func TestTheFirstAccessSetsAPasswordAndThenTheEmployeeLogsInWithIt(t *testing.T)
 		AssertFlash("preview.workspace", "Atlas").AssertFlash("preview.group", "Motoristas Curitiba")
 	phone := d.client.NewBrowser()
 	phone.WithoutRedirects().PostJSON("/login/code", map[string]string{"code": code}).AssertRedirect("/login/code/password").AssertGuest()
-	// Without a password nobody is in yet.
 	phone.WithoutRedirects().Get("/w/atlas").AssertRedirect("/login")
 	phone.From("/login/code/password").PostJSON("/login/code/password", map[string]string{"password": "curta", "password_confirmation": "curta"}).
 		AssertInvalidMessage("password", "Use pelo menos 8 caracteres.")
@@ -201,10 +196,8 @@ func TestTheFirstAccessSetsAPasswordAndThenTheEmployeeLogsInWithIt(t *testing.T)
 	}
 	d.client.AssertDatabaseMissing("users", db.Values{"id": roberto.UserID, "email_verified_at": nil})
 
-	// From now on: e-mail and password, and the device that set it is trusted.
 	phone.From("/w/atlas").Post("/logout", nil)
 	phone.WithoutRedirects().Post("/login", url.Values{"email": {"roberto@gmail.com"}, "password": {"senha-forte-1"}}).AssertRedirect("/w/atlas")
-	// The code is spent.
 	d.client.NewBrowser().From("/login/code").PostJSON("/login/code", map[string]string{"code": code}).
 		AssertInvalidMessage("code", codelogins.InvalidMessage).AssertGuest()
 }
@@ -228,7 +221,6 @@ func TestAnExistingAccountJoinsWithItsOwnPassword(t *testing.T) {
 	code := d.add(t, people.NewEmployee{Name: "Outro Nome", EmployeeNumber: "20500", Email: carla.Email})[0]
 
 	d.client.AssertDatabaseHas("users", db.Values{"id": carla.ID, "name": carla.Name})
-	// Until Carla uses the code, the workspace isn't hers to see.
 	d.client.ActingAs(&carla).Get("/w/atlas").AssertNotFound()
 	phone := d.client.NewBrowser()
 	phone.WithoutRedirects().PostJSON("/login/code", map[string]string{"code": code}).AssertRedirect("/w/atlas")
@@ -271,7 +263,6 @@ func TestBlockingEndsTheSessionAtOnceAndUnblockingLetsTheEmployeeBack(t *testing
 	d.client.ActingAs(&d.owner).From("/w/atlas/admin/employees").Post(d.path(diego, "/block"), nil).AssertFlash("toast", "Diego Martins bloqueado")
 
 	phone.WithoutRedirects().Get("/w/atlas").AssertRedirect("/login")
-	// The password still works, but the workspace is closed to him.
 	phone.Post("/login", url.Values{"email": {"diego@gmail.com"}, "password": {"senha-forte-1"}})
 	phone.Get("/w/atlas").AssertNotFound()
 	d.client.ActingAs(&d.owner).Get("/w/atlas/admin/employees").AssertProp("employees.0.access_state", "bloqueado")

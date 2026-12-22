@@ -12,14 +12,9 @@ import (
 )
 
 const (
-	// LoginLockout is the window failures are counted in, and how long a key
-	// stays locked once it reaches its limit.
-	LoginLockout = 15 * time.Minute
-	// maxEmailFailures guards one account against password guessing.
+	LoginLockout     = 15 * time.Minute
 	maxEmailFailures = 5
-	// maxIPFailures guards against credential stuffing from one IP across
-	// many accounts, without locking an office whose people log in fine.
-	maxIPFailures = 20
+	maxIPFailures    = 20
 )
 
 // LoginThrottle counts failed logins by normalized e-mail and by IP. Each
@@ -29,8 +24,7 @@ const (
 type LoginThrottle struct {
 	keys     []throttleKey
 	reserved string
-	// left is the failures still allowed after this attempt, per key.
-	left []int
+	left     []int
 }
 
 type throttleKey struct {
@@ -38,14 +32,11 @@ type throttleKey struct {
 	max  int
 }
 
-// slot is one failed or in-flight login, in a key's window.
 type slot struct {
 	ID string `json:"id"`
-	At int64  `json:"at"` // Unix milliseconds
+	At int64  `json:"at"`
 }
 
-// ThrottleLogin returns the throttle for email (already trimmed and
-// lowercased) from ip.
 func ThrottleLogin(email, ip string) *LoginThrottle {
 	return &LoginThrottle{keys: []throttleKey{
 		{"login:email:" + email, maxEmailFailures},
@@ -53,10 +44,6 @@ func ThrottleLogin(email, ip string) *LoginThrottle {
 	}}
 }
 
-// Reserve takes a slot on both keys before the password is checked. It
-// returns how many failures are left before the lockout (the fewer of the two
-// keys), or how long the login is blocked (wait > 0), in which case nothing
-// stays reserved.
 func (t *LoginThrottle) Reserve(ctx context.Context) (left int, wait time.Duration, err error) {
 	for _, key := range t.keys {
 		until, locked, err := cache.Get[time.Time](ctx, "lock:"+key.name)
@@ -91,8 +78,6 @@ func (t *LoginThrottle) Reserve(ctx context.Context) (left int, wait time.Durati
 	return left, 0, nil
 }
 
-// Failed keeps the reserved slots as failures. A key that just ran out stays
-// locked for the full 15 minutes.
 func (t *LoginThrottle) Failed(ctx context.Context) error {
 	until := date.Now(ctx).Add(LoginLockout)
 	for i, key := range t.keys {
@@ -129,8 +114,6 @@ func (t *LoginThrottle) release(ctx context.Context, keys []throttleKey) error {
 	return nil
 }
 
-// reserve adds a slot to key's window unless it's full. It returns the
-// failures left after this one, or how long until a slot frees up.
 func reserve(ctx context.Context, key throttleKey, id string) (left int, wait time.Duration, err error) {
 	err = update(ctx, key.name, func(slots []slot) ([]slot, bool) {
 		if len(slots) >= key.max {
@@ -145,8 +128,6 @@ func reserve(ctx context.Context, key throttleKey, id string) (left int, wait ti
 	return left, max(wait, 0), err
 }
 
-// update changes key's window atomically: change gets the slots still inside
-// the window and returns the new ones, or false to leave the cache alone.
 func update(ctx context.Context, key string, change func([]slot) ([]slot, bool)) error {
 	for range 100 {
 		stored, found, err := cache.Get[[]slot](ctx, key)

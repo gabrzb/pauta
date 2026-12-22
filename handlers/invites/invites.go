@@ -55,7 +55,6 @@ func Show(r *web.Request) *web.Response {
 	return inertia.Render("Workspaces/Invite", inertia.Props{"invite": invite})
 }
 
-// Store e-mails an invite to each address, from the workspace's admin area.
 func Store(r *web.Request) *web.Response {
 	form, err := r.Validate[NewInvites]()
 	if err != nil {

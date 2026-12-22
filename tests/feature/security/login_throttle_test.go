@@ -35,7 +35,6 @@ func TestTheSixthLoginIsBlockedEvenWithTheRightPassword(t *testing.T) {
 
 	client.Post("/login", url.Values{"email": {user.Email}, "password": {"password"}}).AssertInvalidMessage("password", locked).AssertGuest()
 
-	// The bucket alone would give a try back after 3 minutes; the lock lasts 15.
 	client.Travel(14 * time.Minute)
 	client.Post("/login", url.Values{"email": {user.Email}, "password": {"password"}}).AssertInvalidMessage("password", "Muitas tentativas. Tente de novo em 1 min.")
 
@@ -48,8 +47,6 @@ func TestChangingTheIPOrTheEmailsCaseDoesntResetTheCounter(t *testing.T) {
 	mailtest.New(client)
 	user := client.Create(factories.User)
 
-	// Each try comes from a new IP and spells the e-mail differently: the
-	// e-mail counter still sees them all.
 	spellings := []string{user.Email, "  " + user.Email, strings.ToUpper(user.Email), " " + strings.ToUpper(user.Email) + " ", user.Email}
 	for i, email := range spellings {
 		client.NewBrowser().WithIP(fmt.Sprintf("10.0.0.%d", i+1)).Post("/login", url.Values{"email": {email}, "password": {"errada123"}})
@@ -76,8 +73,6 @@ func TestTwentyFailuresFromOneIPLockThatIP(t *testing.T) {
 		AssertRedirect("/verify")
 }
 
-// Successful logins give their slots back: an office behind one IP never
-// locks itself out.
 func TestSuccessfulLoginsFromOneIPNeverLock(t *testing.T) {
 	client := tests.New(t)
 	mailtest.New(client)
@@ -90,8 +85,6 @@ func TestSuccessfulLoginsFromOneIPNeverLock(t *testing.T) {
 	}
 }
 
-// gatedUsers holds every login at the password check until the test opens
-// the gate, so all requests of a burst are in flight at once.
 type gatedUsers struct {
 	auth.ModelUsers[models.User]
 	arrived *atomic.Int32
@@ -125,7 +118,6 @@ func TestAParallelBurstGetsNoMoreThanFiveChecks(t *testing.T) {
 			finished.Add(1)
 		})
 	}
-	// Every request is either held at the check or already refused.
 	deadline := time.Now().Add(5 * time.Second)
 	for arrived.Load()+finished.Load() < 10 && time.Now().Before(deadline) {
 		time.Sleep(time.Millisecond)
@@ -141,13 +133,10 @@ func TestAParallelBurstGetsNoMoreThanFiveChecks(t *testing.T) {
 		AssertInvalidMessage("password", locked).AssertGuest()
 }
 
-// An IP whose window is full refuses the login without spending a slot of
-// the e-mail it tried.
 func TestARefusedIPDoesntBurnAnEmailSlot(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
 
-	// 20 logins in flight from one IP fill its window without locking it.
 	for i := range 20 {
 		if _, wait, err := identity.ThrottleLogin(fmt.Sprintf("pessoa%d@empresa.com.br", i), "10.5.5.5").Reserve(ctx); err != nil || wait > 0 {
 			t.Fatalf("reservation %d: wait %v, err %v", i, wait, err)
@@ -157,7 +146,6 @@ func TestARefusedIPDoesntBurnAnEmailSlot(t *testing.T) {
 		t.Fatalf("the full IP let the login through: wait %v, err %v", wait, err)
 	}
 
-	// The e-mail still has all 5 slots, from another IP.
 	for i := range 5 {
 		left, wait, err := identity.ThrottleLogin("alvo@empresa.com.br", "10.6.6.6").Reserve(ctx)
 		if err != nil || wait > 0 || left != 4-i {

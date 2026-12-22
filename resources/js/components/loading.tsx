@@ -3,7 +3,6 @@ import { router, usePage } from '@inertiajs/react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 
-/** The page being loaded, once it takes long enough to notice; null again in the very render that shows it. */
 export function usePendingPath() {
     const { url } = usePage();
     const [pending, setPending] = useState<{ path: string; from: string } | null>(null);
@@ -19,7 +18,6 @@ export function usePendingPath() {
                 timer = setTimeout(() => setPending({ path, from: url }), 150);
             }),
             router.on('finish', ({ detail: { visit } }) => {
-                // An interrupted visit gave way to another, which has its own timer.
                 if (visit.async || visit.prefetch || visit.interrupted) return;
                 clearTimeout(timer);
                 setPending(null);
@@ -30,12 +28,10 @@ export function usePendingPath() {
     return pending?.from === url ? pending.path : null;
 }
 
-/** The pages that, on a phone, are the sidebar's list itself. */
 export const isListPath = (path: string) => /^\/w\/[^/]+(\/dms)?\/?$/.test(path);
 
 const WIDTHS = ['w-3/5', 'w-4/5', 'w-2/5', 'w-1/2', 'w-2/3'];
 
-/** Rows of a picture and two lines, as people, messages and mentions show. */
 export function RowsSkeleton({ rows = 5, className }: { rows?: number; className?: string }) {
     return (
         <div role="status" className={cn('space-y-4 p-3', className)}>
@@ -121,7 +117,6 @@ function shapeOf(path: string) {
     return path.startsWith('/w/') ? ListSkeleton : null;
 }
 
-/** Covers a layout's main area with the shape of the page on its way; the parent is `relative`. */
 export function PageLoading({ path }: { path: string | null }) {
     const Shape = path && shapeOf(path);
     if (!Shape) return null;

@@ -46,7 +46,6 @@ func TestAdministratorsConfirmEveryLogin(t *testing.T) {
 		browser := client.NewBrowser()
 		tests.LogIn(t, browser, emails, user)
 		browser.WithoutRedirects().Post("/logout", nil)
-		// The device is trusted by now, and still the password isn't enough.
 		browser.WithoutRedirects().Post("/login", login(user)).AssertRedirect("/verify").AssertGuest()
 	}
 
@@ -71,12 +70,10 @@ func TestLoggingInWithTheAuthenticator(t *testing.T) {
 	browser.Post("/verify", step("key", "AAAAA-AAAAA-AAAAA-AAAAA")).AssertInvalid("code").AssertGuest()
 	browser.WithoutRedirects().Post("/verify", step("authenticator", code)).AssertRedirect("/home").AssertAuthenticatedAs(&user)
 
-	// The same code doesn't open a second session.
 	other := client.NewBrowser()
 	other.WithoutRedirects().Post("/login", login(&user)).AssertRedirect("/verify")
 	other.Post("/verify", step("authenticator", code)).AssertInvalid("code").AssertGuest()
 
-	// Switching to e-mail sends the code at once.
 	other.From("/verify").Post("/verify/resend", nil).AssertFlash("resent", true).AssertProp("emailed", true)
 	other.WithoutRedirects().Post("/verify", step("email", tests.LastCode(t, emails))).AssertAuthenticatedAs(&user)
 }
@@ -131,7 +128,6 @@ func TestAMethodThatIsOffDoesntLogIn(t *testing.T) {
 	browser.Post("/verify", step("email", "123456")).AssertInvalid("code").AssertGuest()
 	emails.AssertNotSent[mails.Code]()
 
-	// One turned off halfway through a login no longer finishes it.
 	client.ActingAs(&user).Put("/security/email", url.Values{"enabled": {"1"}, "current_password": {"password"}}).AssertValid()
 	client.ActingAs(&user).DeleteJSON("/security/authenticator", map[string]string{"current_password": "password"}).AssertValid().AssertFlash("success", "Autenticador removido")
 	client.Travel(time.Minute)
@@ -166,7 +162,6 @@ func TestChangingTheMethodsAsksForThePassword(t *testing.T) {
 	settings.DeleteJSON("/security/key", wrong).AssertInvalidMessage("current_password", message)
 	client.AssertDatabaseHas("users", db.Values{"id": user.ID, "login_key_hash": nil, "totp_secret": nil, "two_factor_email": true})
 
-	// Someone who only uses Google has no password to type.
 	google := client.Create(factories.User, func(u *models.User) { u.Password = nil })
 	client.ActingAs(&google).From("/home").Post("/security/key", nil).AssertValid()
 }
@@ -203,7 +198,6 @@ func TestAnAccessCodeAloneDoesntReplaceTheMethodsOfAnAccountWithoutEmail(t *test
 		}
 		browser := client.NewBrowser().WithoutRedirects()
 		if i == 0 {
-			// With a password already set, the code goes straight to the step.
 			if err := model.Update(client.Context(), &user, db.Values{"password": *ana.Password}); err != nil {
 				t.Fatal(err)
 			}
@@ -246,7 +240,6 @@ func totp(t *testing.T, client *laraveltest.Client, secret string) string {
 	return code
 }
 
-// enableAuthenticator sets the authenticator up as the security page does, and returns its secret.
 func enableAuthenticator(t *testing.T, client *laraveltest.Client, user *models.User) string {
 	t.Helper()
 	browser := client.NewBrowser().ActingAs(user).From("/home")

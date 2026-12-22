@@ -12,16 +12,11 @@ import (
 	"app/models"
 )
 
-// WorkspaceUnread counts what a person hasn't read in a workspace, leaving out
-// what they muted.
 type WorkspaceUnread struct {
-	Unread int `json:"unread"`
-	// UnreadDMs is how much of Unread is in DMs.
+	Unread    int `json:"unread"`
 	UnreadDMs int `json:"unreadDms"`
 }
 
-// UnreadByWorkspace counts userID's unread messages in each workspace, as
-// unreadCounts does in each conversation.
 func UnreadByWorkspace(ctx context.Context, userID int64) (map[int64]WorkspaceUnread, error) {
 	rows, err := db.Table("conversation_members as cm").
 		Join("conversations as c", "c.id", "=", "cm.conversation_id").
@@ -43,7 +38,6 @@ func UnreadByWorkspace(ctx context.Context, userID int64) (map[int64]WorkspaceUn
 	return counts, err
 }
 
-// WorkspaceDMs is a person's DMs in one workspace, with the people in them.
 type WorkspaceDMs struct {
 	Workspace     string    `json:"workspace"`
 	Conversations []Summary `json:"conversations"`

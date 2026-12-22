@@ -1,4 +1,3 @@
-// Package conversationmembers lets a person join a public channel and leave one.
 package conversationmembers
 
 import (
@@ -36,8 +35,6 @@ func Destroy(r *web.Request) *web.Response {
 	return home(r)
 }
 
-// home is where someone lands after leaving a channel: #geral, or the
-// workspace's start page when they left #geral too.
 func home(r *web.Request) *web.Response {
 	general, err := workspaces.GeneralChannelID(r, security.CurrentActor(r).WorkspaceID)
 	if err != nil || general == 0 {

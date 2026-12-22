@@ -38,13 +38,11 @@ func newRoom(t *testing.T) room {
 	return room{client, emails, ws, owner, carla, conv}
 }
 
-// mention has the owner mention Carla in conv.
 func (r room) mention(conv models.Conversation, body string) {
 	path := fmt.Sprintf("/w/atlas/c/%d", conv.ID)
 	r.client.ActingAs(&r.owner).From(path).PostJSON(path+"/messages", map[string]any{"body": "@" + r.carla.Name + " " + body}).AssertOK()
 }
 
-// wantDigest saves Carla's preferences with the e-mail digest on, and quiet hours from–to in UTC.
 func (r room) wantDigest(from, to string) {
 	prefs := models.DefaultPreferences
 	prefs.Email, prefs.QuietFrom, prefs.QuietTo, prefs.Timezone = true, from, to, "UTC"
@@ -81,7 +79,6 @@ func TestPreferencesAreSavedAndPaintedBeforeTheScripts(t *testing.T) {
 	r.client.ActingAs(&carla).Get("/w/atlas").AssertOK().
 		AssertProp("prefs.theme", "escuro").AssertProp("prefs.enterSends", false).
 		AssertSee(`data-theme="escuro"`).AssertSee(`data-density="confortavel"`)
-	// They are Carla's only.
 	r.client.ActingAs(&r.owner).Get("/w/atlas").AssertProp("prefs.theme", "sistema")
 }
 
@@ -179,7 +176,6 @@ func TestTheDigestLeavesOutConversationsSheNoLongerSees(t *testing.T) {
 		t.Fatalf("want only #produto, got %+v", got)
 	}
 
-	// Removed from the workspace, she gets no digest at all.
 	r.mention(r.conv, "depois de sair")
 	if _, err := model.Query[models.WorkspaceMember]().WhereEq("user_id", r.carla.ID).
 		Update(r.client.Context(), db.Values{"removed_at": date.Now(r.client.Context())}); err != nil {

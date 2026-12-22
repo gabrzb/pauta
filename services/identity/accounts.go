@@ -19,12 +19,8 @@ import (
 	"app/services/platform"
 )
 
-// ErrSignUpClosed refuses a new account to someone without an invite.
 var ErrSignUpClosed = errors.New("O cadastro é só para quem tem convite. Abra o link do convite que você recebeu.")
 
-// Register creates an unverified account and sends its e-mail code. When the
-// e-mail already has an account, it changes nothing, e-mails the owner instead
-// and returns nil, so the sign-up form never reveals who has an account.
 func Register(ctx context.Context, name, email, password string) (*models.User, error) {
 	hashed, err := hash.Make(ctx, password)
 	if err != nil {
@@ -54,7 +50,6 @@ func Register(ctx context.Context, name, email, password string) (*models.User, 
 	})
 }
 
-// MarkEmailVerified records that the user proved they own their e-mail.
 func MarkEmailVerified(ctx context.Context, user *models.User) error {
 	if user.EmailVerifiedAt != nil {
 		return nil
@@ -63,10 +58,6 @@ func MarkEmailVerified(ctx context.Context, user *models.User) error {
 	return model.Update(ctx, user, db.Values{"email_verified_at": date.Now(ctx)})
 }
 
-// UserFromProfile finds or creates the account of someone who logged in with
-// a provider. It links an existing account only through an e-mail the provider
-// verified, and returns nil when there is none. Without mayCreate, someone
-// who has no account gets ErrSignUpClosed.
 func UserFromProfile(ctx context.Context, profile *social.Profile, mayCreate bool) (*models.User, error) {
 	linked, err := model.Query[models.User]().
 		Where("provider", "=", profile.Provider).Where("provider_id", "=", profile.ID).First(ctx)

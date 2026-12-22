@@ -14,15 +14,12 @@ import (
 	"app/services/workspaces"
 )
 
-// Channels authorizes the Reverb channels. Each check reads the database
-// afresh, so a removed member is refused on their next subscription.
 func Channels(channel *routing.Channels) {
 	channel.Private("conversations.{conversation}", conversation)
 	channel.Private("users.{user}", user)
 	channel.Presence("workspaces.{ws}", workspace)
 }
 
-// conversation lets in the members of the conversation, as its messages do.
 func conversation(r *web.Request, user *models.User) (bool, error) {
 	id, err := strconv.ParseInt(r.PathValue("conversation"), 10, 64)
 	if err != nil {
@@ -51,8 +48,6 @@ func user(r *web.Request, user *models.User) (bool, error) {
 	return r.PathValue("user") == strconv.FormatInt(user.ID, 10), nil
 }
 
-// workspace shows who is online to the workspace's active members, and
-// records that the member is around.
 func workspace(r *web.Request, user *models.User) (*broadcast.Member, error) {
 	_, member, err := workspaces.Membership(r, r.PathValue("ws"), user.ID)
 	if err != nil {

@@ -1,4 +1,3 @@
-// Package codepreviews shows where an AT-XXXXX code leads before it is spent.
 package codepreviews
 
 import (
@@ -10,8 +9,6 @@ import (
 	"app/services/workspaces"
 )
 
-// Store answers with the preview as flash. A POST keeps the code out of
-// URLs and logs; each preview counts as a try, like a login.
 func Store(r *web.Request) *web.Response {
 	form, err := r.Validate[codelogins.CodeLogin]()
 	if err != nil {

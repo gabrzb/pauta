@@ -16,20 +16,26 @@ test('DMs and mentions of two workspaces come together', async ({ page, browser 
     await expect(reader).toHaveURL(/\/w\/cooperativa-litoral\/c\/\d+$/);
     await reader.goto('/w/atlas-cargas/threads');
 
-    // Renata mentions Carla in a channel and writes to her, in the workspace Carla doesn't have open.
     await renata.reload();
     const composer = renata.getByPlaceholder(/^Mensagem/);
     await composer.fill('@Carla Mendes os contratos voltaram assinados?');
     await composer.press('Escape');
+    await renata.route('**/messages', async (route) => {
+        await new Promise((r) => setTimeout(r, 1500));
+        await route.continue();
+    });
     await composer.press('Enter');
     await renata.getByRole('button', { name: 'Nova mensagem', exact: true }).click();
-    await renata.getByRole('dialog').getByText('Carla Mendes').click();
+    const picked = renata.getByRole('dialog').getByText('Carla Mendes');
+    await expect(picked).toBeVisible();
+    await expect(renata.locator('[id^="m-local:"]')).toHaveCount(1);
+    await expect(renata.locator('[id^="m-local:"]')).toHaveCount(0);
+    await picked.click();
     await renata.getByRole('button', { name: 'Abrir conversa' }).click();
     const dm = renata.getByPlaceholder('Mensagem para Carla Mendes');
     await dm.fill('Preciso fechar o lote hoje');
     await dm.press('Enter');
 
-    // Without a reload: the rail counts the DM.
     const rail = reader.getByRole('navigation', { name: 'Workspaces' });
     await rail.getByRole('link', { name: 'Mensagens diretas, 1 não lidas' }).click();
     const list = reader.getByRole('navigation', { name: 'Mensagens diretas' });
@@ -47,7 +53,6 @@ test('DMs and mentions of two workspaces come together', async ({ page, browser 
     await reader.getByRole('searchbox').fill('xyz');
     await expect(list.getByText('Nada encontrado para “xyz”.')).toBeVisible();
 
-    // The inbox takes her to the mention, which reads it.
     await reader.getByRole('button', { name: 'Menções, 1 novas' }).click();
     await reader
         .getByRole('dialog')

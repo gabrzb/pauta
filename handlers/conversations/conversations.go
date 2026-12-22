@@ -1,5 +1,3 @@
-// Package conversations shows channels and DMs, creates channels and edits
-// their settings.
 package conversations
 
 import (
@@ -43,7 +41,6 @@ type ChannelSettings struct {
 }
 
 func (f *ChannelSettings) Rules(r *web.Request) (validation.Rules, error) {
-	// Update has already refused a bad ID.
 	id, _ := r.PathInt("id")
 
 	return validation.For(f,
@@ -53,7 +50,6 @@ func (f *ChannelSettings) Rules(r *web.Request) (validation.Rules, error) {
 	), nil
 }
 
-// channelName checks a channel name, unique in the workspace but for channel ignore.
 func channelName(r *web.Request, ignore int64) []validation.Rule {
 	return []validation.Rule{
 		rule.Required.Message("Letras minúsculas, números e hífen, de 2 a 40 caracteres."),
@@ -106,7 +102,6 @@ func Show(r *web.Request) *web.Response {
 		"messages": window.Messages, "older": window.Older, "newer": window.Newer,
 	}
 	if conv.Kind != models.KindChannel {
-		// A DM is shown beside the DMs of every workspace, but to an employee, who has only theirs.
 		if actor.Role != models.RoleMessagesOnly {
 			props["dms"] = func(ctx context.Context) ([]conversations.WorkspaceDMs, error) {
 				return conversations.AllDMs(ctx, actor.UserID)

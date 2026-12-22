@@ -1,4 +1,3 @@
-// Package codelogins logs an employee in with their AT-XXXXX code.
 package codelogins
 
 import (
@@ -15,8 +14,6 @@ import (
 	"app/services/identity"
 )
 
-// ExpiredMessage and InvalidMessage are the form's answers to a code that
-// doesn't let anyone in.
 const (
 	ExpiredMessage = "Este código expirou. Peça um novo ao seu responsável."
 	InvalidMessage = "Código inválido. Confira com o seu responsável."
@@ -31,8 +28,6 @@ func Create(r *web.Request) *web.Response {
 	return inertia.Render("Auth/CodeLogin", nil)
 }
 
-// Store spends the code. An account without a password chooses one first
-// (codepasswords); one with a password goes on to its workspace.
 func Store(r *web.Request) *web.Response {
 	form, err := r.Validate[CodeLogin]()
 	if err != nil {
@@ -66,7 +61,6 @@ func Store(r *web.Request) *web.Response {
 	return security.FinishLogin(r, &user, false, true)
 }
 
-// Attempt counts a try from the request's IP, as a form error once there are too many.
 func Attempt(r *web.Request) error {
 	err := identity.AttemptAccessCode(r, r.IP())
 	if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
@@ -76,7 +70,6 @@ func Attempt(r *web.Request) error {
 	return err
 }
 
-// Refusal turns a code that doesn't work into the form's error.
 func Refusal(err error) error {
 	switch {
 	case errors.Is(err, identity.ErrCodeExpired):

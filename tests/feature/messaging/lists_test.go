@@ -36,7 +36,6 @@ func TestThreadsListsWhatIStartedOrAnswered(t *testing.T) {
 
 	r.client.ActingAs(&r.carla).Get("/w/atlas/threads").AssertOK().
 		AssertProp("items.0.text", "da dona").AssertProp("items.0.replies", float64(2)).AssertPropMissing("items.1")
-	// A message without replies is no thread yet.
 	r.client.ActingAs(&r.owner).Get("/w/atlas/threads").AssertProp("items.0.text", "da dona").AssertPropMissing("items.1")
 }
 
@@ -58,7 +57,6 @@ func TestSavedAndDraftsShowOnlyWhatIStillRead(t *testing.T) {
 	r.client.ActingAs(&r.carla).Get("/w/atlas/drafts").AssertOK().
 		AssertProp("items.0.convId", fmt.Sprint(r.conv.ID)).AssertProp("items.0.text", "pela metade").AssertPropMissing("items.1")
 
-	// "Descartar" saves the draft empty.
 	r.client.ActingAs(&r.carla).From("/w/atlas/drafts").PostJSON("/w/atlas/drafts", map[string]any{"conversation_id": r.conv.ID, "body": ""})
 	r.client.ActingAs(&r.carla).Get("/w/atlas/drafts").AssertProp("items", []any{})
 }

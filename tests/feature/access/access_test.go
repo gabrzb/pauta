@@ -24,7 +24,6 @@ func allowed(perms ...models.Permission) map[models.Permission]bool {
 	return can
 }
 
-// The RBAC matrix with the prototype's default profiles.
 var matrix = map[models.Role]map[models.Permission]bool{
 	models.RoleOwner:        allowed(models.Permissions...),
 	models.RoleAdmin:        allowed(models.Permissions...),

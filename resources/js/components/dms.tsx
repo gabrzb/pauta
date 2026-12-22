@@ -16,7 +16,6 @@ type Filter = 'todas' | 'unread' | 'mentions';
 
 const sum = (list: Conversation[], key: 'unread' | 'mentions') => list.reduce((n, c) => n + (c[key] ?? 0), 0);
 
-/** The DMs of every workspace, in the sidebar's place. */
 export function DmList() {
     const s = useWorkspace();
     const { dms = [] } = usePage<WorkspaceProps>().props;
@@ -26,7 +25,6 @@ export function DmList() {
     const [found, setFound] = useState<{ q: string; list: Match[] }>({ q: '', list: [] });
     const term = q.trim().toLowerCase();
 
-    // Names are matched here, and the messages by the server.
     useEffect(() => {
         if (!term) return;
         const ctl = new AbortController();
@@ -50,8 +48,7 @@ export function DmList() {
     const shown = (c: Conversation) =>
         term
             ? c.name.toLowerCase().includes(term) || !!match(c.id)
-            : // The one being read stays, though opening it read it.
-              filter === 'todas' || c.id === openId || !!c[filter];
+            : filter === 'todas' || c.id === openId || !!c[filter];
     const groups = s.workspaces
         .map((w) => ({ w, dms: dms.find((g) => g.workspace === w.id) }))
         .map(({ w, dms }) => ({ w, people: dms?.people ?? [], list: dms?.conversations.filter(shown) ?? [] }))

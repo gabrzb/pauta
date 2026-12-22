@@ -82,7 +82,6 @@ func TestAnAdminInvitePromotesAMemberAndNeverDemotesTheOwner(t *testing.T) {
 		client.ActingAs(&c.user).Post("/invite/"+tests.LastInvite(t, emails), nil).AssertOK()
 		client.AssertDatabaseHas("workspace_members", db.Values{"user_id": c.user.ID, "role": c.want, "access_state": "ativo"})
 	}
-	// The workspace already had its link and its #geral.
 	client.AssertDatabaseMissing("invites", db.Values{"email": nil, "invited_by": carla.ID})
 	client.AssertDatabaseHas("conversations", db.Values{"name": "geral", "created_by": owner.ID})
 }

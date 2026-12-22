@@ -1,4 +1,3 @@
-// Package drafts keeps what a person is writing, per conversation and thread.
 package drafts
 
 import (
@@ -24,7 +23,6 @@ func (f *Draft) Rules() validation.Rules {
 	)
 }
 
-// Index is the Rascunhos page.
 func Index(r *web.Request) *web.Response {
 	items, err := messaging.DraftList(r, security.CurrentActor(r))
 	if err != nil {

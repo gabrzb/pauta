@@ -12,11 +12,8 @@ import type { Conversation } from '@/types';
 interface Props {
     conversation: Conversation | null;
     access: 'member' | 'outside' | 'denied';
-    /** Where the messages shown start once one more page is loaded; 0 when there are none before. */
     older?: number;
-    /** Whether the messages shown stop before the newest. */
     newer?: boolean;
-    /** The first message unread before this visit; 0 when there's none. */
     unread?: number;
 }
 
@@ -38,7 +35,6 @@ export default function Show({ conversation: c, access, older = 0, newer = false
     const act = useWorkspaceActions();
     const [, openPanel] = usePanel();
     const end = useRef<HTMLDivElement>(null);
-    // Whether the reader is at the newest message, so a picture that loads late keeps them there.
     const atEnd = useRef(true);
     // The message a link opened at, kept in view while pictures load until the reader scrolls.
     const anchor = useRef<HTMLElement | null>(null);
@@ -47,7 +43,6 @@ export default function Show({ conversation: c, access, older = 0, newer = false
     const [away, setAway] = useState(false);
     const [missed, setMissed] = useState(false);
     const [loadingOlder, setLoadingOlder] = useState(false);
-    // The first message shown when older ones were asked for, and where it was.
     const kept = useRef<{ el: HTMLElement; top: number } | null>(null);
     const log = useRef<HTMLDivElement>(null);
     const id = c?.id ?? '';
@@ -72,9 +67,7 @@ export default function Show({ conversation: c, access, older = 0, newer = false
 
     // scrollIntoView returns a Promise in recent Chromium; React would call it as the effect's cleanup.
     useEffect(() => {
-        // A copied link (#m-<id>) opens at its message instead of the newest.
         const linked = location.hash.startsWith('#m-') && document.getElementById(location.hash.slice(1));
-        // Otherwise it opens where the unread messages start.
         const target = linked || document.getElementById('novas');
         anchor.current = target;
         if (target) {
@@ -86,7 +79,6 @@ export default function Show({ conversation: c, access, older = 0, newer = false
         if (access === 'member' && id) lastConversation.set(s.ws, id);
     }, [id]);
 
-    // Older messages come in above: the reader stays at the one they were reading.
     const firstId = list[0]?.id;
     useLayoutEffect(() => {
         if (!kept.current || !log.current) return;
@@ -94,7 +86,6 @@ export default function Show({ conversation: c, access, older = 0, newer = false
         kept.current = null;
     }, [firstId]);
 
-    // A new message takes to the end who is already there, or who sent it.
     const lastId = list.at(-1)?.id;
     const newest = useRef(0);
     useEffect(() => {
@@ -322,7 +313,6 @@ export default function Show({ conversation: c, access, older = 0, newer = false
                     </div>
                 ) : (
                     <>
-                        {/* A fixed-height strip, so the composer doesn't jump when someone starts typing. */}
                         <p
                             className="flex h-5 items-center gap-1.5 px-1 text-[11px] text-muted-foreground"
                             aria-live="polite"
@@ -361,7 +351,6 @@ export default function Show({ conversation: c, access, older = 0, newer = false
                                     ? { id: quote.id, userId: quote.userId, text: quote.text }
                                     : undefined;
                                 const send = () => act?.send(id, t, undefined, f, reply);
-                                // The message goes to the end, which isn't on the screen: go there first.
                                 if (newer) router.visit(`/w/${s.ws}/c/${id}`, { onSuccess: send });
                                 else send();
                                 setReplying(null);

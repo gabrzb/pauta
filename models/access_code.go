@@ -2,7 +2,6 @@ package models
 
 import "time"
 
-// AccessCode is an employee's AT-XXXXX code. Only its HMAC is stored.
 type AccessCode struct {
 	ID          int64      `json:"id"`
 	WorkspaceID int64      `json:"workspace_id"`

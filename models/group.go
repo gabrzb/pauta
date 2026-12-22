@@ -2,7 +2,6 @@ package models
 
 import "time"
 
-// GroupProfiles are the roles a group may give its people, narrowest first.
 var GroupProfiles = []Role{RoleMessagesOnly, RoleMember, RoleAdmin}
 
 type Group struct {

@@ -1,5 +1,3 @@
-// Package authenticators is the authenticator app the signed-in person may use
-// as their second step.
 package authenticators
 
 import (
@@ -14,7 +12,6 @@ import (
 	"app/services/platform"
 )
 
-// secretKey holds the secret in the session until a code proves the app has it.
 const secretKey = "auth.totp"
 
 type Form struct {

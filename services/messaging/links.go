@@ -10,19 +10,14 @@ import (
 	"app/models"
 )
 
-// Linked is a message another one links to, as its card shows it.
 type Linked struct {
-	ID string `json:"id"`
-	// Channel is empty when the message is in a DM.
+	ID      string `json:"id"`
 	Channel string `json:"channel"`
 	Text    string `json:"text"`
 }
 
-// messageLink is what "Copiar link" writes, after the site's address.
 var messageLink = regexp.MustCompile(`/w/[a-z0-9-]+/c/\d+\S*#m-(\d{1,18})\b`)
 
-// addLinks gives each item the messages its text links to, among those in the
-// conversations userID is in.
 func addLinks(ctx context.Context, userID int64, items []Item) error {
 	var ids []int64
 	links := make([][]int64, len(items))

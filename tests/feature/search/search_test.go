@@ -69,7 +69,6 @@ func TestMessagesAreFoundInPortugueseWithinWhatTheActorReads(t *testing.T) {
 	vendas := tests.Channel(t, o.client, feira, "vendas", false, &bruno)
 	o.say(t, vendas, &bruno, "entrega da feira")
 
-	// "entrega" finds "entregas": the Portuguese stemmer.
 	if got := texts(o.search(t, &o.carla, url.Values{"q": {"entrega"}})); len(got) != 1 || got[0] != "As entregas de amanhã saem às 6h" {
 		t.Errorf("Carla found %q, want only the #rotas message", got)
 	}
@@ -124,7 +123,6 @@ func TestFilesChannelsAndPeopleAreFound(t *testing.T) {
 	if len(r.Files) != 1 || r.Files[0].Name != "escala_março.pdf" {
 		t.Errorf("files = %+v, want only the #rotas one", r.Files)
 	}
-	// "_" is a character, not a LIKE wildcard.
 	if r := o.search(t, &o.carla, url.Values{"q": {"s_a"}}); len(r.Files) != 0 {
 		t.Errorf("s_a found %+v", r.Files)
 	}

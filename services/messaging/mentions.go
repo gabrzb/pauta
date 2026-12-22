@@ -14,10 +14,6 @@ import (
 
 var channelMention = regexp.MustCompile(`(^|[^\p{L}\p{N}_])@canal\b`)
 
-// mention records whom msg mentions: "@Name Surname" for a person of the
-// workspace, as the composer writes it, "@handle" for a group, and "@canal"
-// for everyone in a channel, which takes pin_and_channel_mention. A mention without permission
-// stays plain text.
 func mention(ctx context.Context, actor *models.Actor, conv *models.Conversation, msg *models.Message) ([]models.MessageMention, error) {
 	if !strings.Contains(msg.Body, "@") {
 		return nil, nil

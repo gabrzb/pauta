@@ -17,7 +17,6 @@ interface Props {
     };
 }
 
-/** The numbers are empty while the person retypes them. */
 interface Form {
     name: string;
     invite_only: boolean;

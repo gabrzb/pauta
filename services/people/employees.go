@@ -26,7 +26,6 @@ import (
 	"app/services/platform"
 )
 
-// Employee is a row of the Funcionários page: a Só mensagens member.
 type Employee struct {
 	ID             int64              `json:"id"`
 	UserID         int64              `json:"user_id"`
@@ -37,20 +36,16 @@ type Employee struct {
 	BlockedAt      *time.Time         `json:"blocked_at"`
 	GroupID        *int64             `json:"group_id"`
 	GroupName      *string            `json:"group_name"`
-	// CodeSentAt is the last code's; CodeExpiresAt the pending one's, if any.
-	CodeSentAt    *time.Time `json:"code_sent_at"`
-	CodeExpiresAt *time.Time `json:"code_expires_at"`
+	CodeSentAt     *time.Time         `json:"code_sent_at"`
+	CodeExpiresAt  *time.Time         `json:"code_expires_at"`
 }
 
-// NewEmployee is one line of "Adicionar funcionários". The e-mail is the
-// person's own: their code goes there, and it is how they log in afterwards.
 type NewEmployee struct {
 	Name           string `json:"name"`
 	EmployeeNumber string `json:"employee_number"`
 	Email          string `json:"email"`
 }
 
-// LineError is a line of the list that wasn't added, and why.
 type LineError struct {
 	Line    int    `json:"line"`
 	Name    string `json:"name"`
@@ -62,8 +57,6 @@ var (
 	emailForm          = regexp.MustCompile(`^[^@\s]+@[^@\s]+\.[^@\s]+$`)
 )
 
-// Employees lists the workspace's Só mensagens members, by name. A waiting
-// member whose code ran out, or was voided, shows as expired.
 func Employees(ctx context.Context, actor *models.Actor) ([]Employee, error) {
 	if err := auth.AuthorizeFor(ctx, actor, policies.Administer()); err != nil {
 		return nil, err
@@ -99,11 +92,6 @@ func Employees(ctx context.Context, actor *models.Actor) ([]Employee, error) {
 	return list, nil
 }
 
-// AddEmployees adds each valid line as a Só mensagens member waiting for
-// their first access, puts them in groupID (0 for none) and e-mails each a
-// code. An e-mail that already has an account brings that account in; it sees
-// the workspace only once its owner uses the code. Invalid lines are
-// reported, not added, and don't stop the others. It returns who was added.
 func AddEmployees(ctx context.Context, actor *models.Actor, groupID int64, lines []NewEmployee) ([]string, []LineError, error) {
 	if err := auth.AuthorizeFor(ctx, actor, policies.Administer()); err != nil {
 		return nil, nil, err
@@ -156,8 +144,6 @@ func AddEmployees(ctx context.Context, actor *models.Actor, groupID int64, lines
 	return added, failed, err
 }
 
-// enroll makes userID a waiting employee of the workspace: a new membership,
-// or the one they had before an admin removed them.
 func enroll(ctx context.Context, workspaceID, userID int64, number string) (*models.WorkspaceMember, error) {
 	values := db.Values{
 		"role": models.RoleMessagesOnly, "title": "Funcionário", "employee_number": number,
@@ -176,8 +162,6 @@ func enroll(ctx context.Context, workspaceID, userID int64, number string) (*mod
 	return &member, model.Update(ctx, &member, values)
 }
 
-// NewCode e-mails employee id a new code, voiding the last one. A blocked
-// employee gets none.
 func NewCode(ctx context.Context, actor *models.Actor, id int64) (*models.User, error) {
 	return db.TransactionValue(ctx, func(ctx context.Context) (*models.User, error) {
 		member, user, err := findEmployee(ctx, actor, id)
@@ -199,8 +183,6 @@ func NewCode(ctx context.Context, actor *models.Actor, id int64) (*models.User, 
 	})
 }
 
-// Block shuts employee id out at once: their sessions end everywhere and their
-// code stops working. Their messages stay.
 func Block(ctx context.Context, actor *models.Actor, id int64) (*models.User, error) {
 	return db.TransactionValue(ctx, func(ctx context.Context) (*models.User, error) {
 		member, user, err := findEmployee(ctx, actor, id)
@@ -224,8 +206,6 @@ func Block(ctx context.Context, actor *models.Actor, id int64) (*models.User, er
 	})
 }
 
-// Unblock lets employee id back in: active if they ever came in, otherwise
-// waiting for a new code.
 func Unblock(ctx context.Context, actor *models.Actor, id int64) (*models.User, error) {
 	return db.TransactionValue(ctx, func(ctx context.Context) (*models.User, error) {
 		member, user, err := findEmployee(ctx, actor, id)
@@ -244,7 +224,6 @@ func Unblock(ctx context.Context, actor *models.Actor, id int64) (*models.User, 
 	})
 }
 
-// findEmployee is Find for a Só mensagens member the actor may manage.
 func findEmployee(ctx context.Context, actor *models.Actor, id int64) (*models.WorkspaceMember, *models.User, error) {
 	member, user, err := Find(ctx, actor, id)
 	if err != nil {
@@ -275,9 +254,6 @@ func issue(ctx context.Context, ws *models.Workspace, member *models.WorkspaceMe
 	return mail.To(user).Queue(ctx, mails.AccessCode{Brand: brand, Code: code, Workspace: ws.Name, Days: settings.CodeDays, Link: urls.To(ctx, "/login/code")})
 }
 
-// checkLines splits lines into the ones to add and the errors of the rest,
-// numbered from 1. Cells lose a leading =, +, - or @, so a pasted formula is
-// only text.
 func checkLines(ctx context.Context, workspaceID int64, lines []NewEmployee) ([]NewEmployee, []LineError, error) {
 	numbers := make([]string, 0, len(lines))
 	emails := make([]string, 0, len(lines))
@@ -298,7 +274,6 @@ func checkLines(ctx context.Context, workspaceID int64, lines []NewEmployee) ([]
 	for _, n := range taken {
 		seen[n] = true
 	}
-	// An e-mail already in the workspace (not removed) is someone already here.
 	here, err := db.Table("users").Join("workspace_members", "workspace_members.user_id", "=", "users.id").
 		WhereEq("workspace_members.workspace_id", workspaceID).WhereNull("workspace_members.removed_at").
 		WhereIn("users.email", emails).Pluck[string](ctx, "users.email")

@@ -92,7 +92,6 @@ test('the superadmin names the platform, closes the sign-up and sets the mail se
     await root.getByRole('button', { name: 'Testar e salvar' }).click();
     await expect(root.getByText('Os e-mails saem por 127.0.0.1.')).toBeVisible();
 
-    // The other tests sign up from the login page.
     await root.getByRole('button', { name: 'Voltar ao servidor da instalação' }).click();
     await expect(root.getByText('servidor configurado na instalação')).toBeVisible();
     await root.getByRole('link', { name: 'Geral' }).click();
