@@ -42,6 +42,7 @@ var ActionTypes = []ActionType{
 	{"mail.reset", "Servidor de e-mail removido"},
 	{"superadmin.granted", "Superadmin concedido"},
 	{"superadmin.revoked", "Superadmin retirado"},
+	{"setup.finished", "Instalação concluída"},
 }
 
 type HistoryFilters struct {
@@ -206,6 +207,8 @@ func (a action) describe() string {
 		return "Tornou " + data("email") + " superadmin"
 	case "superadmin.revoked":
 		return "Retirou o acesso de superadmin de " + data("email")
+	case "setup.finished":
+		return "Concluiu a instalação"
 	}
 
 	return a.Action

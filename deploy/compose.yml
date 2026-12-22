@@ -7,6 +7,7 @@ x-app: &app
     environment: &env
         APP_NAME: Pauta
         APP_KEY: ${APP_KEY:?}
+        SETUP_TOKEN: ${SETUP_TOKEN:-}
         APP_URL: https://${PAUTA_DOMAIN:?}
         # Only Caddy reaches the app: it publishes no port.
         TRUSTED_PROXIES: '*'

@@ -16,6 +16,7 @@ const standalone = (name: string) =>
     name === 'Workspaces/Join' ||
     name === 'Workspaces/None' ||
     name === 'Workspaces/Invite' ||
+    name === 'Setup' ||
     name === 'Error';
 
 const admin = (name: string) =>
