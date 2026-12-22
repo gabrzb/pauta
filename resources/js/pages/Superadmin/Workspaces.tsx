@@ -1,16 +1,9 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { router, useForm, usePage } from '@inertiajs/react';
 import { MoreHorizontal, Plus } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
+import { FormDialog } from '@/components/form-dialog';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -38,7 +31,6 @@ interface Row {
     suspended: boolean;
     created_at: string;
     admins: string[];
-    /** The e-mails whose admin invite still works. */
     pending_admins: string[];
 }
 
@@ -50,46 +42,6 @@ interface Props {
 
 const day = (at: string) =>
     new Date(at).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' });
-
-/** A dialog with one form; it closes by unmounting, so it always opens empty. */
-function FormDialog(props: {
-    title: string;
-    description: string;
-    action: string;
-    processing: boolean;
-    onSubmit: () => void;
-    onClose: () => void;
-    children: ReactNode;
-}) {
-    return (
-        <Dialog open onOpenChange={(open) => !open && props.onClose()}>
-            <DialogContent>
-                <form
-                    className="space-y-4"
-                    noValidate
-                    onSubmit={(e) => {
-                        e.preventDefault();
-                        props.onSubmit();
-                    }}
-                >
-                    <DialogHeader>
-                        <DialogTitle>{props.title}</DialogTitle>
-                        <DialogDescription>{props.description}</DialogDescription>
-                    </DialogHeader>
-                    {props.children}
-                    <DialogFooter>
-                        <Button type="button" variant="outline" onClick={props.onClose}>
-                            Cancelar
-                        </Button>
-                        <Button type="submit" disabled={props.processing}>
-                            {props.action}
-                        </Button>
-                    </DialogFooter>
-                </form>
-            </DialogContent>
-        </Dialog>
-    );
-}
 
 function CreateWorkspace({ onClose }: { onClose: () => void }) {
     const { inviteDays } = usePlatform();

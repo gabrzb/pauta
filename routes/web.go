@@ -16,6 +16,7 @@ import (
 	"app/handlers/attachments"
 	"app/handlers/auditlogexports"
 	"app/handlers/auditlogs"
+	"app/handlers/authenticators"
 	"app/handlers/avatars"
 	"app/handlers/codelogins"
 	"app/handlers/codepasswords"
@@ -25,7 +26,9 @@ import (
 	"app/handlers/conversationpeople"
 	"app/handlers/conversations"
 	"app/handlers/dms"
+	"app/handlers/dmsearches"
 	"app/handlers/drafts"
+	"app/handlers/emailconfirmations"
 	"app/handlers/employeeblocks"
 	"app/handlers/employeecodes"
 	"app/handlers/employees"
@@ -35,11 +38,13 @@ import (
 	"app/handlers/groups"
 	"app/handlers/home"
 	"app/handlers/invites"
+	"app/handlers/loginkeys"
 	"app/handlers/logos"
 	"app/handlers/mailsettings"
 	"app/handlers/memberpasswords"
 	"app/handlers/members"
 	"app/handlers/memberships"
+	"app/handlers/mentionreads"
 	"app/handlers/messages"
 	"app/handlers/mutes"
 	"app/handlers/passwords"
@@ -52,6 +57,7 @@ import (
 	"app/handlers/registrations"
 	"app/handlers/savedmessages"
 	"app/handlers/search"
+	"app/handlers/securitysettings"
 	"app/handlers/sessions"
 	"app/handlers/sociallogin"
 	"app/handlers/threads"
@@ -86,7 +92,6 @@ func Web(route *routing.Router, cfg *config.Config) {
 
 	route.Get("/logo/{file}", logos.Show)
 
-	// Open to a logged-in user too, who keeps their session after the reset.
 	route.Inertia("/forgot-password", "Auth/Forgot").WithHead(head.Head{Title: "Recuperar senha"})
 	route.Post("/forgot-password", passwords.Store).Middleware(middleware.ThrottlePerMinute(5).WithBucket("forgot-password"))
 	route.Get("/reset-password/{token}", passwords.Edit).Name("password.reset").WithHead(head.Head{Title: "Escolha uma nova senha"})
@@ -99,6 +104,15 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/home", home.Show).Name("home").WithHead(head.Head{Title: "Início"})
 		route.Inertia("/join", "Workspaces/Join").WithHead(head.Head{Title: "Entrar em outro workspace"})
 		route.Post("/invite/{code}", memberships.Store).Middleware(middleware.ThrottlePerMinute(30).WithBucket("invite"))
+
+		route.Prefix("/security").Group(func(route *routing.Router) {
+			route.Put("/email", emailconfirmations.Update)
+			route.Post("/authenticator", authenticators.Store)
+			route.Put("/authenticator", authenticators.Update)
+			route.Delete("/authenticator", authenticators.Destroy)
+			route.Post("/key", loginkeys.Store)
+			route.Delete("/key", loginkeys.Destroy)
+		})
 
 		route.Prefix("/superadmin").Middleware(security.RequireSuperadmin{}).Group(func(route *routing.Router) {
 			route.Get("/", workspaces.Index).WithHead(head.Head{Title: "Workspaces"})
@@ -115,6 +129,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 			route.Put("/mail", mailsettings.Update)
 			route.Delete("/mail", mailsettings.Destroy)
 			route.Get("/mail", mailsettings.Edit).WithHead(head.Head{Title: "E-mail"})
+			route.Get("/security", securitysettings.Edit).WithHead(head.Head{Title: "Segurança"})
 			route.Get("/history", auditlogs.Index).WithHead(head.Head{Title: "Histórico"})
 			route.Get("/history/export", auditlogexports.Show)
 		})
@@ -140,11 +155,13 @@ func Web(route *routing.Router, cfg *config.Config) {
 			route.Delete("/c/{id}/mute", mutes.Destroy)
 			route.Post("/c/{id}/archive", archives.Store)
 			route.Delete("/c/{id}/archive", archives.Destroy)
-			route.Inertia("/dms", "Conversations/Dms")
+			route.Get("/dms", dms.Index)
+			route.Get("/dms/search", dmsearches.Index)
 			route.Post("/dms", dms.Store)
 			route.Inertia("/channels", "Conversations/Index")
 			route.Post("/channels", conversations.Store)
 			route.Get("/activity", activity.Index)
+			route.Post("/mentions/read", mentionreads.Store)
 			route.Get("/threads", threads.Index)
 			route.Get("/saved", savedmessages.Index)
 			route.Get("/drafts", drafts.Index)
@@ -157,7 +174,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 			route.Patch("/profile", profile.Update)
 			route.Post("/profile/avatar", avatars.Store)
 			route.Get("/people/{user}/avatar", avatars.Show)
-			route.Inertia("/preferences", "Notifications/Preferences")
+			route.Get("/preferences", preferences.Edit)
 			route.Put("/preferences", preferences.Update)
 
 			route.Prefix("/admin").Middleware(security.RequireAdmin{}).Group(func(route *routing.Router) {

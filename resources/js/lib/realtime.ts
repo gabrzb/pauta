@@ -3,7 +3,6 @@ import { echo, echoIsConfigured } from '@laravel/echo-react';
 import { useSyncExternalStore } from 'react';
 import type { Message } from '@/types';
 
-/** A tiny store React reads with useSyncExternalStore. */
 function store<T>(initial: T) {
     let value = initial;
     const listeners = new Set<() => void>();
@@ -40,6 +39,8 @@ function deliver(o: Outgoing) {
         preserveScroll: true,
         preserveState: true,
         async: true,
+        // A full answer comes without these and would empty the picker or the inbox if one is open.
+        except: ['findable', 'mentions'],
         onSuccess: () => drop(o.msg.id),
         onError: () => setStatus(o.msg.id, 'erro'),
         onHttpException: () => setStatus(o.msg.id, 'erro'),
@@ -50,7 +51,6 @@ function deliver(o: Outgoing) {
     });
 }
 
-/** Shows msg at once and sends it, now or when the connection comes back. */
 export function enqueue(ws: string, msg: Message, url: string, body: Record<string, unknown>) {
     const o = { ws, msg, url, body };
     outbox.set([...outbox.get(), o]);
@@ -71,11 +71,9 @@ addEventListener('online', () =>
 
 export const useOutbox = () => useSyncExternalStore(outbox.subscribe, outbox.get);
 
-/** Who is online in the workspace, from its presence channel; null while there's no connection. */
 export const online = store<Set<string> | null>(null);
 export const useOnlineIds = () => useSyncExternalStore(online.subscribe, online.get);
 
-/** Who is typing in each conversation (person id → name), until 4 s pass without news. */
 const typists = store<Record<string, Record<string, string>>>({});
 const typingTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
@@ -98,7 +96,6 @@ export const useTypists = (convId: string) =>
 
 const lastWhisper = new Map<string, number>();
 
-/** Tells the conversation's other open tabs the person is typing, at most every 3 s. */
 export function whisperTyping(convId: string, me: { id: string; name: string }) {
     if (!echoIsConfigured() || !convId || Date.now() - (lastWhisper.get(convId) ?? 0) < 3000) return;
     lastWhisper.set(convId, Date.now());

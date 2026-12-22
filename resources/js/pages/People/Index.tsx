@@ -5,7 +5,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { openDm, usePanel, useWorkspace } from '@/lib/workspace';
 
-/** The server sends the people this person may find as "members", so the profile panel knows them too. */
 export default function People({ directory }: { directory: boolean }) {
     const s = useWorkspace();
     const [q, setQ] = useState('');

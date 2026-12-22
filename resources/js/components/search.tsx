@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { messagePath, openDm, useWorkspace } from '@/lib/workspace';
 import { cn } from '@/lib/utils';
 import { when } from '@/components/chat';
+import { RowsSkeleton } from '@/components/loading';
 import { formatSize } from '@/lib/uploads';
 
 interface Results {
@@ -78,9 +79,11 @@ export function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChan
     ]);
 
     const [r, setR] = useState<Results>(EMPTY);
-    // The server searches only what the person may read; a newer answer replaces an older one.
+    const [searching, setSearching] = useState(true);
+    const found = Object.values(r).some((list) => list.length > 0);
     useEffect(() => {
         if (!open) return;
+        setSearching(true);
         const params = new URLSearchParams({ q });
         if (who !== 'todos') params.set('de', who);
         if (where !== 'todos') params.set('em', where);
@@ -91,8 +94,12 @@ export function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChan
             () =>
                 fetch(`/w/${ws}/search?${params}`, { signal: ctl.signal, headers: { Accept: 'application/json' } })
                     .then((res) => (res.ok ? res.json() : EMPTY))
-                    .then(setR)
-                    .catch(() => {}),
+                    .catch(() => EMPTY)
+                    .then((results) => {
+                        if (ctl.signal.aborted) return;
+                        setR(results);
+                        setSearching(false);
+                    }),
             200,
         );
         return () => (clearTimeout(t), ctl.abort());
@@ -145,12 +152,15 @@ export function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChan
                         )}
                     </div>
                     <CommandList className="max-h-[60vh]">
-                        <CommandEmpty>
-                            <span className="flex flex-col items-center gap-1.5 text-muted-foreground">
-                                <SearchX className="size-5" />
-                                Nada encontrado{q && <> para “{q}”</>}. Tente outro termo ou remova filtros.
-                            </span>
-                        </CommandEmpty>
+                        {searching && !found && <RowsSkeleton rows={4} />}
+                        {!searching && (
+                            <CommandEmpty>
+                                <span className="flex flex-col items-center gap-1.5 text-muted-foreground">
+                                    <SearchX className="size-5" />
+                                    Nada encontrado{q && <> para “{q}”</>}. Tente outro termo ou remova filtros.
+                                </span>
+                            </CommandEmpty>
+                        )}
                         {r.mensagens.length > 0 && (
                             <CommandGroup heading={`Mensagens · ${r.mensagens.length}`}>
                                 {r.mensagens.map((m) => {

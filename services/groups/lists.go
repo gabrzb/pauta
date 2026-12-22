@@ -13,7 +13,6 @@ import (
 	"app/policies"
 )
 
-// Summary is a group as the admin screens show it.
 type Summary struct {
 	ID          string      `json:"id"`
 	Name        string      `json:"name"`
@@ -28,7 +27,6 @@ type Summary struct {
 	Channels    []Channel   `json:"channels"`
 }
 
-// Channel is one of a group's automatic channels.
 type Channel struct {
 	ID      string `json:"id"`
 	Name    string `json:"name"`
@@ -36,7 +34,6 @@ type Channel struct {
 	Members int    `json:"members"`
 }
 
-// All returns the workspace's groups, by name.
 func All(ctx context.Context, actor *models.Actor) ([]Summary, error) {
 	if err := auth.AuthorizeFor(ctx, actor, policies.Administer()); err != nil {
 		return nil, err
@@ -49,7 +46,6 @@ func All(ctx context.Context, actor *models.Actor) ([]Summary, error) {
 	return summarize(ctx, list)
 }
 
-// Show returns group id as its page shows it.
 func Show(ctx context.Context, actor *models.Actor, id int64) (*Summary, error) {
 	group, err := Find(ctx, actor, id)
 	if err != nil {
@@ -63,7 +59,6 @@ func Show(ctx context.Context, actor *models.Actor, id int64) (*Summary, error) 
 	return &list[0], nil
 }
 
-// Ungrouped returns the workspace's people in no group, but its owner.
 func Ungrouped(ctx context.Context, actor *models.Actor) ([]string, error) {
 	if err := auth.AuthorizeFor(ctx, actor, policies.Administer()); err != nil {
 		return nil, err
@@ -137,14 +132,11 @@ func idStrings(ids []int64) []string {
 	return out
 }
 
-// Handle is a group as the composer suggests it after an "@".
 type Handle struct {
 	Name   string `json:"name"`
 	Handle string `json:"handle"`
 }
 
-// Handles lists the groups the actor may find: all of them with the directory
-// permission, otherwise their own.
 func Handles(ctx context.Context, actor *models.Actor) ([]Handle, error) {
 	q := db.Table("groups").WhereEq("workspace_id", actor.WorkspaceID)
 	if !actor.Can(models.PermDirectory) {
@@ -154,7 +146,6 @@ func Handles(ctx context.Context, actor *models.Actor) ([]Handle, error) {
 	return q.Select("name", "handle").OrderBy("name").Get[Handle](ctx)
 }
 
-// ChannelChoices returns the workspace's open channels a group may enter.
 func ChannelChoices(ctx context.Context, actor *models.Actor) ([]Channel, error) {
 	if err := auth.AuthorizeFor(ctx, actor, policies.Administer()); err != nil {
 		return nil, err

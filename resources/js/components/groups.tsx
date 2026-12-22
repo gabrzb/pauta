@@ -25,7 +25,6 @@ export interface Group {
     channels: GroupChannel[];
 }
 
-// Person is a row of people.List, as the admin screens receive it.
 export interface Person {
     user_id: number;
     name: string;

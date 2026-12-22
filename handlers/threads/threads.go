@@ -1,4 +1,3 @@
-// Package threads is the Threads page: the threads the actor started or answered.
 package threads
 
 import (

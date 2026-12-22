@@ -1,5 +1,3 @@
-// Package files holds attachments and avatars in the bucket: uploads straight
-// from the browser, the check of what really arrived, and authorized downloads.
 package files
 
 import (
@@ -26,8 +24,6 @@ import (
 	"app/services/platform"
 )
 
-// kinds are the types an attachment may have, by what the file holds, and
-// how the screens show each.
 var kinds = map[string]string{
 	"application/pdf":          "pdf",
 	"image/jpeg":               "imagem",
@@ -46,35 +42,28 @@ var kinds = map[string]string{
 }
 
 var (
-	// ErrFull is a file that no longer fits in the workspace's share of the disk.
 	ErrFull      = errors.New("O workspace não tem mais espaço para este arquivo. Fale com quem administra.")
 	ErrForbidden = errors.New("Esse tipo de arquivo não pode ser enviado. Envie PDF, imagem, planilha ou texto.")
-	// ErrRejected is a file whose upload didn't match what was announced.
-	ErrRejected = errors.New("O arquivo enviado não confere com o anunciado. Envie de novo.")
+	ErrRejected  = errors.New("O arquivo enviado não confere com o anunciado. Envie de novo.")
 )
 
-// TooLargeError is a file over the platform's limit.
 type TooLargeError struct{ MaxMB int }
 
 func (e *TooLargeError) Error() string {
 	return fmt.Sprintf("O arquivo passa do limite de %d MB.", e.MaxMB)
 }
 
-// Kind is how the screens show a file of type mime: pdf, imagem, planilha or texto.
 func Kind(mime string) string {
 	mime, _, _ = strings.Cut(mime, ";")
 
 	return kinds[strings.TrimSpace(mime)]
 }
 
-// Upload is where the browser sends a pending attachment's bytes.
 type Upload struct {
 	Attachment *models.Attachment
 	storage.SignedRequest
 }
 
-// Start registers a file the actor is about to attach in conversation convID
-// and returns where the browser uploads it, for the next 10 minutes.
 func Start(ctx context.Context, actor *models.Actor, convID int64, name string, size int64, mime string) (*Upload, error) {
 	if err := auth.AuthorizeFor(ctx, actor, policies.Use(models.PermAttachments)); err != nil {
 		return nil, err
@@ -122,8 +111,6 @@ func Start(ctx context.Context, actor *models.Actor, convID int64, name string, 
 	return &Upload{Attachment: &a, SignedRequest: signed}, nil
 }
 
-// fits refuses a file over the platform's limits: its own size, or what the
-// workspace already holds plus it.
 func fits(ctx context.Context, workspaceID, size int64) error {
 	settings, err := platform.Settings(ctx)
 	if err != nil {
@@ -147,10 +134,6 @@ func fits(ctx context.Context, workspaceID, size int64) error {
 	return nil
 }
 
-// Check makes sure the actor's pending uploads ids, in conversation convID,
-// hold what was announced: the size and an allowed type, read from the
-// bytes. A file that fails is deleted, and so is its record. Another
-// person's upload is not found.
 func Check(ctx context.Context, actor *models.Actor, convID int64, ids []int64) error {
 	if len(ids) == 0 {
 		return nil
@@ -181,7 +164,6 @@ func Check(ctx context.Context, actor *models.Actor, convID int64, ids []int64) 
 	return nil
 }
 
-// Attach gives the checked uploads ids to message msg, in msg's transaction.
 func Attach(ctx context.Context, actor *models.Actor, msg *models.Message, ids []int64) error {
 	if len(ids) == 0 {
 		return nil
@@ -197,8 +179,6 @@ func Attach(ctx context.Context, actor *models.Actor, msg *models.Message, ids [
 	return err
 }
 
-// DownloadURL returns a 5-minute link to attachment id, for an actor in its
-// conversation. Anything else is not found.
 func DownloadURL(ctx context.Context, actor *models.Actor, id int64) (string, error) {
 	a, err := model.Query[models.Attachment]().WhereEq("workspace_id", actor.WorkspaceID).
 		WhereEq("status", models.AttachmentReady).
@@ -214,8 +194,6 @@ func DownloadURL(ctx context.Context, actor *models.Actor, id int64) (string, er
 	return storage.TemporaryURL(ctx, a.DiskPath, 5*time.Minute)
 }
 
-// Forget queues the deletion of the files of message messageID and its
-// thread, once they're deleted.
 func Forget(ctx context.Context, messageID int64) error {
 	thread := db.Table("messages").Select("id").WhereEq("id", messageID).OrWhereEq("parent_id", messageID)
 	ids, err := db.Table("attachments").WhereIn("message_id", thread).Pluck[int64](ctx, "id")
@@ -227,7 +205,6 @@ func Forget(ctx context.Context, messageID int64) error {
 	return err
 }
 
-// arrived compares the uploaded object with what the actor announced.
 func arrived(ctx context.Context, a *models.Attachment) error {
 	meta, err := storage.Stat(ctx, a.DiskPath)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -258,7 +235,6 @@ func arrived(ctx context.Context, a *models.Attachment) error {
 	return nil
 }
 
-// discard deletes a rejected upload's object and record.
 func discard(ctx context.Context, a *models.Attachment) error {
 	if err := storage.Delete(ctx, a.DiskPath); err != nil {
 		return err
@@ -270,8 +246,6 @@ func discard(ctx context.Context, a *models.Attachment) error {
 
 var unsafe = regexp.MustCompile(`[^\p{L}\p{N}._-]+`)
 
-// safeName keeps a file name to one path segment of letters, digits, dots,
-// hyphens and underscores, so it can't leave the attachment's prefix.
 func safeName(name string) string {
 	name = strings.Trim(unsafe.ReplaceAllString(name, "-"), ".-")
 	if r := []rune(name); len(r) > 100 {

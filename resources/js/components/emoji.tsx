@@ -11,7 +11,6 @@ interface Emoji {
     tags?: string[];
 }
 
-// Emojibase's groups, in its order; group 2 (skin tones and other components) isn't picked on its own.
 const GROUPS = [
     { id: 0, label: 'Carinhas e emoções', icon: Smile },
     { id: 1, label: 'Pessoas e corpo', icon: Users },
@@ -37,7 +36,6 @@ const recent = (): string[] => {
 const remember = (e: string) =>
     localStorage.setItem(RECENT_KEY, JSON.stringify([e, ...recent().filter((x) => x !== e)].slice(0, 16)));
 
-// The list (~570 KB) loads only when a picker first opens.
 let loading: Promise<Emoji[]> | null = null;
 const loadEmojis = () =>
     (loading ??= import('emojibase-data/pt/compact.json').then((m) =>
@@ -50,7 +48,6 @@ const fold = (s: string) =>
         .replace(/\p{Diacritic}/gu, '')
         .toLowerCase();
 
-/** A searchable emoji grid by category, opened by trigger with children inside it. */
 export function EmojiPicker({
     trigger,
     children,
@@ -100,7 +97,6 @@ function Grid({ onPick }: { onPick: (emoji: string) => void }) {
             const text = fold([e.label, ...(e.tags ?? [])].join(' '));
             return words.every((w) => text.includes(w));
         });
-        // Those named by the search come before those only tagged with it: "cafe" puts ☕ before 🥐.
         const named = (e: Emoji) => words.every((w) => fold(e.label).includes(w));
         return [...hits.filter(named), ...hits.filter((e) => !named(e))];
     }, [all, q]);

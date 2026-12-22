@@ -27,7 +27,6 @@ test('an attachment goes to the bucket, comes back on download, and one over 25 
     expect(res.ok()).toBe(true);
     expect(await res.body()).toEqual(pdf);
 
-    // A pasted screenshot goes up too, and shows as a picture.
     const gif = [...Buffer.from('R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==', 'base64')];
     await page
         .locator('textarea')

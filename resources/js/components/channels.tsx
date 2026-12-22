@@ -18,7 +18,6 @@ import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 import { useWorkspace } from '@/lib/workspace';
 
-/** The dialog that creates a channel, opened by trigger with children inside it. */
 export function CreateChannel({ trigger, children }: { trigger: ReactElement; children: ReactNode }) {
     const s = useWorkspace();
     const [open, setOpen] = useState(false);

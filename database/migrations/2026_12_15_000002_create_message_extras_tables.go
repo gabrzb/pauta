@@ -13,7 +13,6 @@ func createMessageExtrasTables(ctx context.Context) error {
 		table.ForeignID("message_id").Constrained().CascadeOnDelete()
 		table.String("kind")
 		table.ForeignID("user_id").Nullable().Constrained().CascadeOnDelete()
-		// Groups arrive with Task 10, which adds the foreign key.
 		table.ForeignID("group_id").Nullable()
 
 		table.Index("message_id")
@@ -51,7 +50,6 @@ func createMessageExtrasTables(ctx context.Context) error {
 		return err
 	}
 
-	// One draft per conversation and thread: a conversation's own draft has no parent.
 	_, err := db.Exec(ctx, "create unique index drafts_user_conversation_parent_unique on drafts (user_id, conversation_id, parent_id) nulls not distinct")
 
 	return err

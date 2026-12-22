@@ -1,4 +1,3 @@
-// Package employeecodes e-mails an employee a new AT-XXXXX code.
 package employeecodes
 
 import (

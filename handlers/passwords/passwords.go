@@ -49,8 +49,6 @@ func (f *NewPassword) Rules() validation.Rules {
 	)
 }
 
-// Store e-mails a reset link. The answer is the same whether or not the
-// e-mail has an account.
 func Store(r *web.Request) *web.Response {
 	form, err := r.Validate[ForgotPassword]()
 	if err != nil {
@@ -109,9 +107,7 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	r.Session().Regenerate()
-	// Someone resetting from a session of their own account keeps it.
 	if current := models.CurrentUser(r); current != nil && current.ID == user.ID {
-		// Reloaded: the new epoch and remember token go into this session.
 		fresh, err := model.Find[models.User](r, user.ID)
 		if err != nil {
 			return web.Fail(err)

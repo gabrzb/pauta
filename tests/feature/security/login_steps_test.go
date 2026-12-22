@@ -10,9 +10,6 @@ import (
 	"app/tests"
 )
 
-// The password alone never opens a session: the e-mail code (unverified
-// account) or the new-device code must come first, from the same session and
-// the same device.
 func TestThePasswordAloneDoesntLogIn(t *testing.T) {
 	client := tests.New(t)
 	emails := mailtest.New(client)
@@ -23,7 +20,6 @@ func TestThePasswordAloneDoesntLogIn(t *testing.T) {
 	client.WithoutRedirects().Get("/w/atlas/channels").AssertRedirect("/login")
 	client.WithoutRedirects().Get("/join").AssertRedirect("/login")
 
-	// The code is no use to a browser that didn't start this login.
 	other := client.NewBrowser()
 	other.WithoutRedirects().Post("/verify", url.Values{"code": {tests.LastCode(t, emails)}}).AssertRedirect("/login").AssertGuest()
 	other.WithoutRedirects().Get("/verify").AssertRedirect("/login")
@@ -55,7 +51,6 @@ func TestTheFinalStepNeedsTheStepsBeforeIt(t *testing.T) {
 
 	client.WithoutRedirects().Post("/verify", url.Values{"code": {"123456"}}).AssertRedirect("/login").AssertGuest()
 	client.WithoutRedirects().Post("/verify/resend", nil).AssertRedirect("/login")
-	// A forged pending login with another session's data still needs that user's code.
 	client.WithSession(map[string]any{"auth.pending": map[string]any{"user_id": user.ID, "email": user.Email, "purpose": "device"}}).
 		Post("/verify", url.Values{"code": {"123456"}}).AssertInvalid("code").AssertGuest()
 }

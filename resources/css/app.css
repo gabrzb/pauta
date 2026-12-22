@@ -73,7 +73,6 @@
     --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-/* Palette: wine #BE123C only for primary actions, selection, mentions and links; the rest in warm grays (stone). */
 :root {
     --background: #fafaf9;
     --foreground: #1c1917;
@@ -149,6 +148,51 @@
     --chart-3: #78716c;
     --chart-4: #44403c;
     --chart-5: #e7e5e4;
+}
+
+#conteudo {
+    view-transition-name: page;
+}
+/* On their own, or the page's picture would cover them while it moves. */
+[data-sonner-toaster] {
+    view-transition-name: toasts;
+}
+::view-transition {
+    pointer-events: none;
+}
+::view-transition-group(*) {
+    animation-duration: 200ms;
+}
+::view-transition-old(page) {
+    animation: page-out 100ms ease-in both;
+}
+::view-transition-new(page) {
+    animation: page-in 220ms cubic-bezier(0.2, 0, 0, 1) 60ms both;
+}
+:root[data-transition='session'] {
+    &::view-transition-old(root) {
+        animation: page-out 180ms ease-in both;
+    }
+    &::view-transition-new(root) {
+        animation: session-in 360ms cubic-bezier(0.2, 0, 0, 1) 100ms both;
+    }
+}
+@keyframes page-out {
+    to {
+        opacity: 0;
+    }
+}
+@keyframes page-in {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+}
+@keyframes session-in {
+    from {
+        opacity: 0;
+        transform: scale(0.985);
+    }
 }
 
 @media (prefers-reduced-motion: reduce) {

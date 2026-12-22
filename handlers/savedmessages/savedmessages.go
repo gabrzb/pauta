@@ -1,4 +1,3 @@
-// Package savedmessages keeps a message in a person's saved items.
 package savedmessages
 
 import (
@@ -9,7 +8,6 @@ import (
 	"app/services/messaging"
 )
 
-// Index is the Itens salvos page.
 func Index(r *web.Request) *web.Response {
 	items, err := messaging.SavedItems(r, security.CurrentActor(r))
 	if err != nil {

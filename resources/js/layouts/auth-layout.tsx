@@ -29,73 +29,46 @@ export function Logo({ className }: { className?: string }) {
     );
 }
 
-export function AuthLayout({
-    title,
-    sub,
-    children,
-    aside = true,
-}: {
-    title: string;
-    sub?: ReactNode;
-    children: ReactNode;
-    aside?: boolean;
-}) {
+export function AuthLayout({ title, sub, children }: { title: string; sub?: ReactNode; children: ReactNode }) {
     return (
-        <div className="flex min-h-dvh">
-            <main className="flex flex-1 items-center justify-center p-6">
-                <motion.div
-                    initial={{ opacity: 0, y: 6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.22 }}
-                    className="w-full max-w-sm space-y-5"
+        <main className="flex min-h-dvh items-center justify-center p-6">
+            <motion.div
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.22 }}
+                className="w-full max-w-sm space-y-5"
+            >
+                <Logo />
+                <div className="space-y-2">
+                    <h1 className="text-2xl font-bold">
+                        <BlurText key={title} text={title} animateBy="words" delay={60} direction="top" />
+                    </h1>
+                    {sub && <p className="leading-relaxed text-muted-foreground">{sub}</p>}
+                </div>
+                {children}
+            </motion.div>
+        </main>
+    );
+}
+
+export function FieldError({ id, error }: { id: string; error?: string }) {
+    return (
+        <AnimatePresence>
+            {error && (
+                <motion.p
+                    id={id}
+                    role="alert"
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: 'auto' }}
+                    exit={{ opacity: 0, height: 0 }}
+                    transition={fast}
+                    className="flex items-center gap-1.5 text-xs text-destructive"
                 >
-                    <Logo />
-                    <div className="space-y-2">
-                        <h1 className="text-2xl font-bold">
-                            <BlurText key={title} text={title} animateBy="words" delay={60} direction="top" />
-                        </h1>
-                        {sub && <p className="leading-relaxed text-muted-foreground">{sub}</p>}
-                    </div>
-                    {children}
-                </motion.div>
-            </main>
-            {aside && (
-                <aside
-                    className="hidden w-[42%] max-w-2xl flex-col justify-end gap-7 bg-[#1C1917] p-14 text-[#F5F5F4] lg:flex"
-                    aria-hidden
-                >
-                    <div className="space-y-3.5 rounded-xl border border-[#3A3532] bg-[#262220] p-5">
-                        {[
-                            ['Juliana Prado', 'Release 3.8 vai pra loja quinta.', false],
-                            ['Carla Mendes', '@Gabriel revisa o ETA antes da daily?', true],
-                            ['Tiago Lima', 'PR #482 aprovado.', false],
-                        ].map(([n, t, m]) => (
-                            <motion.div
-                                key={n as string}
-                                initial={{ opacity: 0, x: -8 }}
-                                animate={{ opacity: 1, x: 0 }}
-                                transition={{ ...fast, delay: 0.3 + (m ? 0.15 : 0) }}
-                                className="flex gap-2.5"
-                            >
-                                <span
-                                    className={cn('size-7 shrink-0 rounded-md', m ? 'bg-[#BE123C]' : 'bg-[#57534E]')}
-                                />
-                                <span>
-                                    <strong className="block">{n}</strong>
-                                    <span className={m ? 'text-[#FDA4AF]' : 'text-[#D6D3D1]'}>{t}</span>
-                                </span>
-                            </motion.div>
-                        ))}
-                    </div>
-                    <p className="text-3xl leading-tight font-bold">
-                        Conversas por canal, decisões que ficam registradas.
-                    </p>
-                    <p className="text-[15px] leading-relaxed text-[#A8A29E]">
-                        Threads, busca com filtros e arquivos no mesmo lugar.
-                    </p>
-                </aside>
+                    <CircleAlert className="size-3.5 shrink-0" />
+                    {error}
+                </motion.p>
             )}
-        </div>
+        </AnimatePresence>
     );
 }
 
@@ -119,22 +92,7 @@ export function Field({
                 aria-describedby={error ? `${id}-e` : undefined}
                 {...props}
             />
-            <AnimatePresence>
-                {error && (
-                    <motion.p
-                        id={`${id}-e`}
-                        role="alert"
-                        initial={{ opacity: 0, height: 0 }}
-                        animate={{ opacity: 1, height: 'auto' }}
-                        exit={{ opacity: 0, height: 0 }}
-                        transition={fast}
-                        className="flex items-center gap-1.5 text-xs text-destructive"
-                    >
-                        <CircleAlert className="size-3.5 shrink-0" />
-                        {error}
-                    </motion.p>
-                )}
-            </AnimatePresence>
+            <FieldError id={`${id}-e`} error={error} />
         </div>
     );
 }

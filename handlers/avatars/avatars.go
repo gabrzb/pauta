@@ -1,5 +1,3 @@
-// Package avatars changes a person's photo and serves the photos of the
-// people in a workspace.
 package avatars
 
 import (
@@ -43,8 +41,6 @@ func Store(r *web.Request) *web.Response {
 	return web.Back()
 }
 
-// Show sends the browser to the person's photo. The ?v= of each photo's URL
-// changes with the photo, so the redirect may stay cached for a while.
 func Show(r *web.Request) *web.Response {
 	id, err := r.PathInt("user")
 	if err != nil {

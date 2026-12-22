@@ -9,7 +9,6 @@ import (
 	"go.laravel.com/broadcast"
 )
 
-// What changed in a conversation.
 const (
 	MessageSent    = "sent"
 	MessageEdited  = "edited"
@@ -18,30 +17,24 @@ const (
 	MessagePinned  = "pinned"
 )
 
-// ConversationChanged tells whoever has the conversation open that its
-// messages changed.
 type ConversationChanged struct {
 	ConversationID int64  `json:"conversationId,string"`
 	MessageID      int64  `json:"messageId,string"`
 	ParentID       int64  `json:"parentId,string,omitempty"`
 	What           string `json:"what"`
-	// ClientID lets the sender's other tabs tell their own message apart.
-	ClientID string `json:"clientId,omitempty"`
+	ClientID       string `json:"clientId,omitempty"`
 }
 
 func (e ConversationChanged) BroadcastOn() []broadcast.Channel {
 	return []broadcast.Channel{broadcast.Private(fmt.Sprintf("conversations.%d", e.ConversationID))}
 }
 
-// InboxChanged tells people their sidebar changed: a new message counts as
-// unread, a new conversation appeared, or someone mentioned them.
 type InboxChanged struct {
-	UserIDs        []int64 `json:"-"`
-	ConversationID int64   `json:"conversationId,string"`
-	// Mentioned is who the message mentions, among UserIDs.
-	Mentioned []string `json:"mentioned"`
-	// Joined tells that UserIDs were just added to the channel, with no new message.
-	Joined bool `json:"joined,omitempty"`
+	UserIDs        []int64  `json:"-"`
+	ConversationID int64    `json:"conversationId,string"`
+	Mentioned      []string `json:"mentioned"`
+	Joined         bool     `json:"joined,omitempty"`
+	Workspace      string   `json:"workspace,omitempty"`
 }
 
 func (e InboxChanged) BroadcastOn() []broadcast.Channel {
@@ -53,7 +46,6 @@ func (e InboxChanged) BroadcastOn() []broadcast.Channel {
 	return channels
 }
 
-// AccessRevoked logs a removed or blocked person out of every open tab.
 type AccessRevoked struct {
 	UserID int64 `json:"-"`
 }
@@ -62,7 +54,6 @@ func (e AccessRevoked) BroadcastOn() []broadcast.Channel {
 	return []broadcast.Channel{broadcast.Private(fmt.Sprintf("users.%d", e.UserID))}
 }
 
-// MemberChanged tells the workspace that someone's name, title or status changed.
 type MemberChanged struct {
 	Workspace string `json:"-"`
 	UserID    int64  `json:"userId,string"`

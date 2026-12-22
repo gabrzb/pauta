@@ -36,7 +36,6 @@ func newTeam(t *testing.T) team {
 	return team{client, ws, owner, rota, frota}
 }
 
-// create makes a group through the form and returns it.
 func (tm team) create(t *testing.T, name string, profile models.Role, people []int64, channels ...int64) models.Group {
 	t.Helper()
 	tm.client.ActingAs(&tm.owner).From("/w/atlas/admin/groups/new").PostJSON("/w/atlas/admin/groups", map[string]any{
@@ -64,7 +63,6 @@ func (tm team) inChannel(t *testing.T, user models.User, conv models.Conversatio
 	return in
 }
 
-// assertRole checks the effective role user's next request gets.
 func (tm team) assertRole(user models.User, want models.Role) {
 	tm.client.ActingAs(&user).Get("/w/atlas/activity").AssertOK().AssertProp("role", string(want))
 }
@@ -120,7 +118,6 @@ func TestTheBroadestProfileWinsAndLeavingAGroupDropsIt(t *testing.T) {
 		DeleteJSON(tm.path(office, "/members"), map[string]any{"user_ids": []int64{rafa.ID}}).AssertOK()
 
 	tm.assertRole(rafa, models.RoleMessagesOnly)
-	// #rotas stays through the other group; #avisos-frota came only with the one she left.
 	if !tm.inChannel(t, rafa, tm.rota) || tm.inChannel(t, rafa, tm.frota) {
 		t.Error("rafa should keep #rotas and lose #avisos-frota")
 	}
@@ -211,7 +208,6 @@ func TestMentioningAGroupNotifiesItsCurrentMembers(t *testing.T) {
 	g := tm.create(t, "Motoristas", models.RoleMessagesOnly, []int64{rafa.ID, edu.ID}, tm.rota.ID)
 	tm.client.ActingAs(&tm.owner).From(tm.path(g, "")).
 		DeleteJSON(tm.path(g, "/members"), map[string]any{"user_ids": []int64{edu.ID}}).AssertOK()
-	// Edu stays in #rotas on his own, but no longer in the group.
 	if err := model.Create(tm.client.Context(), &models.ConversationMember{ConversationID: tm.rota.ID, UserID: edu.ID}); err != nil {
 		t.Fatal(err)
 	}
@@ -243,7 +239,6 @@ func TestGroupsDontReachAnotherWorkspace(t *testing.T) {
 	as.DeleteJSON(other+"/members", pick).AssertNotFound()
 	as.PostJSON(other+"/moves", map[string]any{"user_ids": []int64{rafa.ID}, "to": mine.ID}).AssertNotFound()
 	as.PostJSON(other+"/messages", map[string]any{"user_ids": []int64{rafa.ID}, "body": "oi"}).AssertNotFound()
-	// Nor do people of another workspace get into a group.
 	tm.client.ActingAs(&tm.owner).PostJSON(tm.path(mine, "/members"), map[string]any{"user_ids": []int64{stranger.ID}}).AssertNotFound()
 
 	tm.client.AssertDatabaseHas("groups", db.Values{"id": mine.ID})
@@ -263,7 +258,6 @@ func TestOnlyAdminsManageGroups(t *testing.T) {
 	tm.client.AssertDatabaseCount("groups", 1)
 }
 
-// dmWith returns the ID of the owner's DM with user, or 0 when there is none.
 func dmWith(t *testing.T, tm team, user models.User) int64 {
 	t.Helper()
 	ids, err := db.Table("conversation_members AS a").Join("conversation_members AS b", "b.conversation_id", "=", "a.conversation_id").

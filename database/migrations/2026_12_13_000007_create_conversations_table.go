@@ -11,7 +11,6 @@ func createConversationsTable(ctx context.Context) error {
 		table.ID()
 		table.ForeignID("workspace_id").Constrained().CascadeOnDelete()
 		table.String("kind")
-		// Null for DMs; Postgres lets many NULLs share the unique index.
 		table.String("name").Nullable()
 		table.String("topic").Default("")
 		table.ForeignID("created_by").References("users")

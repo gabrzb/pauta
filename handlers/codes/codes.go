@@ -1,4 +1,3 @@
-// Package codes sends a new 6-digit code for the login waiting in the session.
 package codes
 
 import (
@@ -38,6 +37,9 @@ func Store(r *web.Request) *web.Response {
 		user, err := model.Find[models.User](r, pending.UserID)
 		if err != nil {
 			return web.Fail(err)
+		}
+		if pending.Purpose == identity.DeviceCode && !user.TwoFactorEmail {
+			return web.Invalid("code", "Esta conta não usa código por e-mail.")
 		}
 		device, _ := security.Device(r)
 		err = identity.ResendCode(r, &user, pending.Purpose, device)

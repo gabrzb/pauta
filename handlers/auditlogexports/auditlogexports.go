@@ -1,4 +1,3 @@
-// Package auditlogexports downloads the history, as filtered, in CSV.
 package auditlogexports
 
 import (

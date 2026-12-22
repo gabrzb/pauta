@@ -29,7 +29,6 @@ func TestWithoutAWorkspaceTheHomeAsksForAnInvite(t *testing.T) {
 	ana := client.Create(factories.User)
 
 	client.ActingAs(&ana).Get("/login").AssertOK().AssertInertia("Workspaces/None").AssertProp("employee", false)
-	// The page that takes an invite code is there too.
 	client.ActingAs(&ana).Get("/join").AssertOK().AssertInertia("Workspaces/Join")
 }
 

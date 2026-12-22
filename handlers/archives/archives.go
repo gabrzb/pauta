@@ -1,4 +1,3 @@
-// Package archives archives a channel and restores it.
 package archives
 
 import (

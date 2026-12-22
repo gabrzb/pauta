@@ -22,27 +22,19 @@ import (
 	"app/services/platform"
 )
 
-// ErrInvalidInvite covers an unknown, expired or used code, an e-mail invite
-// opened by someone else, and a suspended workspace.
 var ErrInvalidInvite = errors.New("workspaces: invalid invite")
 
-// codeAlphabet leaves out 0, O, 1, I and L, which are easy to misread on paper.
 const codeAlphabet = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
 
-// Preview is what the invite page shows before someone accepts.
 type Preview struct {
 	Workspace models.Workspace
 	Inviter   string
-	// Email is whom an e-mail invite went to; empty for the link invite.
-	Email    string
-	Members  int
-	Channels int
-	// Role is what accepting makes of the person looking; empty for a guest
-	// whose e-mail would decide it.
-	Role models.Role
+	Email     string
+	Members   int
+	Channels  int
+	Role      models.Role
 }
 
-// InviteByEmail e-mails email a single-use invite to ws.
 func InviteByEmail(ctx context.Context, ws *models.Workspace, inviter *models.User, email string) error {
 	return inviteByEmail(ctx, ws, inviter, email, nil)
 }
@@ -68,19 +60,14 @@ func inviteByEmail(ctx context.Context, ws *models.Workspace, inviter *models.Us
 	})
 }
 
-// CreateLink makes the workspace's open invite link, in inviterID's name.
 func CreateLink(ctx context.Context, ws *models.Workspace, inviterID int64) error {
 	_, err := createInvite(ctx, ws, inviterID, nil, nil)
 
 	return err
 }
 
-// ErrSuperadmin refuses an invite to a superadmin's account.
 var ErrSuperadmin = errors.New("Esta conta é de superadmin e não participa de workspaces.")
 
-// InviteAdmin e-mails email an invite to run ws. It is refused right away to
-// an account that couldn't accept it: a superadmin's, or one that already
-// administers another workspace, and while ws is suspended.
 func InviteAdmin(ctx context.Context, ws *models.Workspace, inviter *models.User, email string) error {
 	if ws.SuspendedAt != nil {
 		return ErrSuspended
@@ -108,8 +95,6 @@ func InviteAdmin(ctx context.Context, ws *models.Workspace, inviter *models.User
 	})
 }
 
-// CancelAdminInvite undoes every invite to run workspace id that email hasn't
-// answered, and reports whether there was one.
 func CancelAdminInvite(ctx context.Context, user *models.User, id int64, email string) (bool, error) {
 	if err := auth.AuthorizeFor(ctx, user, policies.ManageWorkspaces()); err != nil {
 		return false, err
@@ -126,9 +111,6 @@ func CancelAdminInvite(ctx context.Context, user *models.User, id int64, email s
 	})
 }
 
-// MaySignUp reports whether email may get a new account through the invite
-// code, which can be empty: anyone may, unless the sign-up is closed to people
-// without an invite.
 func MaySignUp(ctx context.Context, code, email string) (bool, error) {
 	settings, err := platform.Settings(ctx)
 	if err != nil || !settings.InviteOnly {
@@ -145,14 +127,11 @@ func MaySignUp(ctx context.Context, code, email string) (bool, error) {
 	return invite.Email == nil || strings.EqualFold(*invite.Email, email), nil
 }
 
-// Invited reports whether an invite e-mailed to email still works.
 func Invited(ctx context.Context, email string) (bool, error) {
 	return model.Query[models.Invite]().WhereEq("email", strings.ToLower(email)).WhereNull("accepted_at").
 		WhereGt("expires_at", date.Now(ctx)).WhereIn("workspace_id", models.OpenWorkspaces()).Exists(ctx)
 }
 
-// Find returns what the invite page shows for code, or ErrInvalidInvite.
-// user is who is looking, or nil for a guest.
 func Find(ctx context.Context, code string, user *models.User) (*Preview, error) {
 	invite, err := usableInvite(model.Query[models.Invite](), ctx, code)
 	if err != nil {
@@ -195,12 +174,6 @@ func Find(ctx context.Context, code string, user *models.User) (*Preview, error)
 	return preview, nil
 }
 
-// Accept makes user a member of the workspace code invites to, and of its
-// #geral: an admin when the invite says so, a member when their e-mail has the
-// workspace's domain, a guest otherwise. Accepting a workspace one already
-// belongs to changes nothing, unless the invite makes them an admin; a
-// removed member comes back, with the role a newcomer would get, only through
-// an e-mail invite sent after the removal.
 func Accept(ctx context.Context, user *models.User, code string) (*models.Workspace, error) {
 	return db.TransactionValue(ctx, func(ctx context.Context) (*models.Workspace, error) {
 		// The person's account is locked before anything else, so two accepts of
@@ -239,7 +212,6 @@ func Accept(ctx context.Context, user *models.User, code string) (*models.Worksp
 			joined = true
 		}
 		if invite.Role != nil {
-			// Whoever was blocked or waiting for a code gets in too: a superadmin chose them.
 			values := db.Values{"access_state": models.AccessActive, "blocked_at": nil}
 			if role.Broader(member.Role) {
 				values["role"] = role
@@ -252,7 +224,6 @@ func Accept(ctx context.Context, user *models.User, code string) (*models.Worksp
 			if err := access.MayAdminister(ctx, ws.ID, []int64{user.ID}); err != nil {
 				return nil, err
 			}
-			// An invite sent again is answered too, so the superadmin's page stops waiting for it.
 			if _, err := model.Query[models.Invite]().WhereEq("workspace_id", ws.ID).WhereEq("email", invite.Email).
 				WhereEq("role", invite.Role).WhereNull("accepted_at").Update(ctx, db.Values{"accepted_at": date.Now(ctx)}); err != nil {
 				return nil, err
@@ -266,7 +237,6 @@ func Accept(ctx context.Context, user *models.User, code string) (*models.Worksp
 			if err != nil {
 				return nil, err
 			}
-			// A member coming back after a removal may still hold their seat in #geral.
 			if _, _, err := model.FirstOrCreate[models.ConversationMember](ctx,
 				db.Values{"conversation_id": general, "user_id": user.ID},
 				db.Values{"joined_at": date.Now(ctx)},
@@ -315,9 +285,6 @@ func invites(invite *models.Invite, user *models.User) bool {
 	return invite.Email == nil || strings.EqualFold(*invite.Email, user.Email)
 }
 
-// startLink gives a workspace its invite link once its first admin arrives,
-// in their name, and puts #geral in it too: nobody in the workspace knows the
-// superadmin who opened it.
 func startLink(ctx context.Context, ws *models.Workspace, admin *models.User) error {
 	exists, err := model.Query[models.Invite]().WhereEq("workspace_id", ws.ID).WhereNull("email").Exists(ctx)
 	if err != nil || exists {
@@ -331,7 +298,6 @@ func startLink(ctx context.Context, ws *models.Workspace, admin *models.User) er
 	return CreateLink(ctx, ws, admin.ID)
 }
 
-// roleFor is the role user gets on joining ws through invite.
 func roleFor(invite *models.Invite, ws *models.Workspace, user *models.User) models.Role {
 	if invite.Role != nil {
 		return *invite.Role
@@ -367,7 +333,6 @@ func createInvite(ctx context.Context, ws *models.Workspace, inviterID int64, em
 	}
 }
 
-// codePrefix is the workspace's initials in plain letters, as in "AT-7K2Q9".
 func codePrefix(ws *models.Workspace) string {
 	prefix := strings.Map(func(r rune) rune {
 		if r > unicode.MaxASCII || !unicode.IsLetter(r) {
@@ -395,8 +360,6 @@ func randomCode() (string, error) {
 	return string(b), nil
 }
 
-// PendingInvites counts the e-mail invites to the workspace still waiting for
-// an answer.
 func PendingInvites(ctx context.Context, workspaceID int64) (int, error) {
 	return model.Query[models.Invite]().
 		WhereEq("workspace_id", workspaceID).WhereNotNull("email").WhereNull("accepted_at").
@@ -404,7 +367,6 @@ func PendingInvites(ctx context.Context, workspaceID int64) (int, error) {
 		Count(ctx)
 }
 
-// LinkCode is the code of the workspace's invite link.
 func LinkCode(ctx context.Context, workspaceID int64) (string, error) {
 	invite, err := model.Query[models.Invite]().WhereEq("workspace_id", workspaceID).WhereNull("email").Latest("id").First(ctx)
 

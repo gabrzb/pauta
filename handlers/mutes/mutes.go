@@ -1,4 +1,3 @@
-// Package mutes silences a conversation's unread count for the person in it.
 package mutes
 
 import (

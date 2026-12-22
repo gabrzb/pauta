@@ -11,6 +11,7 @@ import {
     Download,
     FileSpreadsheet,
     FileText,
+    Hash,
     Image,
     Italic,
     Link2,
@@ -18,6 +19,7 @@ import {
     ListOrdered,
     Plus,
     Smile,
+    MessageCircle,
     MessageSquareReply,
     Reply,
     Share,
@@ -68,18 +70,28 @@ import {
 
 export const fast = { duration: 0.18, ease: [0.2, 0, 0, 1] as const };
 
-// The design's earthy tones, one per person, kept by their id.
 const AVATAR_COLORS = ['#9B6B4E', '#4E6580', '#6E5A88', '#5F6F5E', '#7A5A5E', '#7A6A4A', '#4F6B64', '#8A5A6E'];
 const avatarColor = (id: string) => AVATAR_COLORS[(Number(id) || id.length) % AVATAR_COLORS.length];
 
-export function Avatar({ user, size = 36, className }: { user: User; size?: number; className?: string }) {
-    const ws = usePage().url.match(/^\/w\/([^/?#]+)/)?.[1];
+export function Avatar({
+    user,
+    size = 36,
+    className,
+    ws: from,
+}: {
+    user: Pick<User, 'id' | 'initials' | 'avatar'> & Partial<User>;
+    size?: number;
+    className?: string;
+    ws?: string;
+}) {
+    const open = usePage().url.match(/^\/w\/([^/?#]+)/)?.[1];
+    const ws = from ?? open;
     if (user.avatar && ws)
         return (
             <img
                 alt=""
                 src={`/w/${ws}/people/${user.id}/avatar?v=${user.avatar}`}
-                className={cn('shrink-0 rounded-md object-cover', className)}
+                className={cn('shrink-0 rounded-md bg-accent object-cover', className)}
                 style={{ width: size, height: size }}
             />
         );
@@ -102,6 +114,7 @@ export function PresenceDot({ presence, className }: { presence: User['presence'
         <span
             role="img"
             aria-label={presence}
+            data-presence={presence}
             className={cn(
                 'inline-block size-2 shrink-0 rounded-full',
                 presence === 'online'
@@ -115,7 +128,6 @@ export function PresenceDot({ presence, className }: { presence: User['presence'
     );
 }
 
-// The message the conversation's composer answers, shared by the rows that start a reply and the composer.
 let replying: Message | null = null;
 const replyListeners = new Set<() => void>();
 export function setReplying(m: Message | null) {
@@ -129,7 +141,6 @@ export const useReplying = () =>
         () => replying,
     );
 
-/** The quoted start of the message a reply answers; a click takes the reader to it. */
 export function Quote({ q, onClose }: { q: NonNullable<Message['replyTo']>; onClose?: () => void }) {
     const s = useWorkspace();
     const who = s.user(q.userId).name;
@@ -164,9 +175,17 @@ export function dayLabel(ts: string) {
     if (diff === 1) return 'Ontem';
     return d.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
 }
+export function shortDay(ts: string) {
+    const label = dayLabel(ts);
+    if (label === 'Hoje' || label === 'Ontem') return label.toLowerCase();
+    const recent = Date.now() - new Date(ts).getTime() < 6 * 864e5;
+    return new Date(ts)
+        .toLocaleDateString('pt-BR', recent ? { weekday: 'short' } : { day: 'numeric', month: 'short' })
+        .replace(/ de |\./g, (x) => (x === '.' ? '' : ' '));
+}
+export const plain = (text: string) => text.replace(/[`*_~]/g, '').trim();
 export const when = (ts: string) => `${dayLabel(ts).toLowerCase()} ${hhmm(ts)}`;
 
-/* Light formatting: **bold**, _italic_, ~strike~, `code`, ```block```, @Name, links. */
 function inline(text: string, users: User[], meName: string, handles: string[]): ReactNode[] {
     const names = users.map((u) => u.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
     const groups = ['canal', ...handles].join('|');
@@ -232,8 +251,18 @@ export function RichText({ text }: { text: string }) {
     );
 }
 
-const fileIcon = { pdf: FileText, imagem: Image, planilha: FileSpreadsheet, texto: FileText };
-/** `sending` while the message isn't on the server yet: there's nothing to download. */
+function linkedIn(m: Message) {
+    const cards: { id: string; path: string; channel: string; text: string }[] = [];
+    const text = m.text.replace(/https?:\/\/\S+#m-(\d+)/g, (url, id: string) => {
+        const link = url.startsWith(`${location.origin}/w/`) && m.links?.find((l) => l.id === id);
+        if (!link) return url;
+        cards.push({ ...link, path: url.slice(location.origin.length) });
+        return '';
+    });
+    return { cards, text: cards.length ? text.trim() : m.text };
+}
+
+export const fileIcon = { pdf: FileText, imagem: Image, planilha: FileSpreadsheet, texto: FileText };
 function ImageViewer({ a, m, onClose }: { a: Attachment; m: Message; onClose: () => void }) {
     const s = useWorkspace();
     const [zoom, setZoom] = useState(1);
@@ -349,12 +378,12 @@ function ImageViewer({ a, m, onClose }: { a: Attachment; m: Message; onClose: ()
 export function AttachmentCard({ a, sending, m }: { a: Attachment; sending?: boolean; m?: Message }) {
     const { ws } = useWorkspace();
     const [open, setOpen] = useState(false);
+    const [loaded, setLoaded] = useState(false);
     const Icon = fileIcon[a.kind];
     if (a.kind === 'imagem' && !sending)
         return (
             <figure className="mt-1.5 w-fit max-w-full sm:max-w-md">
                 {open && m && <ImageViewer a={a} m={m} onClose={() => setOpen(false)} />}
-                {/* The server checks access and sends the browser on to the bucket. */}
                 <a
                     href={`/w/${ws}/files/${a.id}`}
                     target="_blank"
@@ -366,7 +395,12 @@ export function AttachmentCard({ a, sending, m }: { a: Attachment; sending?: boo
                         src={`/w/${ws}/files/${a.id}`}
                         alt={a.name}
                         loading="lazy"
-                        className="max-h-80 max-w-full rounded-lg border bg-muted object-contain"
+                        onLoad={() => setLoaded(true)}
+                        onError={() => setLoaded(true)}
+                        className={cn(
+                            'max-h-80 max-w-full rounded-lg border bg-muted object-contain',
+                            !loaded && 'h-48 w-72 animate-pulse bg-accent text-transparent',
+                        )}
                     />
                 </a>
                 <figcaption className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -386,7 +420,6 @@ export function AttachmentCard({ a, sending, m }: { a: Attachment; sending?: boo
                     {a.kind.toUpperCase()} · {formatSize(a.size)}
                 </span>
             </span>
-            {/* A plain link: the server checks access and sends the browser on to the bucket. */}
             {!sending && (
                 <Button
                     variant="ghost"
@@ -425,6 +458,7 @@ export function MessageRow({ m, compact, inThread }: { m: Message; compact?: boo
     const mine = m.userId === s.me.id;
     const mentionsMe = m.text.includes(`@${s.me.name}`);
     const saved = s.saved.includes(m.id);
+    const linked = linkedIn(m);
 
     return (
         <motion.article
@@ -502,7 +536,23 @@ export function MessageRow({ m, compact, inThread }: { m: Message; compact?: boo
                 ) : (
                     <>
                         {m.replyTo && <Quote q={m.replyTo} />}
-                        <RichText text={m.text} />
+                        {(linked.text || !linked.cards.length) && <RichText text={linked.text} />}
+                        {linked.cards.map((l) => (
+                            <Link
+                                key={l.path}
+                                href={l.path}
+                                className="mt-1 flex w-fit max-w-full items-center gap-2 rounded-lg border bg-card px-2.5 py-2 text-[13px] text-muted-foreground outline-none hover:border-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                            >
+                                {l.channel ? (
+                                    <Hash className="size-3.5 shrink-0" />
+                                ) : (
+                                    <MessageCircle className="size-3.5 shrink-0" />
+                                )}
+                                <span className="truncate">
+                                    {l.channel || 'Mensagem direta'} · “{plain(l.text) || 'Arquivo'}”
+                                </span>
+                            </Link>
+                        ))}
                     </>
                 )}
                 {m.attachments?.map((a) => (
@@ -693,17 +743,7 @@ export function MessageRow({ m, compact, inThread }: { m: Message; compact?: boo
     );
 }
 
-/** List with day dividers, grouping consecutive messages by the same author (up to 5 min). */
-export function MessageList({
-    list,
-    inThread,
-    unread = 0,
-}: {
-    list: Message[];
-    inThread?: boolean;
-    /** The first message that was unread on opening, which the "Novas mensagens" line comes before. */
-    unread?: number;
-}) {
+export function MessageList({ list, inThread, unread = 0 }: { list: Message[]; inThread?: boolean; unread?: number }) {
     const firstNew = unread ? list.find((m) => Number(m.id) >= unread)?.id : undefined;
     return (
         <AnimatePresence initial={false}>
@@ -735,6 +775,7 @@ export function MessageList({
                             <div id="novas" role="separator" className="flex items-center gap-3 px-4 py-1">
                                 <span className="h-px flex-1 bg-primary" />
                                 <span className="text-xs font-semibold text-primary">Novas mensagens</span>
+                                <span className="h-px flex-1 bg-primary" />
                             </div>
                         )}
                         <MessageRow m={m} compact={compact} inThread={inThread} />
@@ -745,12 +786,10 @@ export function MessageList({
     );
 }
 
-/* Composer with a formatting bar, mentions and attachments. */
 const wrapWith = (el: HTMLTextAreaElement, a: string, b = a) => {
     const { selectionStart: s, selectionEnd: e, value } = el;
     return { value: value.slice(0, s) + a + value.slice(s, e) + b + value.slice(e), cursor: e + a.length };
 };
-/** A file on its way: the ID arrives once the bucket has it. */
 type Pending = Attachment & { key: string; progress: number };
 
 const kindOf = (f: File): Attachment['kind'] =>
@@ -773,7 +812,6 @@ export function Composer({
     autoFocus,
     compact,
 }: {
-    /** Where attachments go; without it the composer takes none (as when editing). */
     convId?: string;
     draftKey?: string;
     initial?: string;

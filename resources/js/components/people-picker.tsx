@@ -2,6 +2,7 @@ import { useState, type ReactElement, type ReactNode } from 'react';
 import { router, usePage } from '@inertiajs/react';
 import { Search } from 'lucide-react';
 import { Avatar } from '@/components/chat';
+import { RowsSkeleton } from '@/components/loading';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -17,7 +18,6 @@ import { Input } from '@/components/ui/input';
 import { openDm, useWorkspace } from '@/lib/workspace';
 import type { User, WorkspaceProps } from '@/types';
 
-/** A dialog to pick people among those this person may find, opened by trigger with children inside it. */
 export function PeoplePicker({
     trigger,
     children,
@@ -104,13 +104,14 @@ export function PeoplePicker({
                                 </li>
                             );
                         })}
-                        {!list.length && (
+                        {!findable && (
+                            <li>
+                                <RowsSkeleton />
+                            </li>
+                        )}
+                        {findable && !list.length && (
                             <li className="p-4 text-center text-muted-foreground">
-                                {!findable
-                                    ? 'Carregando…'
-                                    : people.length
-                                      ? `Ninguém com “${q}” no nome ou cargo.`
-                                      : 'Ninguém para adicionar.'}
+                                {people.length ? `Ninguém com “${q}” no nome ou cargo.` : 'Ninguém para adicionar.'}
                             </li>
                         )}
                     </ul>
@@ -128,7 +129,6 @@ export function PeoplePicker({
     );
 }
 
-/** Starts a DM, or a group one when several people are picked. */
 export function NewMessage({ trigger, children }: { trigger: ReactElement; children: ReactNode }) {
     const { ws } = useWorkspace();
     return (

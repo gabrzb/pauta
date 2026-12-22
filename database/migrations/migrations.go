@@ -33,4 +33,6 @@ var All = []db.Migration{
 	{Name: "2026_12_24_000000_create_settings_table", Run: createSettingsTable},
 	{Name: "2026_12_24_000001_allow_audit_log_without_workspace", Run: allowAuditLogWithoutWorkspace},
 	{Name: "2026_12_24_000002_add_suspended_at_to_workspaces_table", Run: addSuspendedAtToWorkspacesTable},
+	{Name: "2026_12_24_000003_add_read_mentions", Run: addReadMentions},
+	{Name: "2026_12_25_000000_add_two_factor_to_users_table", Run: addTwoFactorToUsersTable},
 }

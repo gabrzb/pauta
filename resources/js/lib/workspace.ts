@@ -1,7 +1,18 @@
 import { router, usePage } from '@inertiajs/react';
 import { createContext, useContext } from 'react';
 import { enqueue, resend, useOnlineIds, useOutbox } from '@/lib/realtime';
-import type { Attachment, AuthUser, Conversation, Message, PermKey, Prefs, Role, User, WorkspaceProps } from '@/types';
+import type {
+    Attachment,
+    AuthUser,
+    Conversation,
+    Message,
+    PermKey,
+    Prefs,
+    Role,
+    User,
+    WorkspaceProps,
+    Workspace,
+} from '@/types';
 
 export const ROLE_LABELS: Record<Role, string> = {
     owner: 'Proprietária',
@@ -50,10 +61,6 @@ const removedUser = (id: string): User => ({
     lastSeen: '',
 });
 
-/**
- * Reads the workspace data from the Inertia props (replaces the prototype's store).
- * Until each module has a backend, its lists arrive empty.
- */
 export function useWorkspace() {
     const { props, url } = usePage<WorkspaceProps>();
     const ws = url.match(/^\/w\/([^/?#]+)/)?.[1] ?? '';
@@ -63,8 +70,10 @@ export function useWorkspace() {
         presence: onlineIds?.has(u.id) ? ('online' as const) : u.presence,
         lastSeen: seenAgo(u.lastSeenAt),
     }));
+    // The answer brings the sent message a moment before the outbox lets go of it.
+    const arrived = new Set((props.messages ?? []).map((m) => `local:${m.clientId}`));
     const outgoing = useOutbox()
-        .filter((o) => o.ws === ws)
+        .filter((o) => o.ws === ws && !arrived.has(o.msg.id))
         .map((o) => o.msg);
     const self = fromAuthUser(props.auth.user);
     const me = props.me ?? {
@@ -111,7 +120,6 @@ export function useWorkspace() {
 
 const DAY = 86_400_000;
 
-/** "agora", "há 5 min", "há 2 h", "há 3 dias" or "nunca". */
 export function seenAgo(at?: string | null) {
     if (!at) return 'nunca';
     const ms = Date.now() - new Date(at).getTime();
@@ -122,7 +130,6 @@ export function seenAgo(at?: string | null) {
     return days === 1 ? 'há 1 dia' : `há ${days} dias`;
 }
 
-/** Side panel opened by the ?painel= parameter (thread:id, perfil:id, detalhes:id). */
 export function usePanel() {
     const { url } = usePage();
     const { pathname, searchParams } = new URL(url, 'http://localhost');
@@ -138,21 +145,32 @@ export function usePanel() {
     return [searchParams.get('painel'), open] as const;
 }
 
-/** Where a message is read: its conversation loaded since it, with the thread open when it's a reply. */
 export const messagePath = (ws: string, m: { id: string; convId: string; parentId?: string | null }) =>
     `/w/${ws}/c/${m.convId}?desde=${m.parentId ?? m.id}${m.parentId ? `&painel=thread:${m.parentId}` : ''}#m-${m.id}`;
 
-/** The conversation last open in each workspace, kept in this browser. */
 export const lastConversation = {
     get: (ws: string) => localStorage.getItem(`last-conversation:${ws}`),
     set: (ws: string, id: string) => localStorage.setItem(`last-conversation:${ws}`, id),
 };
 
-/** Opens the DM with these people (a group DM for several), creating it the first time. */
+export const lastWorkspace = {
+    get: () => {
+        try {
+            return JSON.parse(localStorage.getItem('last-workspace') ?? 'null') as Pick<
+                Workspace,
+                'name' | 'initials'
+            > | null;
+        } catch {
+            return null;
+        }
+    },
+    set: (company: Pick<Workspace, 'name' | 'initials'>) =>
+        localStorage.setItem('last-workspace', JSON.stringify(company)),
+};
+
 export const openDm = (ws: string, ...userIds: string[]) =>
     router.post(`/w/${ws}/dms`, { user_ids: userIds.map(Number) });
 
-/** Actions that change data. */
 export interface WorkspaceActions {
     send: (
         convId: string,
@@ -176,7 +194,6 @@ export const useWorkspaceActions = () => useContext(WorkspaceActionsContext);
 const quiet = { preserveScroll: true, preserveState: true } as const;
 const draftTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
-/** The actions, sent to the workspace's server. */
 export function serverActions(ws: string, me: string, messages: Message[], saved: string[]): WorkspaceActions {
     const message = (id: string) => `/w/${ws}/messages/${id}`;
     return {

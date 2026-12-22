@@ -20,8 +20,7 @@ type SignUp struct {
 	Name     string `json:"name"`
 	Email    string `json:"email" transform:"lowercase"`
 	Password string `json:"password"`
-	// Invite is the code of the invite that led here, accepted once the e-mail is confirmed.
-	Invite string `json:"invite"`
+	Invite   string `json:"invite"`
 }
 
 func (f *SignUp) Rules() validation.Rules {
@@ -39,8 +38,6 @@ func (f *SignUp) Rules() validation.Rules {
 	)
 }
 
-// Create shows the sign-up form; arriving from an invite, it names the
-// workspace and fills in the invited e-mail.
 func Create(r *web.Request) *web.Response {
 	settings, err := platform.Settings(r)
 	if err != nil {
@@ -90,7 +87,7 @@ func Store(r *web.Request) *web.Response {
 	if user != nil {
 		pending.UserID = user.ID
 	}
-	security.StartPending(r, pending)
+	security.StartPending(r, pending, true)
 
 	return web.Redirect("/verify")
 }

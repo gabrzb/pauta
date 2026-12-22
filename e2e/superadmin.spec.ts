@@ -44,8 +44,10 @@ test('the superadmin suspends and reactivates a workspace, cancels an invite and
     await root.getByRole('link', { name: 'Histórico' }).click();
     await root.getByLabel('Ação').selectOption('workspace.suspended');
     await expect(root.getByRole('row').filter({ hasText: 'Suspendeu o workspace' })).toContainText('Porto Norte');
+    const exportLink = root.getByRole('link', { name: 'Exportar CSV' });
+    await expect(exportLink).toHaveAttribute('href', /workspace\.suspended/);
     const download = root.waitForEvent('download');
-    await root.getByRole('link', { name: 'Exportar CSV' }).click();
+    await exportLink.click();
     const file = await download;
     expect(file.suggestedFilename()).toBe('historico.csv');
     const sheet = await readFile((await file.path())!, 'utf8');
@@ -90,7 +92,6 @@ test('the superadmin names the platform, closes the sign-up and sets the mail se
     await root.getByRole('button', { name: 'Testar e salvar' }).click();
     await expect(root.getByText('Os e-mails saem por 127.0.0.1.')).toBeVisible();
 
-    // The other tests sign up from the login page.
     await root.getByRole('button', { name: 'Voltar ao servidor da instalação' }).click();
     await expect(root.getByText('servidor configurado na instalação')).toBeVisible();
     await root.getByRole('link', { name: 'Geral' }).click();

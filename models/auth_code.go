@@ -2,7 +2,6 @@ package models
 
 import "time"
 
-// AuthCode is a 6-digit code sent by e-mail. Only its HMAC is stored.
 type AuthCode struct {
 	ID         int64      `json:"id"`
 	UserID     int64      `json:"user_id"`

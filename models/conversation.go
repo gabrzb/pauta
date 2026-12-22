@@ -2,7 +2,6 @@ package models
 
 import "time"
 
-// ConversationKind is a channel, a DM or a group DM.
 type ConversationKind string
 
 const (

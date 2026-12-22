@@ -1,4 +1,3 @@
-// Package employeeblocks blocks an employee's access and lifts the block.
 package employeeblocks
 
 import (

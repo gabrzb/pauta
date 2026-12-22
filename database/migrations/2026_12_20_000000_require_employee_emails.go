@@ -7,8 +7,6 @@ import (
 	"go.laravel.com/schema"
 )
 
-// Every employee now logs in with their own e-mail: the contact e-mail
-// becomes the account's, and codes always go by e-mail.
 func requireEmployeeEmails(ctx context.Context) error {
 	if _, err := db.Exec(ctx, `update users set email = lower(m.contact_email)
 		from workspace_members m

@@ -16,21 +16,17 @@ import (
 	"app/policies"
 )
 
-// testTimeout is how long "Testar e salvar" waits for the server.
 const testTimeout = 15 * time.Second
 
 // ErrPasswordNeeded asks for the password again when the server or the user
 // changed: the saved one belongs to the old ones and isn't sent elsewhere.
 var ErrPasswordNeeded = errors.New("Digite a senha de novo: o servidor ou o usuário mudou.")
 
-// MailRefused is a server that didn't take the test e-mail, and why.
 type MailRefused struct{ Err error }
 
 func (e *MailRefused) Error() string { return "mail server refused the test: " + e.Err.Error() }
 func (e *MailRefused) Unwrap() error { return e.Err }
 
-// Mailer sends e-mails through the server a superadmin set, or through
-// Default, the one in .env, until there is one.
 type Mailer struct{ Default mails.SMTP }
 
 func (m Mailer) Send(ctx context.Context, email *mail.Email) error {
@@ -59,8 +55,6 @@ func (m Mailer) Send(ctx context.Context, email *mail.Email) error {
 	return server.Send(ctx, &sent)
 }
 
-// MailServer is what the "E-mail" page saves. An empty Password keeps the
-// saved one.
 type MailServer struct {
 	Host     string
 	Port     int
@@ -69,8 +63,6 @@ type MailServer struct {
 	From     string
 }
 
-// SaveMailServer sends user a test through server and, only if it is taken,
-// sends every e-mail through it from then on.
 func SaveMailServer(ctx context.Context, user *models.User, server MailServer) error {
 	if err := auth.AuthorizeFor(ctx, user, policies.ManageWorkspaces()); err != nil {
 		return err
@@ -131,8 +123,6 @@ func test(ctx context.Context, user *models.User, server MailServer) error {
 	return nil
 }
 
-// ResetMail goes back to the server in .env. userID is 0 for the command that
-// does it when nobody can log in anymore.
 func ResetMail(ctx context.Context, userID int64) error {
 	return db.Transaction(ctx, func(ctx context.Context) error {
 		n, err := model.Query[models.Settings]().WhereNotNull("mail_host").Update(ctx, db.Values{

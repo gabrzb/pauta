@@ -22,7 +22,6 @@ test('a Só mensagens employee redeems the e-mailed code, sets a password and se
     expect(shown).toBeTruthy();
     await expect(page.getByRole('row', { name: /Roberto Nunes/ })).toContainText('Código enviado agora');
 
-    // The group, with its own #motoristas-curitiba, takes Roberto into its channels.
     await page.goto('/w/transportes-sul/admin/groups/new');
     await page.getByLabel('Nome do grupo').fill('Motoristas Curitiba');
     await page.getByRole('radio', { name: /Só mensagens/ }).check();
@@ -44,19 +43,16 @@ test('a Só mensagens employee redeems the e-mailed code, sets a password and se
     await expect(phone.getByRole('link', { name: /motoristas-curitiba/ }).first()).toBeVisible();
     await expect(phone.getByRole('link', { name: /geral/ })).toHaveCount(0);
 
-    // From then on Roberto logs in like anyone else.
     await phone.getByRole('button', { name: 'Conta e configurações' }).click();
     await phone.getByRole('menuitem', { name: 'Sair' }).click();
     await expect(phone).toHaveURL(/\/login$/);
     await logIn(phone, roberto);
     await expect(phone).toHaveURL(/\/w\/transportes-sul/);
 
-    // Blocking takes the phone out on its next click.
     await page.goto('/w/transportes-sul/admin/employees');
     await page.getByRole('button', { name: 'Ações para Roberto Nunes' }).click();
     await page.getByRole('menuitem', { name: 'Bloquear acesso' }).click();
     await page.getByRole('button', { name: 'Bloquear' }).click();
     await expect(page.getByRole('row', { name: /Roberto Nunes/ })).toContainText('Suspenso em');
-    await phone.reload();
     await expect(phone).toHaveURL(/\/login$/);
 });

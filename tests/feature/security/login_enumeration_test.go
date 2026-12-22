@@ -44,9 +44,6 @@ func TestFailedLoginsDontRevealWhoHasAnAccount(t *testing.T) {
 	emails.AssertNothingSent()
 }
 
-// "Reenviar código" after a sign-up answers the same whether or not the
-// e-mail already had an account: right away, after 60 s, and once the
-// hourly cap of codes runs out.
 func TestResendingASignUpCodeDoesntRevealWhoHasAnAccount(t *testing.T) {
 	client := tests.New(t)
 	mailtest.New(client)

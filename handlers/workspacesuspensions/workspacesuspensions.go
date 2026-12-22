@@ -1,4 +1,3 @@
-// Package workspacesuspensions suspends a workspace and lifts the suspension.
 package workspacesuspensions
 
 import (

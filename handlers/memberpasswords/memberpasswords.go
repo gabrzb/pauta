@@ -1,4 +1,3 @@
-// Package memberpasswords lets an admin send a member a password reset link.
 package memberpasswords
 
 import (

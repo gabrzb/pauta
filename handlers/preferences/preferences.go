@@ -1,12 +1,13 @@
-// Package preferences is the signed-in person's own settings, the same in every workspace.
 package preferences
 
 import (
+	"go.laravel.com/inertia"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
 	"app/models"
+	"app/services/identity"
 	"app/services/notifications"
 )
 
@@ -23,6 +24,10 @@ func (f *PreferencesForm) Rules() validation.Rules {
 		rule.Field(&f.QuietTo, rule.Required, rule.DateFormat("15:04")),
 		rule.Field(&f.Timezone, rule.Required, rule.Timezone),
 	)
+}
+
+func Edit(r *web.Request) *web.Response {
+	return inertia.Render("Notifications/Preferences", inertia.Props{"security": identity.SecurityOf(models.CurrentUser(r))})
 }
 
 func Update(r *web.Request) *web.Response {

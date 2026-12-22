@@ -1,6 +1,6 @@
 import { Link, router, usePage } from '@inertiajs/react';
 import { useState, type ReactNode } from 'react';
-import type { Message } from '@/types';
+import type { Attachment, Message } from '@/types';
 import { Check, Mail, MessageCircle, MessageSquareLock, Minus, Pin, Settings, UserPlus, Users } from 'lucide-react';
 import { ROLE_LABELS, openDm, useWorkspace, useWorkspaceActions } from '@/lib/workspace';
 import { Button } from '@/components/ui/button';
@@ -12,11 +12,15 @@ import {
     MessageRow,
     PresenceDot,
     RichText,
+    fileIcon,
     hhmm,
+    shortDay,
 } from '@/components/chat';
+import { Monogram } from '@/components/monogram';
 import { PeoplePicker } from '@/components/people-picker';
 import { CloseButton } from '@/components/shell';
 import { Checkbox } from '@/components/ui/checkbox';
+import { formatSize } from '@/lib/uploads';
 
 function Head({ title, sub, onClose }: { title: string; sub?: ReactNode; onClose: () => void }) {
     return (
@@ -62,7 +66,6 @@ function Thread({ id, onClose }: { id: string; onClose: () => void }) {
                         convId={root.convId}
                         draftKey={`thread:${id}`}
                         placeholder="Responder…"
-                        // The files go with the reply only: an upload belongs to one message.
                         onSubmit={(t, f) => (
                             act.send(root.convId, t, id, f),
                             alsoSend && t && act.send(root.convId, t, undefined)
@@ -81,35 +84,43 @@ function Thread({ id, onClose }: { id: string; onClose: () => void }) {
 function Profile({ id, onClose }: { id: string; onClose: () => void }) {
     const s = useWorkspace();
     const u = s.user(id);
+    const open = s.conv(s.url.match(/\/c\/(\d+)/)?.[1] ?? '');
+    const here = open?.kind === 'dm' && open.members.includes(id) && id !== s.me.id;
     return (
         <>
             <Head title="Perfil" onClose={onClose} />
-            <div className="flex-1 overflow-y-auto p-5">
-                <Avatar user={u} size={96} className="text-3xl" />
-                <h3 className="mt-4 text-xl font-bold">{u.name}</h3>
-                <p className="text-muted-foreground">{u.title}</p>
-                <p className="mt-2 flex items-center gap-2">
-                    <PresenceDot presence={u.presence} />
-                    {u.presence === 'online' ? 'Ativo' : u.presence === 'ausente' ? 'Ausente' : `Visto ${u.lastSeen}`}
-                </p>
-                {u.status && <p className="mt-1 text-muted-foreground">{u.status}</p>}
-                <div className="mt-5 flex gap-2">
-                    {u.id !== s.me.id && (
+            <div className="flex-1 space-y-4.5 overflow-y-auto p-5">
+                <Avatar user={u} size={88} className="rounded-[14px] text-[28px]!" />
+                <div className="text-[13px] text-muted-foreground">
+                    <h3 className="text-lg font-bold text-foreground">{u.name}</h3>
+                    <p>{[u.title, s.workspace.name].filter(Boolean).join(' · ')}</p>
+                    <p className="mt-1 flex items-center gap-1.5">
+                        <PresenceDot presence={u.presence} />
+                        {u.presence === 'online'
+                            ? 'Ativo'
+                            : u.presence === 'ausente'
+                              ? 'Ausente'
+                              : `Visto ${u.lastSeen}`}
+                    </p>
+                    {u.status && <p className="mt-1">{u.status}</p>}
+                </div>
+                {u.id === s.me.id ? (
+                    <Button variant="outline" render={<Link href={`/w/${s.ws}/profile`} />}>
+                        Editar perfil
+                    </Button>
+                ) : (
+                    !here && (
                         <Button onClick={() => openDm(s.ws, u.id)}>
                             <MessageCircle />
                             Mensagem
                         </Button>
-                    )}
-                    {u.id === s.me.id && (
-                        <Button variant="outline" render={<Link href={`/w/${s.ws}/profile`} />}>
-                            Editar perfil
-                        </Button>
-                    )}
-                </div>
-                <dl className="mt-6 space-y-3 border-t pt-4">
+                    )
+                )}
+                {here && <InThisDm person={id} />}
+                <dl className="space-y-3 border-t pt-4">
                     <div className="flex gap-3">
-                        <Mail className="mt-0.5 size-4 text-muted-foreground" />
-                        <div>
+                        <Mail className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                        <div className="min-w-0 break-words">
                             <dt className="text-xs text-muted-foreground">E-mail</dt>
                             <dd>
                                 <a className="text-primary hover:underline" href={`mailto:${u.email}`}>
@@ -131,6 +142,104 @@ function Profile({ id, onClose }: { id: string; onClose: () => void }) {
     );
 }
 
+function InThisDm({ person }: { person: string }) {
+    const s = useWorkspace();
+    const { common = [], files = [] } = usePage<{ common?: string[]; files?: (Attachment & { ts: string })[] }>().props;
+    const heading = 'text-xs font-bold text-muted-foreground';
+    return (
+        <>
+            {common.length > 1 && (
+                <section className="space-y-2 border-t pt-3.5">
+                    <h4 className={heading}>Workspaces em comum</h4>
+                    <ul className="space-y-2">
+                        {common.map((ws) => (
+                            <li key={ws} className="flex items-center gap-2 text-[13px]">
+                                <Monogram ws={ws} />
+                                <span className="min-w-0 flex-1 truncate">
+                                    {s.workspaces.find((w) => w.id === ws)?.name}
+                                </span>
+                                {ws === s.ws ? (
+                                    <span className="text-xs text-muted-foreground">esta conversa</span>
+                                ) : (
+                                    <button
+                                        onClick={() => openDm(ws, person)}
+                                        className="rounded text-xs text-muted-foreground outline-none hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                                    >
+                                        Abrir DM
+                                    </button>
+                                )}
+                            </li>
+                        ))}
+                    </ul>
+                </section>
+            )}
+            {files.length > 0 && (
+                <section className="space-y-2 border-t pt-3.5">
+                    <h4 className={heading}>Arquivos nesta conversa</h4>
+                    <ul className="space-y-2">
+                        {files.map((f) => {
+                            const Icon = fileIcon[f.kind];
+                            return (
+                                <li key={f.id}>
+                                    <a
+                                        href={`/w/${s.ws}/files/${f.id}`}
+                                        target="_blank"
+                                        rel="noopener"
+                                        className="group flex items-center gap-2.5 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                    >
+                                        <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted">
+                                            <Icon className="size-3.5" />
+                                        </span>
+                                        <span className="min-w-0">
+                                            <span className="block truncate text-[13px] font-semibold group-hover:underline">
+                                                {f.name}
+                                            </span>
+                                            <span className="block text-xs text-muted-foreground">
+                                                {formatSize(f.size)} · {shortDay(f.ts)}
+                                            </span>
+                                        </span>
+                                    </a>
+                                </li>
+                            );
+                        })}
+                    </ul>
+                </section>
+            )}
+        </>
+    );
+}
+
+function Pinned({ id }: { id: string }) {
+    const s = useWorkspace();
+    const sent = usePage<{ pinned?: Message[] }>().props.pinned;
+    const pinned = sent ?? s.messages.filter((m) => m.convId === id && m.pinned);
+    return (
+        <section>
+            <h3 className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+                <Pin className="size-3" />
+                Fixadas · {pinned.length}
+            </h3>
+            {pinned.length ? (
+                pinned.map((m) => (
+                    <div key={m.id} className="mb-2 rounded-lg border bg-card p-2.5">
+                        <p className="mb-1 text-xs text-muted-foreground">
+                            <strong className="text-foreground">{s.user(m.userId).name}</strong> · {hhmm(m.ts)}
+                        </p>
+                        <div className="line-clamp-3">
+                            <RichText text={m.text} />
+                        </div>
+                    </div>
+                ))
+            ) : (
+                <p className="text-muted-foreground">
+                    Nada fixado
+                    {s.can('pin_and_channel_mention') ? '. Use “Fixar no canal” no menu de uma mensagem.' : '.'}
+                </p>
+            )}
+        </section>
+    );
+}
+
 function Details({ id, onClose }: { id: string; onClose: () => void }) {
     const s = useWorkspace();
     const c = s.conv(id);
@@ -141,9 +250,6 @@ function Details({ id, onClose }: { id: string; onClose: () => void }) {
                 <p className="p-4 text-muted-foreground">Conversa não encontrada.</p>
             </>
         );
-    // The page sends every pinned message, not only those among the loaded ones.
-    const sent = usePage<{ pinned?: Message[] }>().props.pinned;
-    const pinned = sent ?? s.messages.filter((m) => m.convId === id && m.pinned);
     const canAdd =
         c.kind === 'canal' && !c.archived && c.members.includes(s.me.id) && s.me.role !== 'guest' && !s.isRestricted;
     const files = s.messages.filter((m) => m.convId === id && m.attachments).flatMap((m) => m.attachments!);
@@ -158,29 +264,7 @@ function Details({ id, onClose }: { id: string; onClose: () => void }) {
                     </section>
                 )}
                 {s.isRestricted && <AccessCard />}
-                <section>
-                    <h3 className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
-                        <Pin className="size-3" />
-                        Fixadas · {pinned.length}
-                    </h3>
-                    {pinned.length ? (
-                        pinned.map((m) => (
-                            <div key={m.id} className="mb-2 rounded-lg border bg-card p-2.5">
-                                <p className="mb-1 text-xs text-muted-foreground">
-                                    <strong className="text-foreground">{s.user(m.userId).name}</strong> · {hhmm(m.ts)}
-                                </p>
-                                <div className="line-clamp-3">
-                                    <RichText text={m.text} />
-                                </div>
-                            </div>
-                        ))
-                    ) : (
-                        <p className="text-muted-foreground">
-                            Nada fixado
-                            {s.can('pin_and_channel_mention') ? '. Use “Fixar no canal” no menu de uma mensagem.' : '.'}
-                        </p>
-                    )}
-                </section>
+                <Pinned id={id} />
                 <section>
                     <div className="mb-2 flex items-center justify-between">
                         <h3 className="text-xs font-semibold text-muted-foreground">Membros · {c.members.length}</h3>
@@ -276,5 +360,14 @@ export function RightPanel({ spec, onClose }: { spec: string; onClose: () => voi
     const [kind, id] = spec.split(':');
     if (kind === 'thread') return <Thread id={id} onClose={onClose} />;
     if (kind === 'perfil') return <Profile id={id} onClose={onClose} />;
+    if (kind === 'fixadas')
+        return (
+            <>
+                <Head title="Mensagens fixadas" onClose={onClose} />
+                <div className="flex-1 overflow-y-auto p-4">
+                    <Pinned id={id} />
+                </div>
+            </>
+        );
     return <Details id={id} onClose={onClose} />;
 }

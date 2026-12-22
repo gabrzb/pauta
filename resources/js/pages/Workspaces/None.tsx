@@ -7,21 +7,18 @@ import { cn } from '@/lib/utils';
 
 interface Props {
     employee: boolean;
-    /** The workspaces this person is in that a superadmin suspended. */
     suspended: string[];
     [key: string]: unknown;
 }
 
 const logOut = (then?: string) => router.post('/logout', {}, { onSuccess: () => then && router.visit(then) });
 
-/** Where a logged-in person without a workspace lands. */
 export default function None() {
     const { employee, suspended } = usePage<Props>().props;
 
     if (suspended.length > 0)
         return (
             <AuthLayout
-                aside={false}
                 title="Workspace suspenso"
                 sub={`O acesso a ${suspended.join(' e ')} está suspenso para todas as pessoas. As conversas e os arquivos continuam guardados.`}
             >
@@ -39,7 +36,6 @@ export default function None() {
     if (employee)
         return (
             <AuthLayout
-                aside={false}
                 title="Seu acesso não está ativo"
                 sub="Você não está em nenhum workspace agora. Isso acontece quando o acesso é bloqueado ou encerrado."
             >
@@ -59,7 +55,6 @@ export default function None() {
 
     return (
         <AuthLayout
-            aside={false}
             title="Você ainda não está em nenhum workspace"
             sub="Entre com o código do convite que você recebeu."
         >

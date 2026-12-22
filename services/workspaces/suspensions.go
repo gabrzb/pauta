@@ -14,15 +14,12 @@ import (
 	"app/services/access"
 )
 
-// ErrSuspended refuses an invite to a workspace nobody can enter.
 var ErrSuspended = errors.New("Este workspace está suspenso. Reative-o antes de convidar.")
 
-// Suspend keeps everyone out of workspace id and deletes nothing.
 func Suspend(ctx context.Context, user *models.User, id int64) (*models.Workspace, error) {
 	return setSuspended(ctx, user, id, true)
 }
 
-// Reactivate lets everyone back into workspace id, as they were.
 func Reactivate(ctx context.Context, user *models.User, id int64) (*models.Workspace, error) {
 	return setSuspended(ctx, user, id, false)
 }
@@ -52,7 +49,6 @@ func setSuspended(ctx context.Context, user *models.User, id int64, suspended bo
 	})
 }
 
-// SuspendedFor lists the workspaces userID could enter if they weren't suspended.
 func SuspendedFor(ctx context.Context, userID int64) ([]models.Workspace, error) {
 	return model.Query[models.Workspace]().
 		WhereNotNull("suspended_at").

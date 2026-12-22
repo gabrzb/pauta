@@ -15,8 +15,6 @@ import (
 	"app/services/access"
 )
 
-// Superadmin makes an account one that creates workspaces, or takes that away.
-// It is the only way to do either.
 type Superadmin struct {
 	revoke bool
 }

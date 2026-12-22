@@ -39,7 +39,6 @@ func newRoom(t *testing.T) room {
 	return room{client, ws, owner, carla, conv}
 }
 
-// start asks for an upload URL as user and returns the pending attachment.
 func (r room) start(t *testing.T, user *models.User, name string, size int, mime string) models.Attachment {
 	t.Helper()
 	r.client.ActingAs(user).PostJSON("/w/atlas/uploads", map[string]any{
@@ -53,7 +52,6 @@ func (r room) start(t *testing.T, user *models.User, name string, size int, mime
 	return a
 }
 
-// upload stands for the browser's PUT to the bucket.
 func (r room) upload(t *testing.T, a models.Attachment, content []byte) {
 	t.Helper()
 	if err := storage.Put(r.client.Context(), a.DiskPath, content); err != nil {

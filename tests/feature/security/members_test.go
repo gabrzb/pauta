@@ -19,7 +19,6 @@ func memberPath(m models.WorkspaceMember) string {
 	return fmt.Sprintf("/w/atlas/admin/members/%d", m.ID)
 }
 
-// memberActions sends each of the admin's actions on the member at path.
 func memberActions(client *laraveltest.Client, path string) []*webtest.Response {
 	return []*webtest.Response{
 		client.Patch(path, url.Values{"role": {"guest"}}),
@@ -108,7 +107,6 @@ func TestARemovedMemberLosesTheOpenSession(t *testing.T) {
 	client.NewBrowser().WithCookie("remember_web", remember).WithoutRedirects().Get("/w/atlas").AssertRedirect("/login")
 }
 
-// shortcut: messages arrive in Task 7, which should add one here and check it survives the removal.
 func TestARemovalKeepsThePersonForTheirMessages(t *testing.T) {
 	client := tests.New(t)
 	ana := client.Create(factories.User)

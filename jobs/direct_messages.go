@@ -17,18 +17,14 @@ import (
 	"app/services/messaging"
 )
 
-// DirectMessage sends Body from SenderID to UserID in their DM. Each person
-// gets their own job, so one who can't be reached doesn't hold up the rest.
 type DirectMessage struct {
 	WorkspaceID int64
 	SenderID    int64
 	UserID      int64
 	Body        string
-	// Key makes a retry return the message the first attempt already sent.
-	Key string
+	Key         string
 }
 
-// SendDirectMessages queues body from actor to each of userIDs.
 func SendDirectMessages(ctx context.Context, actor *models.Actor, userIDs []int64, body string) error {
 	key := rand.Text()
 	list := make([]DirectMessage, 0, len(userIDs))

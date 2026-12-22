@@ -28,7 +28,7 @@ func TestSigningUpVerifiesTheEmailWithACode(t *testing.T) {
 		AssertRedirect("/verify")
 	client.Get("/verify").AssertOK().AssertInertia("Auth/Verify").AssertProp("email", "ana@empresa.com.br")
 	emails.AssertQueued(func(m mails.Code, email mail.QueuedEmail) bool {
-		return !m.NewDevice && email.HasTo("ana@empresa.com.br")
+		return !m.Login && email.HasTo("ana@empresa.com.br")
 	})
 	client.Get("/join").AssertGuest()
 
@@ -71,7 +71,7 @@ func TestANewDeviceAsksForACodeOnlyTheFirstTime(t *testing.T) {
 	user := client.Create(factories.User)
 
 	tests.LogIn(t, client, emails, &user)
-	emails.AssertQueued(func(m mails.Code, email mail.QueuedEmail) bool { return m.NewDevice && email.HasTo(user.Email) })
+	emails.AssertQueued(func(m mails.Code, email mail.QueuedEmail) bool { return m.Login && email.HasTo(user.Email) })
 
 	client.WithoutRedirects().Post("/logout", nil).AssertRedirect("/login")
 	client.WithoutRedirects().Post("/login", url.Values{"email": {user.Email}, "password": {"password"}}).
@@ -79,7 +79,6 @@ func TestANewDeviceAsksForACodeOnlyTheFirstTime(t *testing.T) {
 		AssertAuthenticatedAs(&user)
 	emails.AssertQueuedTimes[mails.Code](1)
 
-	// Another browser has no device cookie: it gets a code again.
 	other := client.NewBrowser()
 	other.WithoutRedirects().Post("/login", url.Values{"email": {user.Email}, "password": {"password"}}).AssertRedirect("/verify").AssertGuest()
 	emails.AssertQueuedTimes[mails.Code](2)
@@ -120,7 +119,6 @@ func TestCodesCanBeResentEverySixtySeconds(t *testing.T) {
 	client.From("/verify").Post("/verify/resend", nil).AssertInertia("Auth/Verify").AssertFlash("resent", true)
 	emails.AssertQueuedTimes[mails.Code](2)
 
-	// The new code replaced the first one.
 	client.Post("/verify", url.Values{"code": {first}}).AssertInvalid("code").AssertGuest()
 	client.WithoutRedirects().Post("/verify", url.Values{"code": {tests.LastCode(t, emails)}}).AssertAuthenticatedAs(&user)
 }
@@ -210,7 +208,6 @@ func TestRememberMeSurvivesTheDeviceCodeStep(t *testing.T) {
 			res := client.WithoutRedirects().Post("/verify", url.Values{"code": {tests.LastCode(t, emails)}}).AssertAuthenticatedAs(&user)
 			assertRemembered(t, res, remember)
 
-			// A trusted device logs in straight away, with the box as it is now.
 			client.WithoutRedirects().Post("/logout", nil)
 			res = client.WithoutRedirects().Post("/login", form).AssertRedirect("/home")
 			assertRemembered(t, res, remember)

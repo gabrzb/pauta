@@ -48,7 +48,6 @@ func TestMessagesOfAPrivateChannelStayWithItsMembers(t *testing.T) {
 	client.ActingAs(&carla).PostJSON(fmt.Sprintf("/w/atlas/c/%d/messages", diretoria.ID), map[string]any{"body": "oi"}).AssertNotFound()
 	client.ActingAs(&carla).PostJSON(fmt.Sprintf("/w/atlas/messages/%d/reactions", secret.ID), map[string]any{"emoji": "👀"}).AssertNotFound()
 	client.ActingAs(&carla).Post(fmt.Sprintf("/w/atlas/messages/%d/save", secret.ID), nil).AssertNotFound()
-	// A thread reply can't hang from a message of another conversation.
 	client.ActingAs(&carla).PostJSON(fmt.Sprintf("/w/atlas/c/%d/messages", produto.ID), map[string]any{"body": "oi", "parent_id": secret.ID}).AssertNotFound()
 	client.AssertDatabaseMissing("messages", db.Values{"user_id": carla.ID})
 }

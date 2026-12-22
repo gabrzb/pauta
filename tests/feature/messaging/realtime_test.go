@@ -26,7 +26,6 @@ func TestSendingAMessageReachesTheConversationAndTheOtherMembers(t *testing.T) {
 			e.What == events.MessageSent && e.MessageID == msg.ID && e.ClientID == "c-1" &&
 			b.Payload()["text"] == nil && b.Payload()["body"] == nil
 	})
-	// Only the owner is in the room: the outsider's name is no notice for them.
 	broadcasts.AssertBroadcasted(func(e events.InboxChanged, b broadcasttest.Broadcast) bool {
 		return len(b.Channels) == 1 && b.Channels[0] == broadcast.Private(fmt.Sprintf("users.%d", r.owner.ID)) &&
 			len(e.Mentioned) == 1 && e.Mentioned[0] == fmt.Sprint(r.owner.ID)

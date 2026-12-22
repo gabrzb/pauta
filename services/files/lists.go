@@ -10,7 +10,6 @@ import (
 	"app/models"
 )
 
-// File is an attachment as a message shows it.
 type File struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
@@ -18,7 +17,6 @@ type File struct {
 	Kind string `json:"kind"`
 }
 
-// Shared is a file as the Arquivos page lists it, with where it was sent.
 type Shared struct {
 	File
 	UserID string    `json:"userId"`
@@ -41,7 +39,6 @@ func (r row) file() File {
 	return File{ID: strconv.FormatInt(r.ID, 10), Name: r.Name, Size: r.Size, Kind: Kind(r.Mime)}
 }
 
-// ForMessages returns the files of messages ids, by message.
 func ForMessages(ctx context.Context, ids []int64) (map[int64][]File, error) {
 	rows, err := db.Table("attachments").WhereIn("message_id", ids).WhereEq("status", models.AttachmentReady).
 		OrderBy("id").Get[row](ctx)
@@ -56,25 +53,33 @@ func ForMessages(ctx context.Context, ids []int64) (map[int64][]File, error) {
 	return byMessage, nil
 }
 
-// SharedWith returns the newest 500 files sent in the conversations the
-// actor is in.
 func SharedWith(ctx context.Context, actor *models.Actor) ([]Shared, error) {
-	rows, err := db.Table("attachments").
+	return shared(ctx, actor, func(q *db.Query) *db.Query { return q.Limit(500) })
+}
+
+func InConversation(ctx context.Context, actor *models.Actor, convID int64) ([]Shared, error) {
+	return shared(ctx, actor, func(q *db.Query) *db.Query {
+		return q.WhereEq("attachments.conversation_id", convID).Limit(5)
+	})
+}
+
+func shared(ctx context.Context, actor *models.Actor, narrow func(*db.Query) *db.Query) ([]Shared, error) {
+	rows, err := narrow(db.Table("attachments").
 		Join("messages", "messages.id", "=", "attachments.message_id").
 		WhereEq("attachments.workspace_id", actor.WorkspaceID).WhereEq("attachments.status", models.AttachmentReady).
 		WhereNull("messages.deleted_at").
 		WhereIn("attachments.conversation_id", db.Table("conversation_members").Select("conversation_id").WhereEq("user_id", actor.UserID)).
 		Select("attachments.id", "attachments.message_id", "attachments.name", "attachments.size", "attachments.mime",
 			"attachments.uploader_id", "attachments.conversation_id", "attachments.created_at").
-		OrderByDesc("attachments.id").Limit(500).
+		OrderByDesc("attachments.id")).
 		Get[row](ctx)
-	shared := make([]Shared, len(rows))
+	list := make([]Shared, len(rows))
 	for i, r := range rows {
-		shared[i] = Shared{
+		list[i] = Shared{
 			File: r.file(), UserID: strconv.FormatInt(r.UploaderID, 10),
 			ConvID: strconv.FormatInt(r.ConversationID, 10), TS: r.CreatedAt,
 		}
 	}
 
-	return shared, err
+	return list, err
 }

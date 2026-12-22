@@ -1,4 +1,3 @@
-/** "1,8 MB", "96 KB". */
 export const formatSize = (bytes: number) =>
     bytes >= 1024 * 1024
         ? `${(bytes / 1024 / 1024).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} MB`
@@ -13,10 +12,6 @@ interface Signed {
     headers: Record<string, string[]>;
 }
 
-/**
- * Sends file straight to the bucket: the server registers it and signs the URL, then the
- * browser PUTs the bytes. Resolves to the attachment's ID, or rejects with the message to show.
- */
 export async function upload(ws: string, convId: string, file: File, onProgress: (pct: number) => void) {
     const res = await fetch(`/w/${ws}/uploads`, {
         method: 'POST',

@@ -1,4 +1,3 @@
-// Package pins pins a message to its conversation and unpins it.
 package pins
 
 import (

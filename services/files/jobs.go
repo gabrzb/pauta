@@ -10,7 +10,6 @@ import (
 	"app/models"
 )
 
-// DeleteAttachments deletes the files of deleted messages, objects and records.
 type DeleteAttachments struct {
 	IDs []int64
 }
@@ -24,7 +23,6 @@ func (j DeleteAttachments) Handle(ctx context.Context) error {
 	return discardAll(ctx, list)
 }
 
-// PurgeStaleUploads deletes uploads no message took within a day.
 type PurgeStaleUploads struct{}
 
 func (PurgeStaleUploads) Handle(ctx context.Context) error {

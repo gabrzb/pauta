@@ -1,17 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, router } from '@inertiajs/react';
-import { Archive, ArrowDown, ArrowLeft, BellOff, Hash, Info, Lock, Pin, Users } from 'lucide-react';
+import { Archive, ArrowDown, ArrowLeft, BellOff, Hash, Info, Loader2, Lock, Pin, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import {
-    Avatar,
-    Composer,
-    EmptyState,
-    MessageList,
-    PresenceDot,
-    Quote,
-    setReplying,
-    useReplying,
-} from '@/components/chat';
+import { Avatar, Composer, EmptyState, MessageList, Quote, setReplying, useReplying } from '@/components/chat';
+import { MentionsInbox } from '@/components/mentions';
+import { Monogram } from '@/components/monogram';
 import { lastConversation, usePanel, useWorkspace, useWorkspaceActions } from '@/lib/workspace';
 import { useTypists } from '@/lib/realtime';
 import type { Conversation } from '@/types';
@@ -19,11 +12,8 @@ import type { Conversation } from '@/types';
 interface Props {
     conversation: Conversation | null;
     access: 'member' | 'outside' | 'denied';
-    /** Where the messages shown start once one more page is loaded; 0 when there are none before. */
     older?: number;
-    /** Whether the messages shown stop before the newest. */
     newer?: boolean;
-    /** The first message unread before this visit; 0 when there's none. */
     unread?: number;
 }
 
@@ -45,7 +35,6 @@ export default function Show({ conversation: c, access, older = 0, newer = false
     const act = useWorkspaceActions();
     const [, openPanel] = usePanel();
     const end = useRef<HTMLDivElement>(null);
-    // Whether the reader is at the newest message, so a picture that loads late keeps them there.
     const atEnd = useRef(true);
     // The message a link opened at, kept in view while pictures load until the reader scrolls.
     const anchor = useRef<HTMLElement | null>(null);
@@ -53,7 +42,7 @@ export default function Show({ conversation: c, access, older = 0, newer = false
     const [firstUnread] = useState(unread);
     const [away, setAway] = useState(false);
     const [missed, setMissed] = useState(false);
-    // The first message shown when older ones were asked for, and where it was.
+    const [loadingOlder, setLoadingOlder] = useState(false);
     const kept = useRef<{ el: HTMLElement; top: number } | null>(null);
     const log = useRef<HTMLDivElement>(null);
     const id = c?.id ?? '';
@@ -78,9 +67,7 @@ export default function Show({ conversation: c, access, older = 0, newer = false
 
     // scrollIntoView returns a Promise in recent Chromium; React would call it as the effect's cleanup.
     useEffect(() => {
-        // A copied link (#m-<id>) opens at its message instead of the newest.
         const linked = location.hash.startsWith('#m-') && document.getElementById(location.hash.slice(1));
-        // Otherwise it opens where the unread messages start.
         const target = linked || document.getElementById('novas');
         anchor.current = target;
         if (target) {
@@ -92,7 +79,6 @@ export default function Show({ conversation: c, access, older = 0, newer = false
         if (access === 'member' && id) lastConversation.set(s.ws, id);
     }, [id]);
 
-    // Older messages come in above: the reader stays at the one they were reading.
     const firstId = list[0]?.id;
     useLayoutEffect(() => {
         if (!kept.current || !log.current) return;
@@ -100,7 +86,6 @@ export default function Show({ conversation: c, access, older = 0, newer = false
         kept.current = null;
     }, [firstId]);
 
-    // A new message takes to the end who is already there, or who sent it.
     const lastId = list.at(-1)?.id;
     const newest = useRef(0);
     useEffect(() => {
@@ -132,6 +117,8 @@ export default function Show({ conversation: c, access, older = 0, newer = false
 
     const other = c.kind === 'dm' ? s.user(c.members.find((m) => m !== s.me.id) ?? '') : null;
     const label = c.kind === 'canal' ? `#${c.name}` : c.name;
+    const details = other ? `perfil:${other.id}` : `detalhes:${id}`;
+    const first = other ?? s.user(c.members.find((m) => m !== s.me.id) ?? '');
     return (
         <>
             <header className="flex h-13 shrink-0 items-center gap-2 border-b px-2 md:px-4">
@@ -140,49 +127,78 @@ export default function Show({ conversation: c, access, older = 0, newer = false
                     size="icon-sm"
                     className="md:hidden"
                     aria-label="Voltar"
-                    render={<Link href={`/w/${s.ws}`} />}
+                    render={<Link href={`/w/${s.ws}${c.kind === 'canal' || s.isRestricted ? '' : '/dms'}`} />}
                 >
                     <ArrowLeft />
                 </Button>
-                <div className="min-w-0 shrink-0">
-                    <h1 className="flex shrink-0 items-center gap-1 text-[0.95rem] font-bold">
+                <div className={c.kind === 'canal' ? 'min-w-0 shrink-0' : 'min-w-0'}>
+                    <h1 className="flex items-center gap-1 text-[0.95rem] font-bold">
                         {c.kind === 'canal' ? (
-                            c.private ? (
-                                <Lock className="size-4" />
-                            ) : (
-                                <Hash className="size-4" />
-                            )
-                        ) : other ? (
-                            <PresenceDot presence={other.presence} className="mr-1" />
-                        ) : null}
-                        {c.name}
+                            <>
+                                {c.private ? <Lock className="size-4" /> : <Hash className="size-4" />}
+                                {c.name}
+                            </>
+                        ) : (
+                            <button
+                                onClick={() => openPanel(details)}
+                                title={other ? 'Ver perfil' : 'Ver detalhes'}
+                                className="group flex min-w-0 items-center gap-2.5 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            >
+                                <Avatar user={first} size={30} />
+                                <span className="truncate group-hover:underline">{c.name || first.name}</span>
+                            </button>
+                        )}
                         {c.muted && <BellOff className="size-3.5 text-muted-foreground" aria-label="silenciado" />}
                     </h1>
                     {c.kind !== 'dm' && (
                         <p className="text-xs text-muted-foreground sm:hidden">{c.members.length} membros</p>
                     )}
                 </div>
-                <p className="hidden min-w-0 flex-1 truncate text-muted-foreground sm:block">
-                    {c.topic || other?.title || `${c.members.length} pessoas`}
-                </p>
+                {c.kind === 'canal' ? (
+                    <p className="hidden min-w-0 flex-1 truncate text-muted-foreground sm:block">
+                        {c.topic || `${c.members.length} pessoas`}
+                    </p>
+                ) : (
+                    !s.isRestricted && (
+                        <span className="flex h-[22px] shrink-0 items-center gap-1.5 rounded-md bg-muted pr-2 pl-1 text-xs font-semibold max-sm:hidden">
+                            <Monogram ws={s.ws} size={16} />
+                            {s.workspace.name}
+                        </span>
+                    )
+                )}
                 <div className="ml-auto flex items-center gap-1">
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        className="max-sm:hidden"
-                        onClick={() => openPanel(`detalhes:${id}`)}
-                        aria-label={`Detalhes, ${c.members.length} membros`}
-                        title="Detalhes: membros, fixadas e arquivos"
-                    >
-                        <Users />
-                        {c.members.length}
-                    </Button>
+                    {!other && (
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            className="max-sm:hidden"
+                            onClick={() => openPanel(details)}
+                            aria-label={`Detalhes, ${c.members.length} membros`}
+                            title="Detalhes: membros, fixadas e arquivos"
+                        >
+                            <Users />
+                            {c.members.length}
+                        </Button>
+                    )}
+                    {c.kind === 'canal' && (
+                        <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            className="max-sm:hidden"
+                            aria-label="Mensagens fixadas"
+                            title="Mensagens fixadas"
+                            onClick={() => openPanel(`fixadas:${id}`)}
+                        >
+                            <Pin />
+                        </Button>
+                    )}
+                    <MentionsInbox />
                     <Button
                         variant="ghost"
                         size="icon-sm"
                         className="sm:hidden"
-                        aria-label="Detalhes"
-                        onClick={() => openPanel(`detalhes:${id}`)}
+                        aria-label={other ? 'Ver perfil' : 'Detalhes'}
+                        onClick={() => openPanel(details)}
                     >
                         <Info />
                     </Button>
@@ -190,7 +206,7 @@ export default function Show({ conversation: c, access, older = 0, newer = false
             </header>
             {pinned.length > 0 && (
                 <button
-                    onClick={() => openPanel(`detalhes:${id}`)}
+                    onClick={() => openPanel(`fixadas:${id}`)}
                     className="flex shrink-0 items-center gap-2 truncate border-b bg-muted px-4 max-sm:hidden py-1.5 text-left text-xs hover:bg-accent"
                 >
                     <Pin className="size-3" />
@@ -221,12 +237,19 @@ export default function Show({ conversation: c, access, older = 0, newer = false
                         <Button
                             variant="outline"
                             size="sm"
+                            disabled={loadingOlder}
                             onClick={() => {
                                 const el = document.getElementById(`m-${firstId}`);
                                 kept.current = el && { el, top: el.offsetTop };
-                                router.reload({ data: { desde: older }, only: ['messages', 'older', 'newer'] });
+                                router.reload({
+                                    data: { desde: older },
+                                    only: ['messages', 'older', 'newer'],
+                                    onStart: () => setLoadingOlder(true),
+                                    onFinish: () => setLoadingOlder(false),
+                                });
                             }}
                         >
+                            {loadingOlder && <Loader2 className="animate-spin" />}
                             Mensagens anteriores
                         </Button>
                     </div>
@@ -290,7 +313,6 @@ export default function Show({ conversation: c, access, older = 0, newer = false
                     </div>
                 ) : (
                     <>
-                        {/* A fixed-height strip, so the composer doesn't jump when someone starts typing. */}
                         <p
                             className="flex h-5 items-center gap-1.5 px-1 text-[11px] text-muted-foreground"
                             aria-live="polite"
@@ -323,13 +345,12 @@ export default function Show({ conversation: c, access, older = 0, newer = false
                             key={id}
                             convId={id}
                             draftKey={id}
-                            placeholder={`Mensagem em ${label}`}
+                            placeholder={c.kind === 'canal' ? `Mensagem em ${label}` : `Mensagem para ${label}`}
                             onSubmit={(t, f) => {
                                 const reply = quote
                                     ? { id: quote.id, userId: quote.userId, text: quote.text }
                                     : undefined;
                                 const send = () => act?.send(id, t, undefined, f, reply);
-                                // The message goes to the end, which isn't on the screen: go there first.
                                 if (newer) router.visit(`/w/${s.ws}/c/${id}`, { onSuccess: send });
                                 else send();
                                 setReplying(null);

@@ -32,7 +32,6 @@ func Callback(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if !mayCreate {
-		// Google vouches for the e-mail, so an invite sent to it is enough without its link.
 		if mayCreate, err = workspaces.Invited(r, profile.VerifiedEmail()); err != nil {
 			return web.Fail(err)
 		}
@@ -52,19 +51,5 @@ func Callback(r *web.Request) *web.Response {
 		return web.RedirectRoute("login")
 	}
 
-	// The provider already checked who this is, so this browser is trusted.
-	device, newCookie := security.Device(r)
-	if err := identity.TrustDevice(r, user.ID, device); err != nil {
-		return web.Fail(err)
-	}
-	if err := security.LogIn(r, user, security.RememberedChoice(r)); err != nil {
-		return web.Fail(err)
-	}
-
-	res := security.RedirectHome(r, user)
-	if newCookie != nil {
-		res.WithCookie(newCookie)
-	}
-
-	return res
+	return security.FinishLogin(r, user, security.RememberedChoice(r), true)
 }

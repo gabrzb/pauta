@@ -1,4 +1,3 @@
-// Package groupmoves moves people from one group to another.
 package groupmoves
 
 import (

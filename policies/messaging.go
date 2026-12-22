@@ -10,11 +10,8 @@ import (
 	"app/models"
 )
 
-// EditWindow is how long after sending a person may edit or delete a message.
 const EditWindow = 15 * time.Minute
 
-// ChangeOwnMessage allows editing or deleting msg: only who wrote it, with
-// edit_own, in the first 15 minutes.
 func ChangeOwnMessage(msg *models.Message) auth.Ability[models.Actor] {
 	return func(ctx context.Context, actor *models.Actor) error {
 		switch {

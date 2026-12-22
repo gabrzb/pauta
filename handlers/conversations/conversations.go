@@ -1,8 +1,7 @@
-// Package conversations shows channels and DMs, creates channels and edits
-// their settings.
 package conversations
 
 import (
+	"context"
 	"fmt"
 	"strconv"
 	"strings"
@@ -17,7 +16,9 @@ import (
 	"app/models"
 	"app/security"
 	"app/services/conversations"
+	"app/services/files"
 	"app/services/messaging"
+	"app/services/workspaces"
 )
 
 type NewChannel struct {
@@ -40,7 +41,6 @@ type ChannelSettings struct {
 }
 
 func (f *ChannelSettings) Rules(r *web.Request) (validation.Rules, error) {
-	// Update has already refused a bad ID.
 	id, _ := r.PathInt("id")
 
 	return validation.For(f,
@@ -50,7 +50,6 @@ func (f *ChannelSettings) Rules(r *web.Request) (validation.Rules, error) {
 	), nil
 }
 
-// channelName checks a channel name, unique in the workspace but for channel ignore.
 func channelName(r *web.Request, ignore int64) []validation.Rule {
 	return []validation.Rule{
 		rule.Required.Message("Letras minúsculas, números e hífen, de 2 a 40 caracteres."),
@@ -81,6 +80,13 @@ func Show(r *web.Request) *web.Response {
 	if err := conversations.MarkRead(r, actor, id); err != nil {
 		return web.Fail(err)
 	}
+	if thread, ok := strings.CutPrefix(r.URL.Query().Get("painel"), "thread:"); ok {
+		if parentID, err := strconv.ParseInt(thread, 10, 64); err == nil {
+			if err := messaging.ReadThread(r, actor.UserID, id, parentID); err != nil {
+				return web.Fail(err)
+			}
+		}
+	}
 	from, _ := strconv.ParseInt(r.URL.Query().Get("desde"), 10, 64)
 	window, err := messaging.Page(r, actor, id, from)
 	if err != nil {
@@ -91,10 +97,25 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return inertia.Render("Conversations/Show", inertia.Props{
+	props := inertia.Props{
 		"conversation": conv, "access": access, "pinned": pinned, "unread": unread,
 		"messages": window.Messages, "older": window.Older, "newer": window.Newer,
-	})
+	}
+	if conv.Kind != models.KindChannel {
+		if actor.Role != models.RoleMessagesOnly {
+			props["dms"] = func(ctx context.Context) ([]conversations.WorkspaceDMs, error) {
+				return conversations.AllDMs(ctx, actor.UserID)
+			}
+		}
+		props["files"] = func(ctx context.Context) ([]files.Shared, error) {
+			return files.InConversation(ctx, actor, id)
+		}
+		props["common"] = func(ctx context.Context) ([]string, error) {
+			return workspaces.InCommon(ctx, id)
+		}
+	}
+
+	return inertia.Render("Conversations/Show", props)
 }
 
 func Store(r *web.Request) *web.Response {
