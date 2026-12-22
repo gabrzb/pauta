@@ -21,7 +21,6 @@ export default function None() {
     if (suspended.length > 0)
         return (
             <AuthLayout
-                aside={false}
                 title="Workspace suspenso"
                 sub={`O acesso a ${suspended.join(' e ')} está suspenso para todas as pessoas. As conversas e os arquivos continuam guardados.`}
             >
@@ -39,7 +38,6 @@ export default function None() {
     if (employee)
         return (
             <AuthLayout
-                aside={false}
                 title="Seu acesso não está ativo"
                 sub="Você não está em nenhum workspace agora. Isso acontece quando o acesso é bloqueado ou encerrado."
             >
@@ -59,7 +57,6 @@ export default function None() {
 
     return (
         <AuthLayout
-            aside={false}
             title="Você ainda não está em nenhum workspace"
             sub="Entre com o código do convite que você recebeu."
         >
