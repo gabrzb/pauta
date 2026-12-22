@@ -21,17 +21,13 @@ import (
 	"app/services/platform"
 )
 
-// accessAlphabet leaves out 0/O and 1/I, which people misread off paper.
 const accessAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
 var (
-	// ErrCodeExpired is an AT-XXXXX code past its 7 days, never used.
 	ErrCodeExpired = errors.New("identity: access code expired")
 	accessCodeForm = regexp.MustCompile(`^[A-Z0-9]{5}$`)
 )
 
-// IssueAccessCode gives the member a new AT-XXXXX code, voiding the one they
-// had, and returns it, to be e-mailed: this is the only time it exists in clear.
 func IssueAccessCode(ctx context.Context, workspaceID, userID int64) (string, error) {
 	return db.TransactionValue(ctx, func(ctx context.Context) (string, error) {
 		settings, err := platform.Settings(ctx)
@@ -62,7 +58,6 @@ func IssueAccessCode(ctx context.Context, workspaceID, userID int64) (string, er
 	})
 }
 
-// VoidAccessCodes spends the member's pending codes, as blocking does.
 func VoidAccessCodes(ctx context.Context, workspaceID, userID int64) error {
 	_, err := model.Query[models.AccessCode]().
 		WhereEq("workspace_id", workspaceID).WhereEq("user_id", userID).WhereNull("used_at").
@@ -71,17 +66,10 @@ func VoidAccessCodes(ctx context.Context, workspaceID, userID int64) error {
 	return err
 }
 
-// FindAccessCode returns the pending code raw names, whoever it belongs to,
-// if that person may still use it. It returns ErrCodeExpired for one past its
-// days and ErrInvalidCode for anything else: unknown, used, replaced, or of a
-// blocked or removed member.
 func FindAccessCode(ctx context.Context, raw string) (*models.AccessCode, error) {
 	return findAccessCode(ctx, raw, false)
 }
 
-// RedeemAccessCode spends the code raw names, as FindAccessCode finds it,
-// admits its member to the workspace and marks their e-mail verified: the code
-// reached them there.
 func RedeemAccessCode(ctx context.Context, raw string) (*models.AccessCode, error) {
 	return db.TransactionValue(ctx, func(ctx context.Context) (*models.AccessCode, error) {
 		row, err := findAccessCode(ctx, raw, true)
@@ -138,10 +126,6 @@ func findAccessCode(ctx context.Context, raw string, lock bool) (*models.AccessC
 	return &row, nil
 }
 
-// AttemptAccessCode counts a try of an AT-XXXXX code from ip, before the code
-// is looked up, so a parallel burst can't try more than the limit. It returns
-// a *rate.TooManyAttemptsError past it. A code that works clears the count
-// (ClearAccessCodeAttempts): a depot's people share one IP.
 func AttemptAccessCode(ctx context.Context, ip string) error {
 	_, err := rate.Attempt(ctx, "access-code:"+ip, rate.PerMinute(10), rate.PerHour(30))
 
@@ -152,7 +136,6 @@ func ClearAccessCodeAttempts(ctx context.Context, ip string) error {
 	return rate.Clear(ctx, "access-code:"+ip)
 }
 
-// normalizeAccessCode keeps the 5 characters after "AT-", however they were typed.
 func normalizeAccessCode(raw string) string {
 	code := strings.Map(func(r rune) rune {
 		if r >= 'a' && r <= 'z' {
@@ -171,11 +154,9 @@ func normalizeAccessCode(raw string) string {
 	return code
 }
 
-// randomReadable returns n random characters of accessAlphabet.
 func randomReadable(n int) string {
 	b := make([]byte, n)
 	for i := range b {
-		// rand.Text's alphabet would do, but people copy these off paper.
 		b[i] = accessAlphabet[randIndex(len(accessAlphabet))]
 	}
 

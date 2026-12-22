@@ -1,5 +1,3 @@
-// Package groupmessages sends one message to people of a group, each in
-// their own DM.
 package groupmessages
 
 import (

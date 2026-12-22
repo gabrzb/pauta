@@ -1,4 +1,3 @@
-// Package messages sends, edits and deletes messages.
 package messages
 
 import (

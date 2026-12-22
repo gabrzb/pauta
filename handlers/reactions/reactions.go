@@ -1,4 +1,3 @@
-// Package reactions toggles a person's emoji on a message.
 package reactions
 
 import (

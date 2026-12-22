@@ -56,10 +56,9 @@ func TestTheSessionCookieIsHTTPOnlyAndLax(t *testing.T) {
 
 func TestTheSessionCookieIsSecureInProduction(t *testing.T) {
 	client := tests.New(t, laraveltest.Env(map[string]string{
-		"APP_ENV":   "production",
-		"APP_DEBUG": "false",
-		"APP_URL":   "https://example.com",
-		// even an explicit opt-out in the environment must not drop Secure in production
+		"APP_ENV":               "production",
+		"APP_DEBUG":             "false",
+		"APP_URL":               "https://example.com",
 		"SESSION_SECURE_COOKIE": "false",
 		"SESSION_HTTP_ONLY":     "false",
 	}))

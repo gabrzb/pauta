@@ -83,13 +83,11 @@ func TestACanceledInviteStopsWorking(t *testing.T) {
 	cancel()
 	cancel()
 	client.AssertDatabaseHas("audit_log", db.Values{"workspace_id": ws.ID, "action": "admin.invite_canceled"})
-	// The workspace, its invite and one cancellation.
 	client.AssertDatabaseCount("audit_log", 3)
 	if _, err := workspaces.Accept(client.Context(), &ana, code); err != workspaces.ErrInvalidInvite {
 		t.Errorf("want ErrInvalidInvite, got %v", err)
 	}
 
-	// One already accepted stays, and so does its admin.
 	if err := workspaces.InviteAdmin(client.Context(), ws, &root, ana.Email); err != nil {
 		t.Fatal(err)
 	}

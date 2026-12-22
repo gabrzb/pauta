@@ -14,14 +14,10 @@ import (
 	"app/services/files"
 )
 
-// PageSize is how many messages a conversation shows at a time.
 const PageSize = 50
 
-// MaxWindow is the most messages it shows once the reader goes back in time.
 const MaxWindow = 500
 
-// Item is a message as the frontend shows it. The body goes out raw, never
-// as HTML: the frontend renders the restricted Markdown itself.
 type Item struct {
 	ID          string       `json:"id"`
 	ConvID      string       `json:"convId"`
@@ -34,11 +30,9 @@ type Item struct {
 	Pinned      bool         `json:"pinned"`
 	Reactions   []Reaction   `json:"reactions"`
 	Attachments []files.File `json:"attachments"`
-	// Links are the messages the text links to, among those the reader may see.
-	Links []Linked `json:"links,omitempty"`
+	Links       []Linked     `json:"links,omitempty"`
 }
 
-// Quote is the start of the message a reply answers; Text is empty once it's deleted.
 type Quote struct {
 	ID     string `json:"id"`
 	UserID string `json:"userId"`
@@ -50,18 +44,12 @@ type Reaction struct {
 	Users []string `json:"users"`
 }
 
-// Window is a run of a conversation's messages, oldest first, followed by
-// their thread replies.
 type Window struct {
 	Messages []Item
-	// Older is where the window starts once it takes one more page back, 0 when there's none.
-	Older int64
-	// Newer tells that the window ends before the newest message.
-	Newer bool
+	Older    int64
+	Newer    bool
 }
 
-// Page returns conversation convID's messages since from, up to MaxWindow, and
-// never fewer than its newest PageSize (all it returns when from is 0).
 func Page(ctx context.Context, actor *models.Actor, convID, from int64) (*Window, error) {
 	conv, err := conversations.Member(ctx, actor, convID)
 	if err != nil {
@@ -110,7 +98,6 @@ func Page(ctx context.Context, actor *models.Actor, convID, from int64) (*Window
 	return w, addLinks(ctx, actor.UserID, w.Messages)
 }
 
-// Saved returns the IDs of the messages the actor saved in their workspace.
 func Saved(ctx context.Context, actor *models.Actor) ([]string, error) {
 	ids, err := db.Table("saved_messages").Join("messages", "messages.id", "=", "saved_messages.message_id").
 		Join("conversations", "conversations.id", "=", "messages.conversation_id").

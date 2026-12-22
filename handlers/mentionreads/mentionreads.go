@@ -1,4 +1,3 @@
-// Package mentionreads marks a person's mentions read, in every workspace.
 package mentionreads
 
 import (
@@ -10,7 +9,6 @@ import (
 	"app/services/messaging"
 )
 
-// Read is up to which message: one that arrives meanwhile stays new.
 type Read struct {
 	Until int64 `json:"until"`
 }

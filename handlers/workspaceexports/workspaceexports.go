@@ -1,5 +1,3 @@
-// Package workspaceexports downloads the superadmin's list of workspaces, as
-// filtered, in CSV.
 package workspaceexports
 
 import (

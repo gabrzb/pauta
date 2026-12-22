@@ -1,4 +1,3 @@
-// Package security holds the HTTP protections that apply to every response.
 package security
 
 import (
@@ -11,8 +10,6 @@ import (
 	"go.laravel.com/web"
 )
 
-// Headers adds the Content Security Policy, with a per-request nonce for the
-// scripts Vite writes, and the headers that block framing and referrer leaks.
 type Headers struct{}
 
 func (Headers) Handle(r *web.Request, next web.Next) *web.Response {
@@ -29,7 +26,6 @@ func (Headers) Handle(r *web.Request, next web.Next) *web.Response {
 	return res
 }
 
-// websocket is the Reverb server Echo connects to, when broadcasting goes through it.
 func websocket(cfg *config.Config) string {
 	conn := cfg.Broadcasting.Connections[cfg.Broadcasting.Connection]
 	if conn.Driver != "reverb" {
@@ -39,8 +35,6 @@ func websocket(cfg *config.Config) string {
 	return " " + strings.Replace(conn.URL, "http", "ws", 1)
 }
 
-// bucket is the origin of the S3 bucket the browser uploads attachments to
-// and loads photos from, when the default disk is one.
 func bucket(cfg *config.Config) string {
 	disk, ok := cfg.Filesystems.Disks[cfg.Filesystems.Default].(config.S3Disk)
 	switch {
@@ -61,7 +55,6 @@ func bucket(cfg *config.Config) string {
 }
 
 func policy(nonce string, local bool, websocket, bucket string) string {
-	// In local development Vite serves scripts, styles, and fonts from its own port and pushes updates over a websocket...
 	dev := ""
 	if local {
 		dev = " http://localhost:* ws://localhost:*"

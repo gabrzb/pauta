@@ -32,7 +32,6 @@ func Callback(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if !mayCreate {
-		// Google vouches for the e-mail, so an invite sent to it is enough without its link.
 		if mayCreate, err = workspaces.Invited(r, profile.VerifiedEmail()); err != nil {
 			return web.Fail(err)
 		}

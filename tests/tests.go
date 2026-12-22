@@ -13,7 +13,6 @@ func New(t testing.TB, with ...laraveltest.Option) *laraveltest.Client {
 	return NewApp(t, bootstrap.Options(), with...)
 }
 
-// NewApp is New for options a test changed, such as a Users provider of its own.
 func NewApp(t testing.TB, options laravel.Options, with ...laraveltest.Option) *laraveltest.Client {
 	with = append([]laraveltest.Option{
 		laraveltest.Env(map[string]string{

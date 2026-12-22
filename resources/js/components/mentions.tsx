@@ -10,7 +10,6 @@ import { messagePath, useWorkspace } from '@/lib/workspace';
 import { cn } from '@/lib/utils';
 import type { Note, WorkspaceProps } from '@/types';
 
-/** Marks read every mention up to the newest one listed: one that arrives meanwhile stays new. */
 export const readMentions = (ws: string, notes: Note[]) =>
     router.post(
         `/w/${ws}/mentions/read`,
@@ -18,7 +17,6 @@ export const readMentions = (ws: string, notes: Note[]) =>
         { preserveScroll: true, preserveState: true, only: ['mentions', 'newMentions', 'items'] },
     );
 
-/** A mention, or a reply to a thread of mine, from any workspace, linking to its message. */
 export function NoteRow({ n, onOpen }: { n: Note; onOpen?: () => void }) {
     const { workspaces } = useWorkspace();
     const place = n.where || 'mensagem direta';
@@ -57,7 +55,6 @@ export function NoteRow({ n, onOpen }: { n: Note; onOpen?: () => void }) {
     );
 }
 
-/** The header's inbox: the latest mentions of every workspace, and how many are new. */
 export function MentionsInbox() {
     const { ws } = useWorkspace();
     const { mentions, newMentions = 0 } = usePage<WorkspaceProps>().props;

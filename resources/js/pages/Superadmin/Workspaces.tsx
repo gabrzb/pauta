@@ -31,7 +31,6 @@ interface Row {
     suspended: boolean;
     created_at: string;
     admins: string[];
-    /** The e-mails whose admin invite still works. */
     pending_admins: string[];
 }
 

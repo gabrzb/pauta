@@ -33,7 +33,6 @@ func TestCodesAreSingleUse(t *testing.T) {
 		AssertRedirect("/verify").Cookie("pauta_device").Value
 	code := tests.LastCode(t, emails)
 
-	// Same user, purpose, device and code both times: only used_at differs.
 	if err := identity.ConfirmCode(client.Context(), user.ID, identity.DeviceCode, device, code); err != nil {
 		t.Fatalf("the first use was refused: %v", err)
 	}
@@ -41,7 +40,6 @@ func TestCodesAreSingleUse(t *testing.T) {
 		t.Errorf("the second use answered %v, want ErrInvalidCode", err)
 	}
 
-	// The same browser, with its session and device cookie, can't replay it either.
 	client.Post("/verify", url.Values{"code": {code}}).AssertInvalid("code").AssertGuest()
 }
 

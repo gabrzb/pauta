@@ -1,6 +1,3 @@
-// Package home is where a logged-in user lands: their first workspace, or,
-// without one, the page that lets them use an invite or leave. A superadmin
-// lands on the list of workspaces.
 package home
 
 import (

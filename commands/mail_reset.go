@@ -8,8 +8,6 @@ import (
 	"app/services/platform"
 )
 
-// MailReset is the way back in when the mail server set on the superadmin's
-// page stops working: logging in on a new browser takes a code by e-mail.
 type MailReset struct{}
 
 func (*MailReset) Name() string        { return "mail:reset" }

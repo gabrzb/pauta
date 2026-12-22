@@ -1,5 +1,3 @@
-// Package codepasswords is the step after a first access code: the person
-// chooses their password, and logs in with e-mail and password from then on.
 package codepasswords
 
 import (
@@ -40,7 +38,6 @@ func Create(r *web.Request) *web.Response {
 	return inertia.Render("Auth/SetPassword", inertia.Props{"email": user.Email})
 }
 
-// Store sets the password and logs in: the code proved the e-mail. It only fills an empty password: it never replaces one.
 func Store(r *web.Request) *web.Response {
 	setup, ok := security.PendingPasswordSetup(r)
 	if !ok {

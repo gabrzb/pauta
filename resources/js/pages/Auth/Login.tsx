@@ -9,7 +9,6 @@ import { AuthLayout, FieldError, emailOk } from '@/layouts/auth-layout';
 import { usePlatform } from '@/lib/platform';
 import { cn } from '@/lib/utils';
 
-// Shrinks with the P on a short window, so an error still fits inside it.
 const tall = 'h-12.5 lg:h-[min(50px,50*var(--u,1px))]';
 
 function IconField({

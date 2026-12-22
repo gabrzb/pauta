@@ -1,5 +1,3 @@
-// Package notifications keeps each person's preferences and e-mails the
-// digest of the mentions they haven't read.
 package notifications
 
 import (
@@ -18,15 +16,12 @@ import (
 	"app/services/platform"
 )
 
-// Save stores user's preferences.
 func Save(ctx context.Context, user *models.User, p models.Preferences) error {
 	return model.Update(ctx, user, db.Values{"preferences": db.NewJSON(p)})
 }
 
-// DigestAfter is how long a mention waits unread before the digest carries it.
 const DigestAfter = time.Hour
 
-// digestLimit is how many mentions one e-mail lists; the rest only count.
 const digestLimit = 20
 
 type pending struct {
@@ -40,10 +35,6 @@ type pending struct {
 	Body         string
 }
 
-// SendDigests e-mails, to whoever asked for the digest, the mentions they
-// haven't read an hour after they came. Only conversations they are still in,
-// of workspaces they may still use, count, and each mention goes out once.
-// Someone in their quiet hours gets theirs on the first run after.
 type SendDigests struct{}
 
 func (SendDigests) Handle(ctx context.Context) error {

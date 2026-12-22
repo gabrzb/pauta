@@ -20,13 +20,10 @@ import (
 	"app/support/picture"
 )
 
-// logoHeight is twice what the screens and e-mails show, for dense displays.
 const logoHeight = 64
 
-// ErrBadLogo refuses a file that isn't a picture the platform can use.
 var ErrBadLogo = errors.New("Não foi possível usar esta imagem. Envie um PNG ou JPG de até 4000 pixels de lado, no máximo 8 vezes mais largo que alto.")
 
-// SetLogo makes the picture in file the platform's logo.
 func SetLogo(ctx context.Context, user *models.User, file io.ReadSeeker) error {
 	if err := auth.AuthorizeFor(ctx, user, policies.ManageWorkspaces()); err != nil {
 		return err
@@ -56,7 +53,6 @@ func SetLogo(ctx context.Context, user *models.User, file io.ReadSeeker) error {
 	return replaceLogo(ctx, user, &path, "logo.updated")
 }
 
-// RemoveLogo brings the built-in logo back.
 func RemoveLogo(ctx context.Context, user *models.User) error {
 	if err := auth.AuthorizeFor(ctx, user, policies.ManageWorkspaces()); err != nil {
 		return err

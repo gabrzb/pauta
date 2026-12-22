@@ -14,7 +14,6 @@ import (
 	"app/tests"
 )
 
-// withReverb signs subscriptions: the log and discard connections refuse them all.
 var withReverb = laraveltest.Env(map[string]string{
 	"BROADCAST_CONNECTION": "reverb",
 	"REVERB_APP_ID":        "pauta",
@@ -39,7 +38,6 @@ func TestConversationChannelsAdmitOnlyTheirMembers(t *testing.T) {
 
 	subscribe(client, &ana, fmt.Sprintf("private-conversations.%d", private.ID)).AssertOK()
 	subscribe(client, &carla, fmt.Sprintf("private-conversations.%d", private.ID)).AssertForbidden()
-	// Outside a public channel, the messages aren't hers to read yet.
 	subscribe(client, &carla, fmt.Sprintf("private-conversations.%d", public.ID)).AssertForbidden()
 	subscribe(client, &ana, fmt.Sprintf("private-conversations.%d", other.ID)).AssertForbidden()
 	subscribe(client, &ana, "private-conversations.999999").AssertForbidden()

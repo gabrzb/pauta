@@ -5,7 +5,6 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 
-/** A page of a list, as the server's paginator sends it. */
 export interface Page<T> {
     data: T[];
     from: number | null;
@@ -17,10 +16,8 @@ export interface Page<T> {
 
 type Filters = Record<string, string | number>;
 
-/** The filters that are set, as they go in the address. */
 const set = (filters: Filters) => Object.fromEntries(Object.entries(filters).filter(([, value]) => value));
 
-/** Returns a function that changes some of the filters in the address and goes back to the first page. */
 export function useFilters<T extends Filters>(path: string, filters: T) {
     return (change: Partial<T>) =>
         router.get(path, set({ ...filters, ...change } as Filters), {
@@ -33,7 +30,6 @@ export function useFilters<T extends Filters>(path: string, filters: T) {
 const control =
     'h-8 max-w-full rounded-md border bg-card px-2 outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
-/** A search box that filters once the person stops typing. */
 export function SearchFilter({
     label,
     value,
@@ -77,7 +73,6 @@ export function SelectFilter({
     onChange,
 }: {
     label: string;
-    /** The choice that doesn't filter. */
     all: string;
     options: { value: string; label: string }[];
     value: string;
@@ -117,7 +112,6 @@ export function DateFilter({
     );
 }
 
-/** Downloads every row the filters match, not only the page on screen. */
 export function ExportButton({ path, filters }: { path: string; filters: Filters }) {
     const query = new URLSearchParams(set(filters) as Record<string, string>).toString();
     return (

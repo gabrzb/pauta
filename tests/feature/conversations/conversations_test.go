@@ -176,8 +176,8 @@ func TestUnreadCountsLikeThePrototype(t *testing.T) {
 	produto := tests.Channel(t, client, ws, "produto", false, &owner, &carla)
 
 	first := tests.Message(t, client, produto, &owner, nil)
-	tests.Message(t, client, produto, &carla, nil)    // her own
-	tests.Message(t, client, produto, &owner, &first) // a thread reply
+	tests.Message(t, client, produto, &carla, nil)
+	tests.Message(t, client, produto, &owner, &first)
 	deleted := tests.Message(t, client, produto, &owner, nil)
 	if _, err := model.Query[models.Message]().WhereEq("id", deleted.ID).Update(client.Context(), db.Values{"deleted_at": db.Raw("now()")}); err != nil {
 		t.Fatal(err)

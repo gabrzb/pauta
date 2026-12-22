@@ -1,5 +1,3 @@
-// Package mailsettings is the superadmin's "E-mail" page: the server the
-// platform's e-mails go out through.
 package mailsettings
 
 import (
@@ -21,7 +19,6 @@ type Form struct {
 	Host     string `json:"host"`
 	Port     int    `json:"port"`
 	Username string `json:"username"`
-	// Password is empty to keep the saved one.
 	Password string `json:"password"`
 	From     string `json:"from"`
 }
@@ -40,8 +37,6 @@ func (f *Form) Rules() validation.Rules {
 	)
 }
 
-// Edit shows the server in use. Its password never leaves the server: the
-// page only learns whether there is one.
 func Edit(r *web.Request) *web.Response {
 	settings, err := platform.Settings(r)
 	if err != nil {
@@ -78,7 +73,6 @@ func Update(r *web.Request) *web.Response {
 	return web.Back()
 }
 
-// Destroy goes back to the server in .env.
 func Destroy(r *web.Request) *web.Response {
 	if err := platform.ResetMail(r, models.CurrentUser(r).ID); err != nil {
 		return web.Fail(err)
@@ -88,7 +82,6 @@ func Destroy(r *web.Request) *web.Response {
 	return web.Back()
 }
 
-// explain names the field to fix, and how, from what the server answered.
 func explain(err error) (field, message string) {
 	if reply, ok := errors.AsType[*textproto.Error](err); ok {
 		switch reply.Code {

@@ -10,12 +10,9 @@ type Method = 'email' | 'authenticator' | 'key';
 interface Props {
     email: string;
     purpose: 'email' | 'device';
-    /** The code of the invite a sign-up came from, or empty. */
     invite: string;
     methods: Method[];
-    /** The method the page opens on. */
     method: Method;
-    /** Whether an e-mail code already went out for this login. */
     emailed: boolean;
 }
 
@@ -45,7 +42,6 @@ export default function Verify({ email, purpose, invite, methods, method: initia
     useEffect(() => {
         if (page.flash.resent === true) setSent(true);
     }, [page.flash]);
-    // The server accepts one resend every 60 s.
     useEffect(() => {
         if (!sent) return;
         const t = setTimeout(() => setSent(false), 60_000);

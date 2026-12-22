@@ -19,13 +19,11 @@ import (
 
 const administersElsewhere = "Carla Mendes já administra outro workspace."
 
-// twoWorkspaces is Atlas, where Carla is an ordinary member, and Feira, each
-// with an owner of its own.
 type twoWorkspaces struct {
 	*testing.T
 	client       *laraveltest.Client
 	atlas, feira *models.Workspace
-	ana, bruno   models.User // own Atlas and Feira
+	ana, bruno   models.User
 	carla        models.User
 	inAtlas      models.WorkspaceMember
 }

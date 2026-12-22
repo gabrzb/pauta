@@ -31,7 +31,6 @@ var (
 )
 
 type Confirm struct {
-	// Method is empty for e-mail.
 	Method identity.Method `json:"method"`
 	Code   string          `json:"code"`
 }
@@ -97,7 +96,6 @@ func Store(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 	}
-	// The owner passed the second step from this browser: trust it.
 	if err := identity.TrustDevice(r, user.ID, device); err != nil {
 		return web.Fail(err)
 	}
@@ -106,8 +104,6 @@ func Store(r *web.Request) *web.Response {
 	}
 
 	res := security.RedirectHome(r, &user)
-	// A sign-up that came from an invite lands in the workspace; an invite that
-	// went stale meanwhile leaves the person on its page, which says so.
 	if pending.Invite != "" {
 		ws, err := workspaces.Accept(r, &user, pending.Invite)
 		_, elsewhere := errors.AsType[*access.AdministersElsewhere](err)

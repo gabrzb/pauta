@@ -1,4 +1,3 @@
-// Package codes sends a new 6-digit code for the login waiting in the session.
 package codes
 
 import (

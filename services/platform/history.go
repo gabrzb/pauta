@@ -15,13 +15,11 @@ import (
 	"app/policies"
 )
 
-// ActionType is a kind of action the history can be narrowed to.
 type ActionType struct {
 	Value string `json:"value"`
 	Label string `json:"label"`
 }
 
-// ActionTypes are the actions the history knows, in the order its filter shows them.
 var ActionTypes = []ActionType{
 	{"workspace.created", "Workspace criado"},
 	{"workspace.suspended", "Workspace suspenso"},
@@ -46,30 +44,22 @@ var ActionTypes = []ActionType{
 	{"superadmin.revoked", "Superadmin retirado"},
 }
 
-// HistoryFilters narrow the history; a zero field doesn't. Q is part of the
-// name of who acted or was acted on, or of an e-mail.
 type HistoryFilters struct {
-	Q         string
-	Workspace int64
-	Action    string
-	// Since and Until bound the time: from Since on, and before Until.
+	Q            string
+	Workspace    int64
+	Action       string
 	Since, Until time.Time
 }
 
-// Line is an action as the history tells it.
 type Line struct {
-	ID         int64     `json:"id"`
-	CreatedAt  time.Time `json:"created_at"`
-	Actor      string    `json:"actor"`
-	Superadmin bool      `json:"superadmin"`
-	// Description says what was done, as in "Bloqueou Diego Ramos".
-	Description string `json:"description"`
-	// Workspace is empty for an action on the platform itself.
-	Workspace string `json:"workspace"`
+	ID          int64     `json:"id"`
+	CreatedAt   time.Time `json:"created_at"`
+	Actor       string    `json:"actor"`
+	Superadmin  bool      `json:"superadmin"`
+	Description string    `json:"description"`
+	Workspace   string    `json:"workspace"`
 }
 
-// History lists a page of the administrative actions that match filters,
-// newest first.
 func History(ctx context.Context, user *models.User, filters HistoryFilters, page pagination.Page) (*pagination.Paginator[Line], error) {
 	if err := auth.AuthorizeFor(ctx, user, policies.ManageWorkspaces()); err != nil {
 		return nil, err
@@ -82,7 +72,6 @@ func History(ctx context.Context, user *models.User, filters HistoryFilters, pag
 	return list.Map(action.line), nil
 }
 
-// AllHistory is History without pages, read as it is ranged over.
 func AllHistory(ctx context.Context, user *models.User, filters HistoryFilters) (iter.Seq2[Line, error], error) {
 	if err := auth.AuthorizeFor(ctx, user, policies.ManageWorkspaces()); err != nil {
 		return nil, err
@@ -132,9 +121,6 @@ func history(filters HistoryFilters) *db.Query {
 	return query
 }
 
-// action is a row of the audit log with the names it points at. Actor is nil
-// for a command on the server, or once their account is gone, and Target
-// unless the action was on a member.
 type action struct {
 	ID         int64
 	Action     string
@@ -225,7 +211,6 @@ func (a action) describe() string {
 	return a.Action
 }
 
-// describeSettings tells each setting that changed and its new value.
 func describeSettings(changes map[string]any) string {
 	var told []string
 	for _, s := range []struct{ column, format string }{

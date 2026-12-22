@@ -6,7 +6,6 @@ import { Section } from '@/layouts/superadmin-layout';
 
 interface Props {
     mail: {
-        /** Null while e-mails go out through the server in .env. */
         host: string | null;
         port: number;
         username: string | null;

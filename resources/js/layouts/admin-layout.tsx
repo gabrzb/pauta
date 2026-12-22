@@ -20,7 +20,6 @@ interface Menu {
     bottom?: ReactNode;
 }
 
-/** An area's side menu; the item with no `to` is the area's first page, at `base`. */
 export function SideMenu({ label, base, items, top, bottom, className }: Menu & { className?: string }) {
     const { url } = usePage();
     const path = url.split('?')[0].replace(/\/$/, '');
@@ -58,7 +57,6 @@ export function SideMenu({ label, base, items, top, bottom, className }: Menu & 
     );
 }
 
-/** An area with its own side menu. */
 export function MenuLayout({ children, ...menu }: Menu & { children: ReactNode }) {
     return (
         <div className="flex h-dvh flex-col md:flex-row">

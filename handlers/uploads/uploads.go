@@ -1,5 +1,3 @@
-// Package uploads hands the browser a signed URL to send an attachment
-// straight to the bucket.
 package uploads
 
 import (

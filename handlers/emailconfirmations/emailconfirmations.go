@@ -1,5 +1,3 @@
-// Package emailconfirmations turns the code by e-mail on and off as the
-// signed-in person's second step.
 package emailconfirmations
 
 import (

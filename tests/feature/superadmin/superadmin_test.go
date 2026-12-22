@@ -106,7 +106,6 @@ func TestASuperadminCreatesAWorkspaceForItsAdmin(t *testing.T) {
 
 	create(client, &root, map[string]any{
 		"name": "  Atlas   Logística ", "admin_email": " Carla@Atlaslog.com.br ",
-		// Fields the form doesn't have change nothing.
 		"domain": "fora.com", "created_by": carla.ID, "role": "owner", "user_id": root.ID,
 	}).AssertOK().AssertInertia("Superadmin/Workspaces").
 		AssertFlash("success", "Workspace Atlas Logística criado. Convite enviado a carla@atlaslog.com.br").
@@ -122,7 +121,6 @@ func TestASuperadminCreatesAWorkspaceForItsAdmin(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The same invite sent twice is answered once.
 	if err := workspaces.InviteAdmin(client.Context(), &ws, &root, carla.Email); err != nil {
 		t.Fatal(err)
 	}
@@ -172,7 +170,6 @@ func TestASuperadminInvitesAnotherAdmin(t *testing.T) {
 	emails.AssertQueued(func(_ mails.Invite, email mail.QueuedEmail) bool { return email.HasTo("ana@atlas.com.br") })
 	client.AssertDatabaseHas("invites", db.Values{"workspace_id": ws.ID, "email": "ana@atlas.com.br", "role": "admin"})
 
-	// Both invites still work, so both show; one sent twice shows once.
 	invite(ws.ID, "errado@atlas.com.br").AssertOK()
 	invite(ws.ID, "ana@atlas.com.br").AssertOK().
 		AssertProp("workspaces.data.0.pending_admins", []any{"ana@atlas.com.br", "errado@atlas.com.br"})

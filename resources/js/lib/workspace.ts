@@ -61,10 +61,6 @@ const removedUser = (id: string): User => ({
     lastSeen: '',
 });
 
-/**
- * Reads the workspace data from the Inertia props (replaces the prototype's store).
- * Until each module has a backend, its lists arrive empty.
- */
 export function useWorkspace() {
     const { props, url } = usePage<WorkspaceProps>();
     const ws = url.match(/^\/w\/([^/?#]+)/)?.[1] ?? '';
@@ -122,7 +118,6 @@ export function useWorkspace() {
 
 const DAY = 86_400_000;
 
-/** "agora", "há 5 min", "há 2 h", "há 3 dias" or "nunca". */
 export function seenAgo(at?: string | null) {
     if (!at) return 'nunca';
     const ms = Date.now() - new Date(at).getTime();
@@ -133,7 +128,6 @@ export function seenAgo(at?: string | null) {
     return days === 1 ? 'há 1 dia' : `há ${days} dias`;
 }
 
-/** Side panel opened by the ?painel= parameter (thread:id, perfil:id, detalhes:id). */
 export function usePanel() {
     const { url } = usePage();
     const { pathname, searchParams } = new URL(url, 'http://localhost');
@@ -149,17 +143,14 @@ export function usePanel() {
     return [searchParams.get('painel'), open] as const;
 }
 
-/** Where a message is read: its conversation loaded since it, with the thread open when it's a reply. */
 export const messagePath = (ws: string, m: { id: string; convId: string; parentId?: string | null }) =>
     `/w/${ws}/c/${m.convId}?desde=${m.parentId ?? m.id}${m.parentId ? `&painel=thread:${m.parentId}` : ''}#m-${m.id}`;
 
-/** The conversation last open in each workspace, kept in this browser. */
 export const lastConversation = {
     get: (ws: string) => localStorage.getItem(`last-conversation:${ws}`),
     set: (ws: string, id: string) => localStorage.setItem(`last-conversation:${ws}`, id),
 };
 
-/** The company last open in this browser, for the seal on the login page. */
 export const lastWorkspace = {
     get: () => {
         try {
@@ -175,11 +166,9 @@ export const lastWorkspace = {
         localStorage.setItem('last-workspace', JSON.stringify(company)),
 };
 
-/** Opens the DM with these people (a group DM for several), creating it the first time. */
 export const openDm = (ws: string, ...userIds: string[]) =>
     router.post(`/w/${ws}/dms`, { user_ids: userIds.map(Number) });
 
-/** Actions that change data. */
 export interface WorkspaceActions {
     send: (
         convId: string,
@@ -203,7 +192,6 @@ export const useWorkspaceActions = () => useContext(WorkspaceActionsContext);
 const quiet = { preserveScroll: true, preserveState: true } as const;
 const draftTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
-/** The actions, sent to the workspace's server. */
 export function serverActions(ws: string, me: string, messages: Message[], saved: string[]): WorkspaceActions {
     const message = (id: string) => `/w/${ws}/messages/${id}`;
     return {

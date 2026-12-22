@@ -1,5 +1,3 @@
-// Package platform holds what a superadmin sets for every workspace, and the
-// record of administrative actions.
 package platform
 
 import (
@@ -19,14 +17,12 @@ import (
 	"app/services/access"
 )
 
-// Settings returns the platform's settings.
 func Settings(ctx context.Context) (*models.Settings, error) {
 	settings, err := model.Query[models.Settings]().First(ctx)
 
 	return &settings, err
 }
 
-// Name is what the platform goes by.
 func Name(ctx context.Context, settings *models.Settings) string {
 	if settings.Name != nil {
 		return *settings.Name
@@ -35,8 +31,6 @@ func Name(ctx context.Context, settings *models.Settings) string {
 	return config.From(ctx).App.Name
 }
 
-// LogoPath is the address of the logo inside the application, or "" for the
-// built-in one. It changes with the logo, so browsers may keep it.
 func LogoPath(settings *models.Settings) string {
 	if settings.LogoPath == nil {
 		return ""
@@ -45,7 +39,6 @@ func LogoPath(settings *models.Settings) string {
 	return "/logo/" + path.Base(*settings.LogoPath)
 }
 
-// Brand is the platform's name and logo, as its e-mails show them.
 func Brand(ctx context.Context) (mails.Brand, error) {
 	settings, err := Settings(ctx)
 	if err != nil {
@@ -59,7 +52,6 @@ func Brand(ctx context.Context) (mails.Brand, error) {
 	return brand, nil
 }
 
-// General is what the "Geral" page saves.
 type General struct {
 	Name       string
 	InviteOnly bool
@@ -69,7 +61,6 @@ type General struct {
 	StorageGB  *int
 }
 
-// SaveGeneral changes the settings and records the ones that really changed.
 func SaveGeneral(ctx context.Context, user *models.User, general General) error {
 	if err := auth.AuthorizeFor(ctx, user, policies.ManageWorkspaces()); err != nil {
 		return err
@@ -103,7 +94,6 @@ func SaveGeneral(ctx context.Context, user *models.User, general General) error 
 	})
 }
 
-// record tells the history about a change to the platform itself.
 func record(ctx context.Context, userID int64, action string, data map[string]any) error {
 	return access.Audit(ctx, &models.Actor{UserID: userID}, action, "settings", 0, data)
 }

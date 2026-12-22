@@ -30,7 +30,6 @@ func TestLoginNeverRedirectsToAnotherHost(t *testing.T) {
 
 			client.WithSession(map[string]any{"url.intended": intended})
 			res := tests.LogIn(t, client, emails, &user)
-			// At most the path survives: "//evil.example/x" lands on /x, here.
 			location := res.Header.Get("Location")
 			if !strings.HasPrefix(location, "/") || strings.HasPrefix(location, "//") || strings.Contains(location, "\\") || strings.Contains(location, "evil") {
 				t.Errorf("intended %q redirected to %q", intended, location)
@@ -39,8 +38,6 @@ func TestLoginNeverRedirectsToAnotherHost(t *testing.T) {
 	}
 }
 
-// A forged Host header makes the URL that Authenticate stores point elsewhere;
-// the login keeps only its path.
 func TestAForgedHostHeaderDoesntLeadOutside(t *testing.T) {
 	client := tests.New(t)
 	emails := mailtest.New(client)

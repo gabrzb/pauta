@@ -9,7 +9,6 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 
-/** A dialog with one form; it closes by unmounting, so it always opens empty. */
 export function FormDialog(props: {
     title: string;
     description: ReactNode;

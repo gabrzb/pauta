@@ -1,5 +1,3 @@
-// Package conversations holds channels, DMs and group DMs, and who may see,
-// join and read them.
 package conversations
 
 import (
@@ -18,11 +16,10 @@ import (
 	"app/policies"
 )
 
-// What a person sees of a conversation they open.
 const (
-	AccessMember  = "member"  // they're in it
-	AccessOutside = "outside" // a public channel they may join
-	AccessDenied  = "denied"  // a public channel their profile keeps them out of
+	AccessMember  = "member"
+	AccessOutside = "outside"
+	AccessDenied  = "denied"
 )
 
 var (
@@ -31,7 +28,6 @@ var (
 	ErrNoDM     = auth.Deny("Seu perfil só abre conversa com quem está nos seus canais.")
 )
 
-// Channel is the name, topic, description and privacy of a new or edited channel.
 type Channel struct {
 	Name        string
 	Topic       string
@@ -39,16 +35,12 @@ type Channel struct {
 	Private     bool
 }
 
-// Find returns conversation id of the actor's workspace, whoever may see it.
-// Another workspace's conversation is not found.
 func Find(ctx context.Context, actor *models.Actor, id int64) (*models.Conversation, error) {
 	conv, err := model.Query[models.Conversation]().WhereEq("workspace_id", actor.WorkspaceID).Find(ctx, id)
 
 	return &conv, err
 }
 
-// Open returns conversation id as the actor sees it. A private channel or DM
-// they're not in is not found.
 func Open(ctx context.Context, actor *models.Actor, id int64) (*Summary, string, error) {
 	conv, err := Find(ctx, actor, id)
 	if err != nil {
@@ -78,7 +70,6 @@ func Open(ctx context.Context, actor *models.Actor, id int64) (*Summary, string,
 	return &list[0], access, nil
 }
 
-// Create makes a channel with the actor as its first member.
 func Create(ctx context.Context, actor *models.Actor, ch Channel) (*models.Conversation, error) {
 	if err := auth.AuthorizeFor(ctx, actor, policies.Use(models.PermCreateChannels)); err != nil {
 		return nil, err
@@ -97,7 +88,6 @@ func Create(ctx context.Context, actor *models.Actor, ch Channel) (*models.Conve
 	})
 }
 
-// Update renames a channel the actor is in and sets its topic and description.
 func Update(ctx context.Context, actor *models.Actor, id int64, ch Channel) error {
 	conv, err := memberChannel(ctx, actor, id)
 	if err != nil {
@@ -110,7 +100,6 @@ func Update(ctx context.Context, actor *models.Actor, id int64, ch Channel) erro
 	return model.Update(ctx, conv, db.Values{"name": ch.Name, "topic": ch.Topic, "description": ch.Description})
 }
 
-// Join puts the actor in a public channel they may browse.
 func Join(ctx context.Context, actor *models.Actor, id int64) (*models.Conversation, error) {
 	conv, err := Find(ctx, actor, id)
 	if err != nil {
@@ -133,8 +122,6 @@ func Join(ctx context.Context, actor *models.Actor, id int64) (*models.Conversat
 	return conv, addMember(ctx, conv, actor.UserID)
 }
 
-// AddPeople puts userIDs in a channel the actor is in. They must be people the
-// actor may find, and not "Só mensagens", whose channels come from their groups.
 func AddPeople(ctx context.Context, actor *models.Actor, id int64, userIDs []int64) error {
 	conv, err := memberChannel(ctx, actor, id)
 	if err != nil {
@@ -173,7 +160,6 @@ func AddPeople(ctx context.Context, actor *models.Actor, id int64, userIDs []int
 	})
 }
 
-// Leave takes the actor out of a channel. A DM can't be left.
 func Leave(ctx context.Context, actor *models.Actor, id int64) (*models.Conversation, error) {
 	conv, err := memberChannel(ctx, actor, id)
 	if err != nil {
@@ -184,7 +170,6 @@ func Leave(ctx context.Context, actor *models.Actor, id int64) (*models.Conversa
 	return conv, err
 }
 
-// Mute turns the unread count of a conversation the actor is in off or on.
 func Mute(ctx context.Context, actor *models.Actor, id int64, muted bool) error {
 	conv, err := Find(ctx, actor, id)
 	if err != nil {
@@ -199,8 +184,6 @@ func Mute(ctx context.Context, actor *models.Actor, id int64, muted bool) error 
 	return err
 }
 
-// Archive makes a channel read-only. It stays in search, and an admin may
-// restore it.
 func Archive(ctx context.Context, actor *models.Actor, id int64) (*models.Conversation, error) {
 	conv, err := memberChannel(ctx, actor, id)
 	if err != nil {
@@ -216,7 +199,6 @@ func Archive(ctx context.Context, actor *models.Actor, id int64) (*models.Conver
 	return conv, model.Update(ctx, conv, db.Values{"archived_at": date.Now(ctx)})
 }
 
-// Restore takes a channel out of the archive.
 func Restore(ctx context.Context, actor *models.Actor, id int64) (*models.Conversation, error) {
 	if err := auth.AuthorizeFor(ctx, actor, policies.Administer()); err != nil {
 		return nil, err
@@ -232,14 +214,10 @@ func Restore(ctx context.Context, actor *models.Actor, id int64) (*models.Conver
 	return conv, model.Update(ctx, conv, db.Values{"archived_at": nil})
 }
 
-// Browses reports whether the actor may list and join public channels. Guests
-// and "Só mensagens" only see the channels they were put in.
 func Browses(actor *models.Actor) bool {
 	return actor.Role != models.RoleGuest && actor.Role != models.RoleMessagesOnly && actor.Can(models.PermBrowseChannels)
 }
 
-// memberChannel returns channel id when the actor is in it; anything else is
-// not found.
 func memberChannel(ctx context.Context, actor *models.Actor, id int64) (*models.Conversation, error) {
 	conv, err := Member(ctx, actor, id)
 	if err != nil {
@@ -264,7 +242,6 @@ func membership(ctx context.Context, convID, userID int64) (*models.Conversation
 	return &member, nil
 }
 
-// addMember puts userID in conv, with what was said before they came in read.
 func addMember(ctx context.Context, conv *models.Conversation, userID int64) error {
 	last, err := lastMessageID(ctx, conv.ID)
 	if err != nil {
@@ -278,7 +255,6 @@ func addMember(ctx context.Context, conv *models.Conversation, userID int64) err
 	return err
 }
 
-// Enroll puts userIDs in conv, with what was said before they came in read.
 func Enroll(ctx context.Context, conv *models.Conversation, userIDs []int64) error {
 	for _, id := range uniqueIDs(userIDs) {
 		if err := addMember(ctx, conv, id); err != nil {
@@ -289,7 +265,6 @@ func Enroll(ctx context.Context, conv *models.Conversation, userIDs []int64) err
 	return nil
 }
 
-// Unenroll takes userIDs out of conversations convIDs.
 func Unenroll(ctx context.Context, convIDs, userIDs []int64) error {
 	if len(convIDs) == 0 || len(userIDs) == 0 {
 		return nil
@@ -299,8 +274,6 @@ func Unenroll(ctx context.Context, convIDs, userIDs []int64) error {
 	return err
 }
 
-// FirstUnread is the first message of others in conversation id that the actor
-// hasn't read, 0 when they read them all. It counts what unreadCounts does.
 func FirstUnread(ctx context.Context, actor *models.Actor, id int64) (int64, error) {
 	member, err := membership(ctx, id, actor.UserID)
 	if err != nil || member == nil {
@@ -318,7 +291,6 @@ func FirstUnread(ctx context.Context, actor *models.Actor, id int64) (int64, err
 	return *first, nil
 }
 
-// MarkRead marks what was said in conversation id read for the actor.
 func MarkRead(ctx context.Context, actor *models.Actor, id int64) error {
 	member, err := membership(ctx, id, actor.UserID)
 	if err != nil || member == nil {
@@ -332,7 +304,6 @@ func MarkRead(ctx context.Context, actor *models.Actor, id int64) error {
 	return model.Update(ctx, member, db.Values{"last_read_message_id": *last})
 }
 
-// lastMessageID is the newest message of the conversation outside threads.
 func lastMessageID(ctx context.Context, convID int64) (*int64, error) {
 	return db.Table("messages").WhereEq("conversation_id", convID).WhereNull("parent_id").Max[*int64](ctx, "id")
 }
@@ -348,8 +319,6 @@ func idString(id int64) string {
 	return strconv.FormatInt(id, 10)
 }
 
-// Member returns conversation id when the actor is in it; anything else is
-// not found.
 func Member(ctx context.Context, actor *models.Actor, id int64) (*models.Conversation, error) {
 	conv, err := Find(ctx, actor, id)
 	if err != nil {

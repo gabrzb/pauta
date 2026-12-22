@@ -9,7 +9,6 @@ interface Inbox {
     conversationId: string;
     mentioned: string[];
     joined?: boolean;
-    /** The slug; only a new message carries it. */
     workspace?: string;
 }
 
@@ -18,7 +17,6 @@ interface Member {
     name: string;
 }
 
-/** The open conversation's live updates: messages from others, and who is typing. */
 function OpenConversation({ id, me }: { id: string; me: string }) {
     const reload = () =>
         router.reload({ only: ['messages', 'older', 'newer', 'pinned', 'dms', 'files', 'newMentions'] });
@@ -27,7 +25,6 @@ function OpenConversation({ id, me }: { id: string; me: string }) {
     useEffect(() => {
         let first = true;
         channel()
-            // Back from a dropped connection, catch up on what was said meanwhile.
             ?.subscribed(() => (first ? (first = false) : reload()))
             .listenForWhisper('typing', (e: Member) => e.id !== me && typing(id, e.id, e.name));
     }, [channel, id, me]);
@@ -35,11 +32,9 @@ function OpenConversation({ id, me }: { id: string; me: string }) {
     return null;
 }
 
-/** Whether the clock (HH:MM) is in the quiet hours; a window like 20:00–08:00 crosses midnight. */
 export const quiet = (clock: string, from: string, to: string) =>
     from !== to && (from < to ? clock >= from && clock < to : clock >= from || clock < to);
 
-/** A short tone, the mention sound. */
 function beep() {
     const audio = new AudioContext();
     const tone = audio.createOscillator();
@@ -53,7 +48,6 @@ function beep() {
     tone.onended = () => void audio.close();
 }
 
-/** Subscribes the shell to its channels. Only rendered when Reverb is configured. */
 export function Realtime() {
     const s = useWorkspace();
     const openId = s.url.split('?')[0].match(/\/c\/(\d+)/)?.[1];
@@ -95,7 +89,6 @@ export function Realtime() {
         },
         [s.me.id, s.ws, openId, s.conv, s.prefs, s.workspaces],
     );
-    // The server ended the session already: a reload lands on the login.
     useEcho(`users.${s.me.id}`, 'AccessRevoked', () => location.reload(), [s.me.id]);
 
     const presence = useEchoPresence(

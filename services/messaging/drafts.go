@@ -13,8 +13,6 @@ import (
 	"app/services/conversations"
 )
 
-// SaveDraft keeps what the actor is writing in a conversation, or in the
-// thread of parentID. An empty body drops the draft.
 func SaveDraft(ctx context.Context, actor *models.Actor, convID int64, parentID *int64, body string) error {
 	conv, err := conversations.Member(ctx, actor, convID)
 	if err != nil {
@@ -45,8 +43,6 @@ func SaveDraft(ctx context.Context, actor *models.Actor, convID int64, parentID 
 	return err
 }
 
-// Drafts returns the actor's drafts in their workspace, keyed as the
-// composer keys them: the conversation's ID, or "thread:" and the message's.
 func Drafts(ctx context.Context, actor *models.Actor) (map[string]string, error) {
 	rows, err := model.Query[models.Draft]().WhereEq("user_id", actor.UserID).
 		WhereIn("conversation_id", db.Table("conversations").Select("id").WhereEq("workspace_id", actor.WorkspaceID)).

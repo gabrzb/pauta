@@ -8,8 +8,6 @@ import (
 	"app/policies"
 )
 
-// RequireSuperadmin answers 403 to anyone but a superadmin. It runs behind
-// auth.Authenticate.
 type RequireSuperadmin struct{}
 
 func (RequireSuperadmin) Handle(r *web.Request, next web.Next) *web.Response {

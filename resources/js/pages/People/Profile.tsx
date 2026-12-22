@@ -24,7 +24,6 @@ export default function Profile({ profile }: Props) {
         <>
             <PageHeader title="Seu perfil" sub={`Visível para todos em ${workspace.name}`} />
             <div className="flex-1 overflow-y-auto">
-                {/* A phone has no sidebar: what it holds is reached from here. */}
                 <nav aria-label="Você" className="flex flex-col border-b p-2 md:hidden">
                     <PersonalLinks />
                     <Link

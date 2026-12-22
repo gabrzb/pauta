@@ -18,7 +18,6 @@ import { Input } from '@/components/ui/input';
 import { openDm, useWorkspace } from '@/lib/workspace';
 import type { User, WorkspaceProps } from '@/types';
 
-/** A dialog to pick people among those this person may find, opened by trigger with children inside it. */
 export function PeoplePicker({
     trigger,
     children,
@@ -130,7 +129,6 @@ export function PeoplePicker({
     );
 }
 
-/** Starts a DM, or a group one when several people are picked. */
 export function NewMessage({ trigger, children }: { trigger: ReactElement; children: ReactNode }) {
     const { ws } = useWorkspace();
     return (

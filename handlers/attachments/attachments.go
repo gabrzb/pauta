@@ -1,5 +1,3 @@
-// Package attachments lists the files sent in a person's conversations and
-// downloads them.
 package attachments
 
 import (
@@ -19,8 +17,6 @@ func Index(r *web.Request) *web.Response {
 	return inertia.Render("Files/Index", inertia.Props{"files": shared})
 }
 
-// Show sends the browser to a 5-minute link to the file, after checking the
-// person is in its conversation.
 func Show(r *web.Request) *web.Response {
 	id, err := r.PathInt("id")
 	if err != nil {

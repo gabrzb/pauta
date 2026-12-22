@@ -207,7 +207,6 @@ func TestAMailServerIsSavedOnlyAfterItTakesTheTest(t *testing.T) {
 	put(with("username", "conta")).AssertInvalid("password")
 	withPassword := with("username", "conta")
 	withPassword["password"] = "segredo"
-	// The server has no STARTTLS, so the password can't go.
 	put(withPassword).AssertInvalid("host")
 	client.AssertDatabaseMissing("settings", db.Values{"mail_host": "127.0.0.1"})
 
@@ -266,8 +265,6 @@ func next(t *testing.T, received <-chan string) string {
 	}
 }
 
-// smtpServer takes every e-mail, without STARTTLS, and hands over what each
-// connection said.
 func smtpServer(t *testing.T) (port int, received <-chan string) {
 	t.Helper()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")

@@ -1,5 +1,3 @@
-// Package dms lists the DMs of every workspace of a person, and opens a DM or
-// group DM with other people of the workspace.
 package dms
 
 import (

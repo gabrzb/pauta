@@ -15,7 +15,6 @@ import (
 	"app/services/workspaces"
 )
 
-// Workspace creates a workspace owned by owner, inviting emails.
 func Workspace(t testing.TB, client *laraveltest.Client, owner *models.User, name string, emails ...string) *models.Workspace {
 	t.Helper()
 	ctx := client.Context()
@@ -39,7 +38,6 @@ func Workspace(t testing.TB, client *laraveltest.Client, owner *models.User, nam
 	return ws
 }
 
-// LinkCode returns the code of the workspace's link invite.
 func LinkCode(t testing.TB, client *laraveltest.Client, ws *models.Workspace) string {
 	t.Helper()
 	invite, err := model.Query[models.Invite]().WhereEq("workspace_id", ws.ID).WhereNull("email").First(client.Context())
@@ -50,7 +48,6 @@ func LinkCode(t testing.TB, client *laraveltest.Client, ws *models.Workspace) st
 	return invite.Code
 }
 
-// LastInvite returns the code of the last invite e-mailed.
 func LastInvite(t testing.TB, emails *mailtest.Fake) string {
 	t.Helper()
 	queued := emails.Queued[mails.Invite]()
@@ -61,7 +58,6 @@ func LastInvite(t testing.TB, emails *mailtest.Fake) string {
 	return queued[len(queued)-1].Mailable.Code
 }
 
-// Member adds a new user to ws with role.
 func Member(t testing.TB, client *laraveltest.Client, ws *models.Workspace, role models.Role) (models.User, models.WorkspaceMember) {
 	t.Helper()
 	user := client.Create(factories.User)
@@ -73,7 +69,6 @@ func Member(t testing.TB, client *laraveltest.Client, ws *models.Workspace, role
 	return user, member
 }
 
-// Channel creates a channel in ws named name, with members in it.
 func Channel(t testing.TB, client *laraveltest.Client, ws *models.Workspace, name string, private bool, members ...*models.User) models.Conversation {
 	t.Helper()
 	conv := models.Conversation{WorkspaceID: ws.ID, Kind: models.KindChannel, Name: &name, Private: private, CreatedBy: ws.CreatedBy}
@@ -89,7 +84,6 @@ func Channel(t testing.TB, client *laraveltest.Client, ws *models.Workspace, nam
 	return conv
 }
 
-// Message posts body in conv as user, in the thread of parent when it isn't nil.
 func Message(t testing.TB, client *laraveltest.Client, conv models.Conversation, user *models.User, parent *models.Message) models.Message {
 	t.Helper()
 	msg := models.Message{ConversationID: conv.ID, UserID: user.ID, Body: "oi"}
@@ -103,9 +97,6 @@ func Message(t testing.TB, client *laraveltest.Client, conv models.Conversation,
 	return msg
 }
 
-// Employees adds lines as employees of the workspace slug through the
-// Funcionários form, acting as admin, and returns the codes e-mailed to them,
-// in order.
 func Employees(t testing.TB, client *laraveltest.Client, emails *mailtest.Fake, admin *models.User, slug string, groupID int64, lines ...people.NewEmployee) []string {
 	t.Helper()
 	page := "/w/" + slug + "/admin/employees"

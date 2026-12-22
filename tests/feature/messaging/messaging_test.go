@@ -23,7 +23,6 @@ type room struct {
 	conv   models.Conversation
 }
 
-// newRoom is #produto in Atlas, with its owner and Carla, a member, in it.
 func newRoom(t *testing.T) room {
 	client := tests.New(t)
 	owner := client.Create(factories.User)
@@ -114,7 +113,6 @@ func TestAConversationOpensAtAnOldMessageEvenFarFromTheNewest(t *testing.T) {
 	}
 	res.AssertProp("newer", true).AssertProp("older", old-messaging.PageSize)
 
-	// A recent message opens among the usual page, with what came before it.
 	res = r.client.ActingAs(&r.carla).Get(fmt.Sprintf("%s?desde=%d", r.convPath(), last(t, r.client).ID)).AssertOK()
 	if page := res.Prop[[]map[string]any]("messages"); len(page) != messaging.PageSize {
 		t.Errorf("page = %d messages", len(page))

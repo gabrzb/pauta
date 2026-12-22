@@ -1,4 +1,3 @@
-// Package accessprofiles lets an admin set what each configurable role may do.
 package accessprofiles
 
 import (

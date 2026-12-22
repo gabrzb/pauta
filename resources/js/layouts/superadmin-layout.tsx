@@ -36,7 +36,6 @@ export default function SuperadminLayout({ children }: { children: ReactNode }) 
     );
 }
 
-/** A group of fields of a settings page: what it is about on the left, the fields on the right. */
 export function Section({ title, desc, children }: { title: string; desc?: string; children: ReactNode }) {
     return (
         <section className="grid gap-4 border-t py-6 md:grid-cols-[240px_minmax(0,28rem)] md:gap-10">

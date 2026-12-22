@@ -4,7 +4,6 @@ import { Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { AuthLayout, Field } from '@/layouts/auth-layout';
 
-/** After the first access code: the person chooses the password they log in with from then on. */
 export default function SetPassword({ email }: { email: string }) {
     const form = useForm({ password: '', password_confirmation: '' });
     const [err, setErr] = useState('');

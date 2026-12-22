@@ -11,7 +11,6 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { visitOptions } from '@/lib/transitions';
 import type { Prefs } from '@/types';
 
-// Pages outside the workspace Shell.
 const standalone = (name: string) =>
     name.startsWith('Auth/') ||
     name === 'Workspaces/Join' ||
@@ -19,27 +18,23 @@ const standalone = (name: string) =>
     name === 'Workspaces/Invite' ||
     name === 'Error';
 
-// Pages of the admin area: the admin menu takes the place of the workspace's.
 const admin = (name: string) =>
     name === 'People/Members' ||
     name === 'People/Employees' ||
     name === 'Access/Profiles' ||
     name.startsWith('Groups/');
 
-// The server's toasts: "success" is the prototype's toast.success, "toast" a plain notice.
 router.on('flash', (event) => {
     const { success, toast: notice } = event.detail.flash;
     if (typeof success === 'string') toast.success(success);
     if (typeof notice === 'string') toast(notice);
 });
 
-// Without a Reverb key (BROADCAST_CONNECTION=log) the app works without real time.
 if (import.meta.env.VITE_REVERB_APP_KEY) {
     configureEcho({ broadcaster: 'reverb', namespace: false });
     socketId.resolveUsing(() => echo().socketId());
 }
 
-// The root view paints the saved theme and density; these follow a change made on the Preferências page.
 const html = document.documentElement;
 const dark = matchMedia('(prefers-color-scheme: dark)');
 const applyTheme = () =>
@@ -68,7 +63,6 @@ void createInertiaApp({
         return admin(name) ? AdminLayout : Shell;
     },
     withApp: (app) => (
-        // reducedMotion="user": Motion turns transforms off when the system asks for reduced motion
         <MotionConfig reducedMotion="user" transition={{ duration: 0.2 }}>
             <TooltipProvider delay={400}>
                 {app}

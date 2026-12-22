@@ -25,7 +25,6 @@ func TestTheDMsOfEveryWorkspaceComeTogether(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// open starts from's DM with to in ws and says something there.
 	open := func(from *models.User, ws string, to *models.User, body string) string {
 		dm := client.ActingAs(from).WithoutRedirects().PostJSON("/w/"+ws+"/dms", map[string]any{"user_ids": []int64{to.ID}}).
 			AssertStatus(302).Header.Get("Location")
@@ -50,7 +49,6 @@ func TestTheDMsOfEveryWorkspaceComeTogether(t *testing.T) {
 	}
 	page.AssertProp("workspaces.0.unreadDms", float64(1))
 
-	// Opening one reads it, and tells the workspaces they share.
 	client.ActingAs(&carla).Get(withAna).AssertProp("workspaces.0.unreadDms", float64(0)).
 		AssertProp("common", []any{"atlas", "lume"}).AssertProp("files", []any{})
 

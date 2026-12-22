@@ -11,8 +11,6 @@ import (
 	"app/models"
 )
 
-// Summary is a conversation as the sidebar, the channel list and its page
-// show it. IDs go out as strings, the frontend's keys.
 type Summary struct {
 	ID          int64                   `json:"id,string"`
 	Kind        models.ConversationKind `json:"kind"`
@@ -26,41 +24,31 @@ type Summary struct {
 	CreatedAt   string                  `json:"createdAt"`
 	Muted       bool                    `json:"muted"`
 	Unread      int                     `json:"unread"`
-	// Mentions counts the unread messages that mention the actor, @canal or a group of theirs.
-	Mentions int `json:"mentions"`
-	// Last previews a DM's latest message, prefixed by its author in a group DM and by "Você" when it's the actor's.
-	Last   string     `json:"last,omitempty"`
-	LastAt *time.Time `json:"lastAt,omitempty"`
+	Mentions    int                     `json:"mentions"`
+	Last        string                  `json:"last,omitempty"`
+	LastAt      *time.Time              `json:"lastAt,omitempty"`
 }
 
-// Person is someone the actor shares a conversation with.
 type Person struct {
-	ID       int64  `json:"id,string"`
-	Name     string `json:"name"`
-	Initials string `json:"initials"`
-	Title    string `json:"title"`
-	Email    string `json:"email"`
-	Status   string `json:"status"`
-	// Presence is offline here: the browser marks who is online from the
-	// workspace's presence channel.
+	ID         int64       `json:"id,string"`
+	Name       string      `json:"name"`
+	Initials   string      `json:"initials"`
+	Title      string      `json:"title"`
+	Email      string      `json:"email"`
+	Status     string      `json:"status"`
 	Presence   string      `json:"presence"`
 	LastSeenAt *time.Time  `json:"lastSeenAt"`
 	Role       models.Role `json:"role"`
 	AvatarPath *string     `json:"-"`
-	// Avatar names the person's photo, empty when they have none.
-	Avatar string `json:"avatar"`
+	Avatar     string      `json:"avatar"`
 }
 
-// Sidebar is what every workspace page lists: the actor's conversations, the
-// public channels they may join, and the people in them.
 type Sidebar struct {
 	Conversations []Summary
 	OtherChannels []Summary
 	People        []Person
 }
 
-// ForSidebar lists the actor's conversations that aren't archived, the public
-// channels they could join, and the people of the former.
 func ForSidebar(ctx context.Context, actor *models.Actor) (*Sidebar, error) {
 	mine, err := model.Query[models.Conversation]().
 		WhereEq("workspace_id", actor.WorkspaceID).WhereNull("archived_at").
@@ -93,7 +81,6 @@ func ForSidebar(ctx context.Context, actor *models.Actor) (*Sidebar, error) {
 	return side, err
 }
 
-// summaries describes convs as the actor sees them, and returns who is in them.
 func summaries(ctx context.Context, actor *models.Actor, convs []models.Conversation) ([]Summary, []int64, error) {
 	list := make([]Summary, len(convs))
 	if len(convs) == 0 {
@@ -175,7 +162,6 @@ func summaries(ctx context.Context, actor *models.Actor, convs []models.Conversa
 			s.Unread = 0
 		}
 		if m, ok := last[c.ID]; ok {
-			// A message without text carries only files.
 			if m.Body == "" {
 				m.Body = "Arquivo"
 			}
@@ -201,7 +187,6 @@ type lastMessage struct {
 	CreatedAt      time.Time
 }
 
-// lastMessages finds the latest message of each DM among convs.
 func lastMessages(ctx context.Context, convs []models.Conversation) (map[int64]lastMessage, error) {
 	var dms []int64
 	for _, c := range convs {
@@ -231,8 +216,6 @@ type unreadCount struct {
 	Mentions       int
 }
 
-// unreadBy joins, as m, the messages the member cm hasn't read: those of others
-// after the last one they read, leaving out thread replies.
 func unreadBy(q *db.Query) *db.Query {
 	return q.WhereColumn("m.conversation_id", "=", "cm.conversation_id").
 		WhereNull("m.parent_id").WhereNull("m.deleted_at").
@@ -240,9 +223,6 @@ func unreadBy(q *db.Query) *db.Query {
 		WhereRaw("m.id > coalesce(cm.last_read_message_id, 0)")
 }
 
-// unreadCounts counts, in each conversation, the messages after the last one
-// userID read, leaving out their own and thread replies, and those of them
-// that mention userID.
 func unreadCounts(ctx context.Context, userID int64, ids []int64) (map[int64]unreadCount, error) {
 	rows, err := db.Table("conversation_members as cm").
 		JoinOn("messages as m", unreadBy).
@@ -282,9 +262,6 @@ func peopleByID(ctx context.Context, workspaceID int64, ids []int64) ([]Person, 
 	return people, err
 }
 
-// Directory is who the Pessoas page lists: the workspace's members for whom
-// has the directory permission, otherwise the people the actor shares a
-// conversation with.
 func Directory(ctx context.Context, actor *models.Actor) ([]Person, error) {
 	var ids []int64
 	var err error

@@ -12,12 +12,8 @@ import (
 	"go.laravel.com/mail"
 )
 
-// ErrNoSTARTTLS is a server that would take the password in the clear.
 var ErrNoSTARTTLS = errors.New("mails: the SMTP server doesn't offer STARTTLS, so the password isn't sent")
 
-// SMTP delivers e-mail to an SMTP server: Mailpit in development (no auth,
-// no TLS), or a provider in production, with STARTTLS and PLAIN auth when
-// Username is set.
 type SMTP struct {
 	Host     string
 	Port     int

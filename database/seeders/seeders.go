@@ -23,11 +23,8 @@ var All = []laravel.Seeder{
 	{Name: "database", Run: database, WithoutEvents: true},
 }
 
-// Password is every seeded account's password.
 const Password = "senha-forte-dev"
 
-// world is the design's Atlas Logística (export/): its people, channels,
-// messages, groups and employees, so the app can be compared with the prints.
 type world struct {
 	ctx    context.Context
 	ws     *models.Workspace
@@ -77,7 +74,6 @@ func database(ctx context.Context) error {
 		return err
 	}
 
-	// The other workspaces of the switcher.
 	for _, name := range []string{"Coletivo Lume", "Frota Vale"} {
 		if _, err := w.open(name); err != nil {
 			return err
@@ -87,7 +83,6 @@ func database(ctx context.Context) error {
 	return nil
 }
 
-// open makes a workspace owned by Gabriel, as those from before superadmins are.
 func (w *world) open(name string) (*models.Workspace, error) {
 	gabriel := w.people["gabriel"]
 	ws, err := workspaces.Open(w.ctx, gabriel, name, workspaces.MemberDomain(gabriel.Email))
@@ -196,8 +191,6 @@ func (w *world) channels() error {
 	return conversations.Enroll(w.ctx, diretoria, []int64{w.people["juliana"].ID, w.people["marcos"].ID})
 }
 
-// say posts body as who in conv, at the given day (0 today, -1 yesterday)
-// and time in São Paulo.
 func (w *world) say(who, conv string, day int, clock, body string, parent *models.Message) (*models.Message, error) {
 	var parentID *int64
 	if parent != nil {
@@ -328,7 +321,6 @@ func (w *world) messages() error {
 		}
 	}
 
-	// Gabriel has read everything but #suporte-clientes and Carla's DM.
 	for key, conv := range w.conv {
 		if key == "suporte-clientes" || key == "dm:gabriel,carla" {
 			continue
@@ -341,8 +333,6 @@ func (w *world) messages() error {
 	return nil
 }
 
-// employees adds the field team and their groups. Their codes land in
-// Mailpit: open one to try the first access.
 func (w *world) employees() error {
 	owner := w.people["marcos"].ID
 	drivers, err := groups.Create(w.ctx, w.actors["gabriel"], groups.NewGroup{
@@ -361,7 +351,6 @@ func (w *world) employees() error {
 	}); err != nil {
 		return err
 	}
-	// Left out of every group, for the "Pessoas sem grupo" list.
 	if _, _, err := people.AddEmployees(w.ctx, w.actors["gabriel"], 0, []people.NewEmployee{
 		{Name: "Patrícia Gomes", EmployeeNumber: "20955", Email: "patricia.gomes@example.com"},
 		{Name: "Thiago Santos", EmployeeNumber: "21003", Email: "thiago.santos@example.com"},

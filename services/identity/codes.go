@@ -1,5 +1,3 @@
-// Package identity holds accounts, e-mail codes, trusted devices and session
-// invalidation.
 package identity
 
 import (
@@ -27,13 +25,10 @@ import (
 	"app/services/platform"
 )
 
-// Purpose says what a 6-digit code confirms.
 type Purpose string
 
 const (
-	// EmailCode confirms the e-mail of a new account.
-	EmailCode Purpose = "email"
-	// DeviceCode is the second step of a login (NeedsSecondStep), bound to the device it was asked from.
+	EmailCode  Purpose = "email"
 	DeviceCode Purpose = "device"
 )
 
@@ -44,15 +39,10 @@ const (
 )
 
 var (
-	// ErrInvalidCode covers a wrong, expired, used, replaced or exhausted code.
-	ErrInvalidCode = errors.New("identity: invalid code")
-	// ErrResendTooSoon means a code went out less than ResendAfter ago, or too
-	// many went out this hour.
+	ErrInvalidCode   = errors.New("identity: invalid code")
 	ErrResendTooSoon = errors.New("identity: code resent too soon")
 )
 
-// ResendCode is SendCode for the "reenviar código" link: it refuses when the
-// last code went out less than ResendAfter ago.
 func ResendCode(ctx context.Context, user *models.User, purpose Purpose, deviceID string) error {
 	last, err := model.Query[models.AuthCode]().
 		Where("user_id", "=", user.ID).Where("purpose", "=", string(purpose)).
@@ -67,9 +57,6 @@ func ResendCode(ctx context.Context, user *models.User, purpose Purpose, deviceI
 	return SendCode(ctx, user, purpose, deviceID)
 }
 
-// SendCode replaces the user's pending code for purpose with a new one and
-// queues it by e-mail. A device code is bound to deviceID; pass "" otherwise.
-// It returns ErrResendTooSoon past 10 codes an hour.
 func SendCode(ctx context.Context, user *models.User, purpose Purpose, deviceID string) error {
 	// Each code allows 5 tries; capping how many codes go out caps the guesses.
 	if _, err := rate.Attempt(ctx, fmt.Sprintf("codes:%s:%d", purpose, user.ID), rate.PerHour(10)); err != nil {
@@ -94,7 +81,6 @@ func SendCode(ctx context.Context, user *models.User, purpose Purpose, deviceID 
 	}
 
 	return db.Transaction(ctx, func(ctx context.Context) error {
-		// A new code invalidates the previous one.
 		if _, err := model.Query[models.AuthCode]().
 			Where("user_id", "=", user.ID).Where("purpose", "=", string(purpose)).WhereNull("used_at").
 			Update(ctx, db.Values{"used_at": now}); err != nil {
@@ -113,9 +99,6 @@ func SendCode(ctx context.Context, user *models.User, purpose Purpose, deviceID 
 	})
 }
 
-// ConfirmCode spends the user's pending code for purpose when code matches it.
-// A device code also has to come from the device it was sent to. It returns
-// ErrInvalidCode otherwise, counting the failed try.
 func ConfirmCode(ctx context.Context, userID int64, purpose Purpose, deviceID, code string) error {
 	expected, err := codeHash(ctx, userID, purpose, code)
 	if err != nil {

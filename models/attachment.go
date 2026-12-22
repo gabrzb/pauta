@@ -2,7 +2,6 @@ package models
 
 import "time"
 
-// AttachmentStatus is pending from the upload URL until a message takes the file.
 type AttachmentStatus string
 
 const (

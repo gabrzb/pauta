@@ -23,7 +23,6 @@ func TestLoggingInGivesTheSessionANewID(t *testing.T) {
 	user := client.Create(factories.User)
 	name := config.From(client.Context()).Session.Cookie
 
-	// An attacker fixes the victim's session ID before the victim logs in.
 	planted := client.Get("/login").Cookie(name).Value
 	attacker := client.NewBrowser().WithCookie(name, planted)
 
@@ -53,7 +52,6 @@ func TestResettingThePasswordGivesTheSessionANewID(t *testing.T) {
 	if res.Cookie(name).Value == before {
 		t.Error("the session kept its ID through the password reset")
 	}
-	// The session that reset the password stays logged in; the others don't.
 	client.Get("/join").AssertOK().AssertAuthenticatedAs(&user)
 }
 
@@ -72,7 +70,6 @@ func TestInvalidatingSessionsEndsOpenSessionsAndRememberCookies(t *testing.T) {
 	emails := mailtest.New(client)
 	user := client.Create(factories.User)
 	remember := tests.LogIn(t, client, emails, &user).Cookie("remember_web").Value
-	// A copy of the remember cookie, as on a second device whose session expired.
 	laptop := client.NewBrowser().WithCookie("remember_web", remember)
 	laptop.Get("/join").AssertOK()
 

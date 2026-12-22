@@ -1,5 +1,3 @@
-// Package securitysettings is a superadmin's own second step: they have no
-// workspace, so no preferences page to find it in.
 package securitysettings
 
 import (
