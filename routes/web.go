@@ -16,6 +16,7 @@ import (
 	"app/handlers/attachments"
 	"app/handlers/auditlogexports"
 	"app/handlers/auditlogs"
+	"app/handlers/authenticators"
 	"app/handlers/avatars"
 	"app/handlers/codelogins"
 	"app/handlers/codepasswords"
@@ -27,6 +28,7 @@ import (
 	"app/handlers/dms"
 	"app/handlers/dmsearches"
 	"app/handlers/drafts"
+	"app/handlers/emailconfirmations"
 	"app/handlers/employeeblocks"
 	"app/handlers/employeecodes"
 	"app/handlers/employees"
@@ -36,6 +38,7 @@ import (
 	"app/handlers/groups"
 	"app/handlers/home"
 	"app/handlers/invites"
+	"app/handlers/loginkeys"
 	"app/handlers/logos"
 	"app/handlers/mailsettings"
 	"app/handlers/memberpasswords"
@@ -54,6 +57,7 @@ import (
 	"app/handlers/registrations"
 	"app/handlers/savedmessages"
 	"app/handlers/search"
+	"app/handlers/securitysettings"
 	"app/handlers/sessions"
 	"app/handlers/sociallogin"
 	"app/handlers/threads"
@@ -102,6 +106,16 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Inertia("/join", "Workspaces/Join").WithHead(head.Head{Title: "Entrar em outro workspace"})
 		route.Post("/invite/{code}", memberships.Store).Middleware(middleware.ThrottlePerMinute(30).WithBucket("invite"))
 
+		// The account's own second step, the same in every workspace.
+		route.Prefix("/security").Group(func(route *routing.Router) {
+			route.Put("/email", emailconfirmations.Update)
+			route.Post("/authenticator", authenticators.Store)
+			route.Put("/authenticator", authenticators.Update)
+			route.Delete("/authenticator", authenticators.Destroy)
+			route.Post("/key", loginkeys.Store)
+			route.Delete("/key", loginkeys.Destroy)
+		})
+
 		route.Prefix("/superadmin").Middleware(security.RequireSuperadmin{}).Group(func(route *routing.Router) {
 			route.Get("/", workspaces.Index).WithHead(head.Head{Title: "Workspaces"})
 			route.Post("/workspaces", workspaces.Store)
@@ -117,6 +131,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 			route.Put("/mail", mailsettings.Update)
 			route.Delete("/mail", mailsettings.Destroy)
 			route.Get("/mail", mailsettings.Edit).WithHead(head.Head{Title: "E-mail"})
+			route.Get("/security", securitysettings.Edit).WithHead(head.Head{Title: "Segurança"})
 			route.Get("/history", auditlogs.Index).WithHead(head.Head{Title: "Histórico"})
 			route.Get("/history/export", auditlogexports.Show)
 		})
@@ -161,7 +176,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 			route.Patch("/profile", profile.Update)
 			route.Post("/profile/avatar", avatars.Store)
 			route.Get("/people/{user}/avatar", avatars.Show)
-			route.Inertia("/preferences", "Notifications/Preferences")
+			route.Get("/preferences", preferences.Edit)
 			route.Put("/preferences", preferences.Update)
 
 			route.Prefix("/admin").Middleware(security.RequireAdmin{}).Group(func(route *routing.Router) {

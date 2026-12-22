@@ -32,7 +32,7 @@ func Create(r *web.Request) *web.Response {
 }
 
 // Store spends the code. An account without a password chooses one first
-// (codepasswords); one with a password gets straight in.
+// (codepasswords); one with a password goes on to its workspace.
 func Store(r *web.Request) *web.Response {
 	form, err := r.Validate[CodeLogin]()
 	if err != nil {
@@ -61,11 +61,9 @@ func Store(r *web.Request) *web.Response {
 
 		return web.Redirect("/login/code/password")
 	}
-	if err := security.LogIn(r, &user, false); err != nil {
-		return web.Fail(err)
-	}
+	security.Intend(r, "/w/"+ws.Slug)
 
-	return web.Redirect("/w/" + ws.Slug)
+	return security.FinishLogin(r, &user, false, true)
 }
 
 // Attempt counts a try from the request's IP, as a form error once there are too many.

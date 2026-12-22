@@ -9,6 +9,7 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/auth/social"
+	"go.laravel.com/crypt"
 	"go.laravel.com/db"
 	"go.laravel.com/mail"
 )
@@ -30,9 +31,15 @@ type User struct {
 	// DigestedMessageID is the newest mention an e-mail digest already carried.
 	DigestedMessageID *int64 `json:"-"`
 	// ReadMentionID is the newest message "Marcar como lidas" covered in the mentions inbox.
-	ReadMentionID *int64    `json:"-"`
-	CreatedAt     time.Time `json:"created_at"`
-	UpdatedAt     time.Time `json:"updated_at"`
+	ReadMentionID *int64 `json:"-"`
+	// The second step of a login; identity.Methods lists the ones that are on.
+	TwoFactorEmail bool                     `json:"-" db:",default"`
+	TotpSecret     *crypt.Encrypted[string] `json:"-"`
+	// TotpLastStep is the 30 s step of the last authenticator code accepted, so none works twice.
+	TotpLastStep *int64    `json:"-"`
+	LoginKeyHash *string   `json:"-"`
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
 }
 
 func (u User) AuthIdentifier() string {

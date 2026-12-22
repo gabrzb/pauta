@@ -2,24 +2,14 @@ import { router } from '@inertiajs/react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { PageHeader } from '@/components/chat';
+import { Security, type SecurityMethods } from '@/components/security';
+import { Row } from '@/components/setting-row';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
 import { useWorkspace } from '@/lib/workspace';
 import type { Prefs } from '@/types';
-
-function Row({ title, desc, children }: { title: string; desc?: string; children: React.ReactNode }) {
-    return (
-        <div className="flex items-center justify-between gap-6 border-b py-3.5">
-            <div>
-                <p className="font-semibold">{title}</p>
-                {desc && <p className="text-xs text-muted-foreground">{desc}</p>}
-            </div>
-            {children}
-        </div>
-    );
-}
 
 function Seg<T extends string>({
     value,
@@ -65,7 +55,7 @@ const SHORTCUTS = [
     ['Ctrl B / Ctrl I', 'Negrito / itálico no composer'],
 ];
 
-export default function Page() {
+export default function Page({ security }: { security: SecurityMethods }) {
     const s = useWorkspace();
     const [p, setP] = useState(s.prefs);
     const setPrefs = (change: Partial<Prefs>) => {
@@ -93,10 +83,11 @@ export default function Page() {
             <PageHeader title="Preferências" sub="Valem só para você" />
             <div className="flex-1 overflow-y-auto p-6">
                 <Tabs defaultValue="aparencia" className="md:max-w-2xl">
-                    <TabsList>
+                    <TabsList className="max-w-full justify-start overflow-x-auto">
                         <TabsTrigger value="aparencia">Aparência</TabsTrigger>
                         <TabsTrigger value="notificacoes">Notificações</TabsTrigger>
                         <TabsTrigger value="mensagens">Mensagens</TabsTrigger>
+                        <TabsTrigger value="seguranca">Segurança</TabsTrigger>
                     </TabsList>
                     <TabsContent value="aparencia" className="mt-4">
                         <Row title="Tema" desc="“Sistema” segue a configuração do seu computador.">
@@ -191,6 +182,9 @@ export default function Page() {
                                 ))}
                             </dl>
                         </div>
+                    </TabsContent>
+                    <TabsContent value="seguranca" className="mt-4">
+                        <Security security={security} />
                     </TabsContent>
                 </Tabs>
             </div>

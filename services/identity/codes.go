@@ -33,7 +33,7 @@ type Purpose string
 const (
 	// EmailCode confirms the e-mail of a new account.
 	EmailCode Purpose = "email"
-	// DeviceCode confirms a login from a device the user never confirmed.
+	// DeviceCode is the second step of a login (NeedsSecondStep), bound to the device it was asked from.
 	DeviceCode Purpose = "device"
 )
 
@@ -109,7 +109,7 @@ func SendCode(ctx context.Context, user *models.User, purpose Purpose, deviceID 
 			return err
 		}
 
-		return mail.To(user).Queue(ctx, mails.Code{Brand: brand, Code: code, NewDevice: purpose == DeviceCode})
+		return mail.To(user).Queue(ctx, mails.Code{Brand: brand, Code: code, Login: purpose == DeviceCode})
 	})
 }
 

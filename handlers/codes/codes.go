@@ -39,6 +39,9 @@ func Store(r *web.Request) *web.Response {
 		if err != nil {
 			return web.Fail(err)
 		}
+		if pending.Purpose == identity.DeviceCode && !user.TwoFactorEmail {
+			return web.Invalid("code", "Esta conta não usa código por e-mail.")
+		}
 		device, _ := security.Device(r)
 		err = identity.ResendCode(r, &user, pending.Purpose, device)
 		if errors.Is(err, identity.ErrResendTooSoon) {

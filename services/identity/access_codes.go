@@ -43,7 +43,7 @@ func IssueAccessCode(ctx context.Context, workspaceID, userID int64) (string, er
 			return "", err
 		}
 		for {
-			code := "AT-" + randomAccessCode()
+			code := "AT-" + randomReadable(5)
 			hashed, err := accessCodeHash(ctx, code)
 			if err != nil {
 				return "", err
@@ -171,8 +171,9 @@ func normalizeAccessCode(raw string) string {
 	return code
 }
 
-func randomAccessCode() string {
-	b := make([]byte, 5)
+// randomReadable returns n random characters of accessAlphabet.
+func randomReadable(n int) string {
+	b := make([]byte, n)
 	for i := range b {
 		// rand.Text's alphabet would do, but people copy these off paper.
 		b[i] = accessAlphabet[randIndex(len(accessAlphabet))]
