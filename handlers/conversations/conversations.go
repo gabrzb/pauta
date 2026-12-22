@@ -3,6 +3,7 @@
 package conversations
 
 import (
+	"context"
 	"fmt"
 	"strconv"
 	"strings"
@@ -17,7 +18,9 @@ import (
 	"app/models"
 	"app/security"
 	"app/services/conversations"
+	"app/services/files"
 	"app/services/messaging"
+	"app/services/workspaces"
 )
 
 type NewChannel struct {
@@ -81,6 +84,13 @@ func Show(r *web.Request) *web.Response {
 	if err := conversations.MarkRead(r, actor, id); err != nil {
 		return web.Fail(err)
 	}
+	if thread, ok := strings.CutPrefix(r.URL.Query().Get("painel"), "thread:"); ok {
+		if parentID, err := strconv.ParseInt(thread, 10, 64); err == nil {
+			if err := messaging.ReadThread(r, actor.UserID, id, parentID); err != nil {
+				return web.Fail(err)
+			}
+		}
+	}
 	from, _ := strconv.ParseInt(r.URL.Query().Get("desde"), 10, 64)
 	window, err := messaging.Page(r, actor, id, from)
 	if err != nil {
@@ -91,10 +101,26 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return inertia.Render("Conversations/Show", inertia.Props{
+	props := inertia.Props{
 		"conversation": conv, "access": access, "pinned": pinned, "unread": unread,
 		"messages": window.Messages, "older": window.Older, "newer": window.Newer,
-	})
+	}
+	if conv.Kind != models.KindChannel {
+		// A DM is shown beside the DMs of every workspace, but to an employee, who has only theirs.
+		if actor.Role != models.RoleMessagesOnly {
+			props["dms"] = func(ctx context.Context) ([]conversations.WorkspaceDMs, error) {
+				return conversations.AllDMs(ctx, actor.UserID)
+			}
+		}
+		props["files"] = func(ctx context.Context) ([]files.Shared, error) {
+			return files.InConversation(ctx, actor, id)
+		}
+		props["common"] = func(ctx context.Context) ([]string, error) {
+			return workspaces.InCommon(ctx, id)
+		}
+	}
+
+	return inertia.Render("Conversations/Show", props)
 }
 
 func Store(r *web.Request) *web.Response {

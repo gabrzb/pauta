@@ -9,6 +9,8 @@ interface Inbox {
     conversationId: string;
     mentioned: string[];
     joined?: boolean;
+    /** The slug; only a new message carries it. */
+    workspace?: string;
 }
 
 interface Member {
@@ -18,7 +20,8 @@ interface Member {
 
 /** The open conversation's live updates: messages from others, and who is typing. */
 function OpenConversation({ id, me }: { id: string; me: string }) {
-    const reload = () => router.reload({ only: ['messages', 'older', 'newer', 'pinned'] });
+    const reload = () =>
+        router.reload({ only: ['messages', 'older', 'newer', 'pinned', 'dms', 'files', 'newMentions'] });
     const { channel } = useEcho(`conversations.${id}`, 'ConversationChanged', reload);
 
     useEffect(() => {
@@ -59,10 +62,17 @@ export function Realtime() {
         `users.${s.me.id}`,
         'InboxChanged',
         (e) => {
-            if (e.conversationId !== openId) router.reload({ only: ['conversations', 'otherChannels', 'members'] });
+            if (e.conversationId !== openId)
+                router.reload({
+                    only: ['conversations', 'otherChannels', 'members', 'workspaces', 'dms', 'newMentions', 'items'],
+                });
             if (e.joined) return void toast('Adicionaram você a um canal');
             const c = s.conv(e.conversationId);
-            const where = c ? (c.kind === 'canal' ? `#${c.name}` : c.name) : '';
+            const where = c
+                ? c.kind === 'canal'
+                    ? `#${c.name}`
+                    : c.name
+                : (s.workspaces.find((w) => w.id === e.workspace)?.name ?? '');
             const mentioned = e.mentioned.includes(s.me.id);
             if (mentioned) toast(where ? `Nova menção em ${where}` : 'Nova menção');
 
@@ -80,10 +90,10 @@ export function Realtime() {
             );
             n.onclick = () => {
                 focus();
-                router.visit(`/w/${s.ws}/c/${e.conversationId}`);
+                router.visit(`/w/${e.workspace ?? s.ws}/c/${e.conversationId}`);
             };
         },
-        [s.me.id, s.ws, openId, s.conv, s.prefs],
+        [s.me.id, s.ws, openId, s.conv, s.prefs, s.workspaces],
     );
     // The server ended the session already: a reload lands on the login.
     useEcho(`users.${s.me.id}`, 'AccessRevoked', () => location.reload(), [s.me.id]);

@@ -11,6 +11,7 @@ import {
     Download,
     FileSpreadsheet,
     FileText,
+    Hash,
     Image,
     Italic,
     Link2,
@@ -18,6 +19,7 @@ import {
     ListOrdered,
     Plus,
     Smile,
+    MessageCircle,
     MessageSquareReply,
     Reply,
     Share,
@@ -72,8 +74,20 @@ export const fast = { duration: 0.18, ease: [0.2, 0, 0, 1] as const };
 const AVATAR_COLORS = ['#9B6B4E', '#4E6580', '#6E5A88', '#5F6F5E', '#7A5A5E', '#7A6A4A', '#4F6B64', '#8A5A6E'];
 const avatarColor = (id: string) => AVATAR_COLORS[(Number(id) || id.length) % AVATAR_COLORS.length];
 
-export function Avatar({ user, size = 36, className }: { user: User; size?: number; className?: string }) {
-    const ws = usePage().url.match(/^\/w\/([^/?#]+)/)?.[1];
+export function Avatar({
+    user,
+    size = 36,
+    className,
+    ws: from,
+}: {
+    user: Pick<User, 'id' | 'initials' | 'avatar'> & Partial<User>;
+    size?: number;
+    className?: string;
+    /** The person's workspace, when it isn't the open one. */
+    ws?: string;
+}) {
+    const open = usePage().url.match(/^\/w\/([^/?#]+)/)?.[1];
+    const ws = from ?? open;
     if (user.avatar && ws)
         return (
             <img
@@ -102,6 +116,7 @@ export function PresenceDot({ presence, className }: { presence: User['presence'
         <span
             role="img"
             aria-label={presence}
+            data-presence={presence}
             className={cn(
                 'inline-block size-2 shrink-0 rounded-full',
                 presence === 'online'
@@ -164,6 +179,17 @@ export function dayLabel(ts: string) {
     if (diff === 1) return 'Ontem';
     return d.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
 }
+/** "hoje", "ontem", "seg" in the last days and "12 dez" before. */
+export function shortDay(ts: string) {
+    const label = dayLabel(ts);
+    if (label === 'Hoje' || label === 'Ontem') return label.toLowerCase();
+    const recent = Date.now() - new Date(ts).getTime() < 6 * 864e5;
+    return new Date(ts)
+        .toLocaleDateString('pt-BR', recent ? { weekday: 'short' } : { day: 'numeric', month: 'short' })
+        .replace(/ de |\./g, (x) => (x === '.' ? '' : ' '));
+}
+/** The text without its light formatting, for previews. */
+export const plain = (text: string) => text.replace(/[`*_~]/g, '').trim();
 export const when = (ts: string) => `${dayLabel(ts).toLowerCase()} ${hhmm(ts)}`;
 
 /* Light formatting: **bold**, _italic_, ~strike~, `code`, ```block```, @Name, links. */
@@ -232,7 +258,19 @@ export function RichText({ text }: { text: string }) {
     );
 }
 
-const fileIcon = { pdf: FileText, imagem: Image, planilha: FileSpreadsheet, texto: FileText };
+/** The cards of the messages m links to, and its text without those links. */
+function linkedIn(m: Message) {
+    const cards: { id: string; path: string; channel: string; text: string }[] = [];
+    const text = m.text.replace(/https?:\/\/\S+#m-(\d+)/g, (url, id: string) => {
+        const link = url.startsWith(`${location.origin}/w/`) && m.links?.find((l) => l.id === id);
+        if (!link) return url;
+        cards.push({ ...link, path: url.slice(location.origin.length) });
+        return '';
+    });
+    return { cards, text: cards.length ? text.trim() : m.text };
+}
+
+export const fileIcon = { pdf: FileText, imagem: Image, planilha: FileSpreadsheet, texto: FileText };
 /** `sending` while the message isn't on the server yet: there's nothing to download. */
 function ImageViewer({ a, m, onClose }: { a: Attachment; m: Message; onClose: () => void }) {
     const s = useWorkspace();
@@ -425,6 +463,7 @@ export function MessageRow({ m, compact, inThread }: { m: Message; compact?: boo
     const mine = m.userId === s.me.id;
     const mentionsMe = m.text.includes(`@${s.me.name}`);
     const saved = s.saved.includes(m.id);
+    const linked = linkedIn(m);
 
     return (
         <motion.article
@@ -502,7 +541,23 @@ export function MessageRow({ m, compact, inThread }: { m: Message; compact?: boo
                 ) : (
                     <>
                         {m.replyTo && <Quote q={m.replyTo} />}
-                        <RichText text={m.text} />
+                        {(linked.text || !linked.cards.length) && <RichText text={linked.text} />}
+                        {linked.cards.map((l) => (
+                            <Link
+                                key={l.path}
+                                href={l.path}
+                                className="mt-1 flex w-fit max-w-full items-center gap-2 rounded-lg border bg-card px-2.5 py-2 text-[13px] text-muted-foreground outline-none hover:border-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                            >
+                                {l.channel ? (
+                                    <Hash className="size-3.5 shrink-0" />
+                                ) : (
+                                    <MessageCircle className="size-3.5 shrink-0" />
+                                )}
+                                <span className="truncate">
+                                    {l.channel || 'Mensagem direta'} · “{plain(l.text) || 'Arquivo'}”
+                                </span>
+                            </Link>
+                        ))}
                     </>
                 )}
                 {m.attachments?.map((a) => (
@@ -735,6 +790,7 @@ export function MessageList({
                             <div id="novas" role="separator" className="flex items-center gap-3 px-4 py-1">
                                 <span className="h-px flex-1 bg-primary" />
                                 <span className="text-xs font-semibold text-primary">Novas mensagens</span>
+                                <span className="h-px flex-1 bg-primary" />
                             </div>
                         )}
                         <MessageRow m={m} compact={compact} inThread={inThread} />

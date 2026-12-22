@@ -11,13 +11,6 @@ import (
 	"app/services/conversations"
 )
 
-// Note is a message on the Atividade page, and why it is there.
-type Note struct {
-	Item
-	// Kind is "mencao" or "resposta".
-	Kind string `json:"kind"`
-}
-
 // ThreadItem is a thread on the Threads page, with how many replies it has.
 type ThreadItem struct {
 	Item
@@ -45,47 +38,6 @@ func readable(actor *models.Actor) *db.Query {
 
 func visible(actor *models.Actor) *model.Builder[models.Message] {
 	return model.Query[models.Message]().WhereNull("messages.deleted_at").WhereIn("messages.conversation_id", readable(actor))
-}
-
-// Activity lists, newest first, the messages of others that mention the actor
-// (by name, by one of their groups or with @canal) or reply to a thread they
-// started or answered.
-func Activity(ctx context.Context, actor *models.Actor) ([]Note, error) {
-	me := actor.UserID
-	mentions := db.Table("message_mentions").Select("message_id").WhereGroup(func(q *db.Query) *db.Query {
-		return q.WhereEq("user_id", me).
-			OrWhereGroup(func(q *db.Query) *db.Query {
-				return q.WhereIn("group_id", db.Table("group_members").Select("group_id").WhereEq("user_id", me))
-			}).
-			OrWhereEq("kind", models.MentionChannel)
-	})
-	rows, err := visible(actor).WhereNe("messages.user_id", me).
-		WhereGroup(func(q *model.Builder[models.Message]) *model.Builder[models.Message] {
-			return q.WhereIn("messages.id", mentions).OrWhereGroup(func(q *model.Builder[models.Message]) *model.Builder[models.Message] {
-				return q.WhereIn("messages.parent_id", threadsOf(me))
-			})
-		}).
-		OrderByDesc("messages.id").Limit(listSize).Get(ctx)
-	if err != nil {
-		return nil, err
-	}
-	mentioned, err := db.Table("message_mentions").WhereIn("message_id", ids(rows)).
-		WhereIn("message_id", mentions).Pluck[int64](ctx, "message_id")
-	if err != nil {
-		return nil, err
-	}
-	items, err := describe(ctx, rows)
-	notes := make([]Note, len(items))
-	for i, item := range items {
-		notes[i] = Note{Item: item, Kind: "resposta"}
-		for _, id := range mentioned {
-			if id == rows[i].ID {
-				notes[i].Kind = "mencao"
-			}
-		}
-	}
-
-	return notes, err
 }
 
 // threadsOf is the threads userID started or answered.

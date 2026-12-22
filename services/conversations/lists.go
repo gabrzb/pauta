@@ -28,8 +28,9 @@ type Summary struct {
 	Unread      int                     `json:"unread"`
 	// Mentions counts the unread messages that mention the actor, @canal or a group of theirs.
 	Mentions int `json:"mentions"`
-	// Last previews a DM's latest message, prefixed by its author in a group DM.
-	Last string `json:"last,omitempty"`
+	// Last previews a DM's latest message, prefixed by its author in a group DM and by "Você" when it's the actor's.
+	Last   string     `json:"last,omitempty"`
+	LastAt *time.Time `json:"lastAt,omitempty"`
 }
 
 // Person is someone the actor shares a conversation with.
@@ -179,12 +180,12 @@ func summaries(ctx context.Context, actor *models.Actor, convs []models.Conversa
 				m.Body = "Arquivo"
 			}
 			s.Last = m.Body
-			if c.Kind == models.KindGroupDM {
-				who := strings.Fields(nameOf[m.UserID] + " ?")[0]
-				if m.UserID == actor.UserID {
-					who = "Você"
-				}
-				s.Last = who + ": " + m.Body
+			s.LastAt = &m.CreatedAt
+			switch {
+			case m.UserID == actor.UserID:
+				s.Last = "Você: " + m.Body
+			case c.Kind == models.KindGroupDM:
+				s.Last = strings.Fields(nameOf[m.UserID] + " ?")[0] + ": " + m.Body
 			}
 		}
 		list[i] = s
@@ -197,6 +198,7 @@ type lastMessage struct {
 	ConversationID int64
 	UserID         int64
 	Body           string
+	CreatedAt      time.Time
 }
 
 // lastMessages finds the latest message of each DM among convs.
@@ -212,7 +214,7 @@ func lastMessages(ctx context.Context, convs []models.Conversation) (map[int64]l
 		return last, nil
 	}
 	rows, err := db.Table("messages").
-		SelectRaw("distinct on (conversation_id) conversation_id, user_id, left(body, 120) as body").
+		SelectRaw("distinct on (conversation_id) conversation_id, user_id, left(body, 120) as body, created_at").
 		WhereIn("conversation_id", dms).WhereNull("parent_id").WhereNull("deleted_at").
 		OrderBy("conversation_id").OrderByDesc("id").
 		Get[lastMessage](ctx)
@@ -229,17 +231,21 @@ type unreadCount struct {
 	Mentions       int
 }
 
+// unreadBy joins, as m, the messages the member cm hasn't read: those of others
+// after the last one they read, leaving out thread replies.
+func unreadBy(q *db.Query) *db.Query {
+	return q.WhereColumn("m.conversation_id", "=", "cm.conversation_id").
+		WhereNull("m.parent_id").WhereNull("m.deleted_at").
+		WhereColumn("m.user_id", "<>", "cm.user_id").
+		WhereRaw("m.id > coalesce(cm.last_read_message_id, 0)")
+}
+
 // unreadCounts counts, in each conversation, the messages after the last one
 // userID read, leaving out their own and thread replies, and those of them
 // that mention userID.
 func unreadCounts(ctx context.Context, userID int64, ids []int64) (map[int64]unreadCount, error) {
 	rows, err := db.Table("conversation_members as cm").
-		JoinOn("messages as m", func(q *db.Query) *db.Query {
-			return q.WhereColumn("m.conversation_id", "=", "cm.conversation_id").
-				WhereNull("m.parent_id").WhereNull("m.deleted_at").
-				WhereColumn("m.user_id", "<>", "cm.user_id").
-				WhereRaw("m.id > coalesce(cm.last_read_message_id, 0)")
-		}).
+		JoinOn("messages as m", unreadBy).
 		WhereEq("cm.user_id", userID).WhereIn("cm.conversation_id", ids).
 		Select("cm.conversation_id").SelectRaw("count(*) as count").
 		SelectRaw(`count(*) filter (where exists (select 1 from message_mentions mm where mm.message_id = m.id
