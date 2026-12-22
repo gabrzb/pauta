@@ -99,6 +99,27 @@ export function AuthLayout({
     );
 }
 
+export function FieldError({ id, error }: { id: string; error?: string }) {
+    return (
+        <AnimatePresence>
+            {error && (
+                <motion.p
+                    id={id}
+                    role="alert"
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: 'auto' }}
+                    exit={{ opacity: 0, height: 0 }}
+                    transition={fast}
+                    className="flex items-center gap-1.5 text-xs text-destructive"
+                >
+                    <CircleAlert className="size-3.5 shrink-0" />
+                    {error}
+                </motion.p>
+            )}
+        </AnimatePresence>
+    );
+}
+
 export function Field({
     id,
     label,
@@ -119,22 +140,7 @@ export function Field({
                 aria-describedby={error ? `${id}-e` : undefined}
                 {...props}
             />
-            <AnimatePresence>
-                {error && (
-                    <motion.p
-                        id={`${id}-e`}
-                        role="alert"
-                        initial={{ opacity: 0, height: 0 }}
-                        animate={{ opacity: 1, height: 'auto' }}
-                        exit={{ opacity: 0, height: 0 }}
-                        transition={fast}
-                        className="flex items-center gap-1.5 text-xs text-destructive"
-                    >
-                        <CircleAlert className="size-3.5 shrink-0" />
-                        {error}
-                    </motion.p>
-                )}
-            </AnimatePresence>
+            <FieldError id={`${id}-e`} error={error} />
         </div>
     );
 }

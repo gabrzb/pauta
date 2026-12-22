@@ -26,7 +26,7 @@ import {
     LogOut,
     ArrowLeftRight,
 } from 'lucide-react';
-import { WorkspaceActionsContext, serverActions, usePanel, useWorkspace } from '@/lib/workspace';
+import { WorkspaceActionsContext, lastWorkspace, serverActions, usePanel, useWorkspace } from '@/lib/workspace';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -562,6 +562,9 @@ export default function Shell({ children }: { children: ReactNode }) {
         addEventListener('keydown', onKey);
         return () => removeEventListener('keydown', onKey);
     }, [panel, setPanel, s.convs, pathname, ws]);
+
+    const { name, initials } = s.workspace;
+    useEffect(() => lastWorkspace.set({ name, initials }), [name, initials]);
 
     const actions = useMemo(() => serverActions(ws, s.me.id, s.messages, s.saved), [ws, s.me.id, s.messages, s.saved]);
 
