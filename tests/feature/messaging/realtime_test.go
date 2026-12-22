@@ -7,9 +7,12 @@ import (
 
 	"go.laravel.com/broadcast"
 	"go.laravel.com/broadcasttest"
+	"go.laravel.com/mailtest"
 
+	"app/database/factories"
 	"app/events"
 	"app/models"
+	"app/services/people"
 	"app/tests"
 )
 
@@ -99,4 +102,30 @@ func TestAProfileChangeReachesTheWorkspace(t *testing.T) {
 	broadcasts.AssertBroadcasted(func(e events.MemberChanged, b broadcasttest.Broadcast) bool {
 		return b.Channels[0] == broadcast.Presence("workspaces.atlas") && e.UserID == r.carla.ID
 	})
+}
+
+func TestSomeoneNewReachesTheOpenScreens(t *testing.T) {
+	r := newRoom(t)
+	emails := mailtest.New(r.client)
+	broadcasts := broadcasttest.New(r.client)
+	newcomer := r.client.Create(factories.User)
+	announced := func(userID int64) {
+		t.Helper()
+		broadcasts.AssertBroadcasted(func(e events.MemberChanged, b broadcasttest.Broadcast) bool {
+			return b.Channels[0] == broadcast.Presence("workspaces.atlas") && e.UserID == userID
+		})
+	}
+
+	link := "/invite/" + tests.LinkCode(t, r.client, r.ws)
+	r.client.ActingAs(&newcomer).Post(link, nil).AssertOK()
+	announced(newcomer.ID)
+
+	r.client.ActingAs(&newcomer).Post(link, nil).AssertOK()
+	broadcasts.AssertBroadcastedTimes[events.MemberChanged](1)
+
+	tests.Employees(t, r.client, emails, &r.owner, "atlas", 0,
+		people.NewEmployee{Name: "Rui Prado", EmployeeNumber: "1001", Email: "rui@empresa.com.br"},
+		people.NewEmployee{Name: "Lia Prado", EmployeeNumber: "1002", Email: "lia@empresa.com.br"})
+	announced(0)
+	broadcasts.AssertBroadcastedTimes[events.MemberChanged](2)
 }
