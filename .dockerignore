@@ -3,6 +3,9 @@
 !bootstrap
 !commands
 !database
+!deploy/Caddyfile
+!deploy/compose.yml
+!deploy/pauta
 !events
 !handlers
 !jobs

@@ -22,6 +22,10 @@ WORKDIR /srv
 COPY --from=binary /pauta ./app
 COPY public/favicon.svg public/
 COPY --from=assets /src/public/build public/build
+# The pauta script takes the files of the same version from here.
+COPY deploy/compose.yml deploy/Caddyfile deploy/pauta deploy/
+ARG VERSION=dev
+RUN echo "$VERSION" > deploy/VERSION && chmod -R a+rX deploy
 ENV APP_ENV=production APP_DEBUG=false LOG_CHANNEL=stderr SERVER_HOST=0.0.0.0 SERVER_PORT=8000
 USER pauta
 EXPOSE 8000

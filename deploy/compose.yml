@@ -103,7 +103,8 @@ services:
         volumes:
             - postgres:/var/lib/postgresql/data
         healthcheck:
-            test: ['CMD', 'pg_isready', '-U', 'pauta']
+            # Over TCP: while it creates the database, Postgres answers only on its socket.
+            test: ['CMD', 'pg_isready', '-h', '127.0.0.1', '-U', 'pauta']
             interval: 2s
             retries: 30
 

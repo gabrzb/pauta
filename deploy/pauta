@@ -1,0 +1,247 @@
+#!/bin/sh
+# Installs and looks after a Pauta server. Everything it needs comes out of the app's image.
+set -eu
+
+IMAGE=${PAUTA_IMAGE:-ghcr.io/gabrzb/pauta}
+PROJECT=${COMPOSE_PROJECT_NAME:-pauta-server}
+
+die() { echo "✗ $*" >&2; exit 1; }
+ok() { echo "✓ $*"; }
+ask() { printf '%s' "$1" >&2; read -r answer || die "Resposta não recebida."; }
+setting() { sed -n "s/^$1=//p" .env | tail -n 1; }
+secret() { head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n'; }
+
+set_setting() {
+    { grep -v "^$1=" .env || true; echo "$1=$2"; } > .env.new
+    mv .env.new .env
+}
+
+needs_docker() {
+    command -v docker >/dev/null || die "Instale o Docker: https://docs.docker.com/engine/install/"
+    docker info >/dev/null 2>&1 || die "Sem acesso ao Docker. Confira se ele está rodando ou use sudo."
+    docker compose version >/dev/null 2>&1 || die "Instale o Docker Compose v2: https://docs.docker.com/compose/install/linux/"
+}
+
+needs_install() {
+    [ -f .env ] && [ -f compose.yml ] || die "Não há instalação nesta pasta. Rode ./pauta install."
+    IMAGE=$(setting PAUTA_IMAGE)
+}
+
+# An image already here is enough when the registry can't be reached.
+fetch() {
+    docker pull -q "$1" >/dev/null 2>&1 || docker image inspect "$1" >/dev/null 2>&1 || die "Não foi possível baixar $1."
+}
+
+fetch_version() {
+    fetch "$IMAGE:$1"
+    fetch "$IMAGE-reverb:$1"
+}
+
+in_image() { docker run --rm "$IMAGE:$1" cat "deploy/$2"; }
+
+# Moved into place whole, so this running script isn't changed under the shell's feet.
+unpack() {
+    for part in compose.yml Caddyfile pauta; do
+        in_image "$1" "$part" > "$part.new"
+    done
+    chmod +x pauta.new
+    caddy_changed=
+    if [ -f Caddyfile ] && [ "$(cat Caddyfile)" != "$(cat Caddyfile.new)" ]; then caddy_changed=1; fi
+    for part in compose.yml Caddyfile pauta; do mv "$part.new" "$part"; done
+}
+
+start() {
+    docker compose up -d >&2 || return 1
+    # Compose doesn't see a change inside the file it mounts.
+    [ -z "${caddy_changed:-}" ] || docker compose restart caddy >&2 || return 1
+    tries=0
+    until docker compose exec -T app wget -qO- http://127.0.0.1:8000/up >/dev/null 2>&1; do
+        tries=$((tries + 1))
+        [ "$tries" -lt 60 ] || return 1
+        sleep 1
+    done
+}
+
+query() { docker compose exec -T postgres psql -qAtU pauta pauta -c "$1"; }
+
+port_free() {
+    ! command -v ss >/dev/null || [ -z "$(ss -Hltn "sport = :$1")" ] || die "A porta $1 já está em uso neste servidor. Libere-a e rode de novo."
+}
+
+check_dns() {
+    found=$(getent ahosts "$1" | awk '{print $1}' | sort -u | tr '\n' ' ')
+    for ip in $found; do
+        case " $(hostname -I 2>/dev/null) " in *" $ip "*) ok "$1 aponta para este servidor"; return ;; esac
+    done
+    if [ -n "$found" ]; then
+        echo "! $1 aponta para $found, que não é um endereço desta máquina."
+        echo "  É normal atrás da Cloudflare ou quando o provedor usa um IP externo."
+    else
+        echo "! $1 ainda não aponta para lugar nenhum. O HTTPS só funciona depois do registro DNS."
+    fi
+    ask "  Continuar assim mesmo? [s/N] "
+    case $answer in s | S | sim) ;; *) die "Ajuste o DNS e rode ./pauta install de novo." ;; esac
+}
+
+install() {
+    needs_docker
+    ok "Docker e Compose"
+    if [ ! -f .env ]; then
+        ask "Domínio do Pauta (ex.: chat.empresa.com.br): "
+        domain=$(printf '%s' "$answer" | tr '[:upper:]' '[:lower:]')
+        printf '%s' "$domain" | grep -Eqx '([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9]' || die "Informe só o domínio, sem https:// e sem barra."
+        docker volume inspect "${PROJECT}_postgres" >/dev/null 2>&1 &&
+            die "Este servidor já tem dados do Pauta, mas não o .env com as senhas deles. Traga o .env de volta para esta pasta ou use ./pauta restore."
+        port_free "${HTTP_PORT:-80}"
+        port_free "${HTTPS_PORT:-443}"
+        ok "Portas livres"
+        check_dns "$domain"
+        fetch "$IMAGE:latest"
+        version=$(in_image latest VERSION)
+        fetch_version "$version"
+        cat > .env.new <<EOF
+# Senhas desta instalação. Sem este arquivo, os dados não podem ser lidos: guarde uma cópia.
+PAUTA_DOMAIN=$domain
+PAUTA_IMAGE=$IMAGE
+PAUTA_VERSION=$version
+APP_KEY=base64:$(head -c 32 /dev/urandom | base64)
+DB_PASSWORD=$(secret)
+MINIO_PASSWORD=$(secret)
+REVERB_APP_SECRET=$(secret)
+SETUP_TOKEN=$(secret)
+EOF
+        mv .env.new .env
+        ok "Senhas geradas em .env"
+    fi
+    IMAGE=$(setting PAUTA_IMAGE)
+    fetch_version "$(setting PAUTA_VERSION)"
+    unpack "$(setting PAUTA_VERSION)"
+    start || die "O Pauta não subiu. Veja o motivo com: docker compose logs migrate app"
+    ok "Serviços no ar"
+
+    address=https://$(setting PAUTA_DOMAIN)
+    echo
+    if [ "$(query 'select set_up_at is null from settings')" = t ]; then
+        echo "Continue no navegador:"
+        echo "  $address/setup?token=$(setting SETUP_TOKEN)"
+        echo
+        echo "Até você concluir, quem tiver este link entra como superadmin. Não o compartilhe."
+    else
+        echo "O Pauta está em $address"
+    fi
+}
+
+backup() {
+    needs_docker
+    needs_install
+    mkdir -p backups
+    file=backups/pauta-$(date +%Y%m%d-%H%M%S).tar
+    meta=$(mktemp -d)
+    trap 'rm -rf "$meta" "$file.part"; docker compose start minio >/dev/null 2>&1 || true' EXIT
+    trap 'exit 1' INT TERM
+    cp .env "$meta/env"
+    # The database first: a file sent meanwhile is only extra, never missing.
+    docker compose exec -T postgres pg_dump -U pauta -Fc pauta > "$meta/db.dump" || die "O backup do banco falhou."
+    docker compose stop minio >/dev/null 2>&1 || die "Não foi possível pausar os anexos."
+    docker run --rm --user 0 -v "${PROJECT}_minio:/data" -v "$meta:/meta:ro,z" \
+        "$IMAGE:$(setting PAUTA_VERSION)" tar -cf - -C / meta data > "$file.part" || die "O backup dos anexos falhou."
+    mv "$file.part" "$file"
+    docker compose start minio >/dev/null 2>&1 || die "O backup está em $file, mas os anexos não voltaram. Rode ./pauta install."
+    rm -rf "$meta"
+    trap - EXIT INT TERM
+    ok "Backup em $file ($(du -h "$file" | cut -f1))"
+    echo "  Ele contém as senhas da instalação. Guarde uma cópia fora deste servidor, em lugar seguro."
+}
+
+restore() {
+    [ -f "${1:-}" ] || die "Informe o arquivo: ./pauta restore backups/pauta-AAAAMMDD-HHMMSS.tar"
+    needs_docker
+    # Everything that can go wrong with the file has to go wrong before the current data does.
+    tar -tf "$1" >/dev/null 2>&1 || die "O arquivo está incompleto ou não é um backup do Pauta."
+    meta=$(mktemp -d)
+    trap 'rm -rf "$meta"' EXIT
+    trap 'exit 1' INT TERM
+    tar -xf "$1" -C "$meta" meta 2>/dev/null || die "O arquivo não é um backup do Pauta."
+    IMAGE=$(sed -n 's/^PAUTA_IMAGE=//p' "$meta/meta/env")
+    version=$(sed -n 's/^PAUTA_VERSION=//p' "$meta/meta/env")
+    [ -n "$IMAGE" ] && [ -n "$version" ] && [ -s "$meta/meta/db.dump" ] || die "O arquivo não é um backup do Pauta."
+    fetch_version "$version"
+
+    echo "Isto apaga as mensagens, contas e anexos atuais deste servidor e põe no lugar os de $1 (versão $version)."
+    ask "Digite restaurar para continuar: "
+    [ "$answer" = restaurar ] || die "Nada foi alterado."
+
+    [ ! -f compose.yml ] || docker compose down >/dev/null 2>&1 || die "Não foi possível parar o Pauta. Nada foi alterado."
+    cp "$meta/meta/env" .env.new
+    mv .env.new .env
+    unpack "$version"
+    for volume in postgres minio; do
+        ! docker volume inspect "${PROJECT}_$volume" >/dev/null 2>&1 || docker volume rm "${PROJECT}_$volume" >/dev/null
+    done
+
+    docker compose up -d postgres minio >&2
+    tries=0
+    # Over TCP: while Postgres creates the database, it answers only on its socket.
+    until docker compose exec -T postgres pg_isready -h 127.0.0.1 -U pauta >/dev/null 2>&1; do
+        tries=$((tries + 1))
+        [ "$tries" -lt 60 ] || die "O banco não subiu. O backup continua intacto: rode o mesmo comando de novo."
+        sleep 1
+    done
+    docker compose exec -T postgres pg_restore -U pauta -d pauta --no-owner --exit-on-error < "$meta/meta/db.dump" ||
+        die "A restauração do banco falhou. O backup continua intacto: rode o mesmo comando de novo."
+    docker compose stop minio >/dev/null 2>&1
+    docker run --rm -i --user 0 -v "${PROJECT}_minio:/data" "$IMAGE:$version" \
+        sh -c 'find /data -mindepth 1 -delete && tar -xf - -C / data' < "$1" ||
+        die "A restauração dos anexos falhou. O backup continua intacto: rode o mesmo comando de novo."
+    start || die "Os dados voltaram, mas o Pauta não subiu. Veja: docker compose logs migrate app"
+    ok "Restaurado. O Pauta está em https://$(setting PAUTA_DOMAIN)"
+}
+
+update() {
+    needs_docker
+    needs_install
+    current=$(setting PAUTA_VERSION)
+    if [ -n "${1:-}" ]; then
+        version=$1
+    else
+        fetch "$IMAGE:latest"
+        version=$(in_image latest VERSION)
+    fi
+    if [ "$version" = "$current" ]; then
+        ok "Você já está na versão $current"
+        return
+    fi
+    fetch_version "$version"
+    echo "Atualizando de $current para $version. Antes, um backup."
+    backup
+    unpack "$version"
+    set_setting PAUTA_VERSION "$version"
+    if ! start; then
+        echo "✗ A versão $version não subiu. Veja o motivo com: docker compose logs migrate app" >&2
+        echo "  Para voltar à $current com os dados de antes: ./pauta restore $file" >&2
+        exit 1
+    fi
+    ok "Pauta $version no ar"
+}
+
+main() {
+    umask 077
+    command=${1:-}
+    [ $# -eq 0 ] || shift
+    if [ "$command" = restore ] && [ -f "${1:-}" ]; then set -- "$(realpath "$1")"; fi
+    cd "$(dirname "$0")"
+    case $command in
+        install | backup | restore | update) "$command" "$@" ;;
+        *)
+            echo "Uso: ./pauta <comando>"
+            echo "  install             instala, ou sobe de novo o que parou"
+            echo "  update [versão]     faz backup e atualiza"
+            echo "  backup              guarda banco, anexos e senhas em backups/"
+            echo "  restore <arquivo>   troca os dados atuais pelos de um backup"
+            [ -z "$command" ] || exit 1
+            ;;
+    esac
+}
+
+main "$@"
+exit
