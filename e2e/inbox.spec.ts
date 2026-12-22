@@ -14,7 +14,7 @@ test('DMs and mentions of two workspaces come together', async ({ page, browser 
     await reader.goto(await inviteFor(carla));
     await reader.getByRole('button', { name: 'Aceitar e entrar' }).click();
     await expect(reader).toHaveURL(/\/w\/cooperativa-litoral\/c\/\d+$/);
-    await reader.goto('/w/atlas-cargas/profile');
+    await reader.goto('/w/atlas-cargas/threads');
 
     // Renata mentions Carla in a channel and writes to her, in the workspace Carla doesn't have open.
     await renata.reload();
