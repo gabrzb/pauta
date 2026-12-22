@@ -85,7 +85,7 @@ export function DmList() {
                     />
                 </label>
                 {!term && (
-                    <div role="group" aria-label="Filtrar conversas" className="flex gap-1.5">
+                    <div role="group" aria-label="Filtrar conversas" className="flex flex-wrap gap-1.5">
                         {(
                             [
                                 ['todas', 'Todas', 0],

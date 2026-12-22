@@ -46,6 +46,7 @@ import { NewMessage } from '@/components/people-picker';
 import { SearchDialog } from '@/components/search';
 import { RightPanel } from '@/components/panel';
 import { Realtime } from '@/components/realtime';
+import { BackToWorkspace, SideMenu } from '@/layouts/admin-layout';
 import { echoIsConfigured } from '@laravel/echo-react';
 import type { WorkspaceProps } from '@/types';
 
@@ -107,6 +108,35 @@ function AccountMenu() {
                 </DropdownMenuItem>
             </DropdownMenuContent>
         </DropdownMenu>
+    );
+}
+
+const SETTINGS = [
+    { to: '/profile', label: 'Perfil', icon: UserIcon },
+    { to: '/preferences', label: 'Preferências', icon: Settings },
+];
+
+/** The person's own settings, with a menu like the admin area's. A phone reaches them from "Você". */
+function SettingsMenu() {
+    const { ws } = useWorkspace();
+    return (
+        <SideMenu
+            className="max-md:hidden"
+            label="Configurações"
+            base={`/w/${ws}`}
+            items={SETTINGS}
+            top={<BackToWorkspace />}
+            bottom={
+                <Button
+                    variant="ghost"
+                    className="mt-auto justify-start px-2.5 text-muted-foreground"
+                    onClick={() => router.post('/logout')}
+                >
+                    <LogOut />
+                    Sair
+                </Button>
+            }
+        />
     );
 }
 
@@ -613,6 +643,7 @@ export default function Shell({ children }: { children: ReactNode }) {
     const ws = s.ws;
     const pathname = s.url.split('?')[0];
     const dms = inDms(s);
+    const settings = SETTINGS.some((i) => isCurrent(s.url, `/w/${ws}${i.to}`));
     // The pages that, on a phone, are the list itself.
     const home = [`/w/${ws}`, `/w/${ws}/`, `/w/${ws}/dms`].includes(pathname);
 
@@ -652,16 +683,21 @@ export default function Shell({ children }: { children: ReactNode }) {
                 {ws && echoIsConfigured() && <Realtime />}
                 <OfflineBanner />
                 <div className="flex min-h-0 flex-1">
-                    <Rail />
-                    <aside
-                        className={cn(
-                            'w-full shrink-0 flex-col border-r border-sidebar-border bg-sidebar md:flex',
-                            dms ? 'md:w-72 xl:w-85' : 'md:w-66',
-                            home ? 'flex' : 'hidden',
-                        )}
-                    >
-                        {dms ? <DmList /> : <SidebarContent onSearch={() => setSearch(true)} />}
-                    </aside>
+                    {settings ? (
+                        <SettingsMenu />
+                    ) : (
+                        <>
+                            <Rail />
+                            <aside
+                                className={cn(
+                                    'w-full shrink-0 flex-col border-r border-sidebar-border bg-sidebar md:flex md:w-66',
+                                    home ? 'flex' : 'hidden',
+                                )}
+                            >
+                                {dms ? <DmList /> : <SidebarContent onSearch={() => setSearch(true)} />}
+                            </aside>
+                        </>
+                    )}
                     <main
                         id="conteudo"
                         className={cn('min-w-0 flex-1 flex-col md:flex', home || panel ? 'hidden' : 'flex')}
