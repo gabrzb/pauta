@@ -12,6 +12,7 @@ import (
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
+	"go.laravel.com/laraveltest"
 	"go.laravel.com/mailtest"
 
 	"app/bootstrap"
@@ -71,6 +72,25 @@ func TestTwentyFailuresFromOneIPLockThatIP(t *testing.T) {
 		AssertInvalidMessage("password", locked).AssertGuest()
 	client.NewBrowser().WithIP("10.2.2.2").WithoutRedirects().Post("/login", url.Values{"email": {user.Email}, "password": {"password"}}).
 		AssertRedirect("/verify")
+}
+
+func TestTheVisitorsIPComesOnlyFromATrustedProxy(t *testing.T) {
+	for proxies, message := range map[string]string{
+		"*": "Senha incorreta. Restam 4 tentativas antes do bloqueio por 15 min.",
+		"":  locked,
+	} {
+		t.Run("proxies="+proxies, func(t *testing.T) {
+			client := tests.New(t, laraveltest.Env(map[string]string{"TRUSTED_PROXIES": proxies}))
+			for i := range 20 {
+				client.WithIP("10.1.1.1").WithHeader("X-Forwarded-For", "203.0.113.1").
+					Post("/login", url.Values{"email": {fmt.Sprintf("pessoa%d@empresa.com.br", i)}, "password": {"errada123"}})
+			}
+
+			client.WithIP("10.1.1.1").WithHeader("X-Forwarded-For", "203.0.113.2").
+				Post("/login", url.Values{"email": {"outra@empresa.com.br"}, "password": {"errada123"}}).
+				AssertInvalidMessage("password", message)
+		})
+	}
 }
 
 func TestSuccessfulLoginsFromOneIPNeverLock(t *testing.T) {
