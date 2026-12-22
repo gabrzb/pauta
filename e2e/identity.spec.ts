@@ -37,6 +37,7 @@ test('a new device asks for a code once', async ({ page, browser }) => {
     await laptop.getByRole('button', { name: 'Conta e configurações' }).click();
     await laptop.getByRole('menuitem', { name: 'Sair' }).click();
     await expect(laptop).toHaveURL(/\/login$/);
+    await expect(laptop.getByRole('img', { name: 'Frota Sul' })).toBeVisible();
 
     await logIn(laptop, address);
     await expect(laptop).toHaveURL(/\/w\/frota-sul(\/|$)/);

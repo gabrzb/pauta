@@ -51,12 +51,11 @@ test('a Só mensagens employee redeems the e-mailed code, sets a password and se
     await logIn(phone, roberto);
     await expect(phone).toHaveURL(/\/w\/transportes-sul/);
 
-    // Blocking takes the phone out on its next click.
+    // Blocking takes the phone out by itself: the app reloads when the access is revoked.
     await page.goto('/w/transportes-sul/admin/employees');
     await page.getByRole('button', { name: 'Ações para Roberto Nunes' }).click();
     await page.getByRole('menuitem', { name: 'Bloquear acesso' }).click();
     await page.getByRole('button', { name: 'Bloquear' }).click();
     await expect(page.getByRole('row', { name: /Roberto Nunes/ })).toContainText('Suspenso em');
-    await phone.reload();
     await expect(phone).toHaveURL(/\/login$/);
 });

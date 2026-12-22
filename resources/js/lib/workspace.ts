@@ -1,7 +1,18 @@
 import { router, usePage } from '@inertiajs/react';
 import { createContext, useContext } from 'react';
 import { enqueue, resend, useOnlineIds, useOutbox } from '@/lib/realtime';
-import type { Attachment, AuthUser, Conversation, Message, PermKey, Prefs, Role, User, WorkspaceProps } from '@/types';
+import type {
+    Attachment,
+    AuthUser,
+    Conversation,
+    Message,
+    PermKey,
+    Prefs,
+    Role,
+    User,
+    WorkspaceProps,
+    Workspace,
+} from '@/types';
 
 export const ROLE_LABELS: Record<Role, string> = {
     owner: 'Proprietária',
@@ -146,6 +157,22 @@ export const messagePath = (ws: string, m: { id: string; convId: string; parentI
 export const lastConversation = {
     get: (ws: string) => localStorage.getItem(`last-conversation:${ws}`),
     set: (ws: string, id: string) => localStorage.setItem(`last-conversation:${ws}`, id),
+};
+
+/** The company last open in this browser, for the seal on the login page. */
+export const lastWorkspace = {
+    get: () => {
+        try {
+            return JSON.parse(localStorage.getItem('last-workspace') ?? 'null') as Pick<
+                Workspace,
+                'name' | 'initials'
+            > | null;
+        } catch {
+            return null;
+        }
+    },
+    set: (company: Pick<Workspace, 'name' | 'initials'>) =>
+        localStorage.setItem('last-workspace', JSON.stringify(company)),
 };
 
 /** Opens the DM with these people (a group DM for several), creating it the first time. */
