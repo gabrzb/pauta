@@ -36,4 +36,5 @@ var All = []db.Migration{
 	{Name: "2026_12_24_000003_add_read_mentions", Run: addReadMentions},
 	{Name: "2026_12_25_000000_add_two_factor_to_users_table", Run: addTwoFactorToUsersTable},
 	{Name: "2026_12_26_000000_add_set_up_at_to_settings_table", Run: addSetUpAtToSettingsTable},
+	{Name: "2026_12_27_000000_create_api_tokens_table", Run: createAPITokensTable},
 }

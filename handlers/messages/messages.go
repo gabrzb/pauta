@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/models"
 	"app/security"
 	"app/services/files"
 	"app/services/messaging"
@@ -38,25 +39,30 @@ func (f *EditedMessage) Rules() validation.Rules {
 }
 
 func Store(r *web.Request) *web.Response {
-	id, err := r.PathInt("id")
-	if err != nil {
-		return web.Fail(err)
-	}
-	form, err := r.Validate[NewMessage]()
-	if err != nil {
-		return web.Fail(err)
-	}
-	_, err = messaging.Send(r, security.CurrentActor(r), id, messaging.Post{
-		Body: strings.TrimSpace(form.Body), ParentID: form.ParentID, ReplyToID: form.ReplyToID, ClientID: form.ClientID, AttachmentIDs: form.AttachmentIDs,
-	})
-	switch {
-	case errors.Is(err, files.ErrForbidden), errors.Is(err, files.ErrRejected):
-		return web.Invalid("attachment_ids", err.Error())
-	case err != nil:
+	if _, err := Send(r); err != nil {
 		return web.Fail(err)
 	}
 
 	return web.Back()
+}
+
+func Send(r *web.Request) (*models.Message, error) {
+	id, err := r.PathInt("id")
+	if err != nil {
+		return nil, err
+	}
+	form, err := r.Validate[NewMessage]()
+	if err != nil {
+		return nil, err
+	}
+	msg, err := messaging.Send(r, security.CurrentActor(r), id, messaging.Post{
+		Body: strings.TrimSpace(form.Body), ParentID: form.ParentID, ReplyToID: form.ReplyToID, ClientID: form.ClientID, AttachmentIDs: form.AttachmentIDs,
+	})
+	if errors.Is(err, files.ErrForbidden) || errors.Is(err, files.ErrRejected) {
+		return nil, &web.InputError{Fields: validation.Errors{{Field: "attachment_ids", Messages: []string{err.Error()}}}}
+	}
+
+	return msg, err
 }
 
 func Update(r *web.Request) *web.Response {

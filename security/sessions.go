@@ -1,6 +1,7 @@
 package security
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"net/url"
@@ -72,18 +73,12 @@ func LogIn(r *web.Request, user *models.User, remember bool) error {
 // e-mail, which also makes this browser trusted.
 func FinishLogin(r *web.Request, user *models.User, remember, byEmail bool) *web.Response {
 	device, newCookie := Device(r)
-	needed, err := identity.NeedsSecondStep(r, user, device, byEmail)
+	needed, emailed, err := SecondStep(r, user, device, byEmail)
 	if err != nil {
 		return web.Fail(err)
 	}
 	var res *web.Response
 	if needed {
-		emailed := identity.Methods(user)[0] == identity.ByEmail
-		if emailed {
-			if err := identity.SendCode(r, user, identity.DeviceCode, device); err != nil && !errors.Is(err, identity.ErrResendTooSoon) {
-				return web.Fail(err)
-			}
-		}
 		StartPending(r, Pending{UserID: user.ID, Email: user.Email, Purpose: identity.DeviceCode, Remember: remember}, emailed)
 		res = web.Redirect("/verify")
 	} else {
@@ -102,6 +97,21 @@ func FinishLogin(r *web.Request, user *models.User, remember, byEmail bool) *web
 	}
 
 	return res
+}
+
+// SecondStep says whether the login needs one, and e-mails its code when that
+// is the user's first method.
+func SecondStep(ctx context.Context, user *models.User, device string, byEmail bool) (needed, emailed bool, err error) {
+	needed, err = identity.NeedsSecondStep(ctx, user, device, byEmail)
+	if err != nil || !needed || identity.Methods(user)[0] != identity.ByEmail {
+		return needed, false, err
+	}
+	err = identity.SendCode(ctx, user, identity.DeviceCode, device)
+	if errors.Is(err, identity.ErrResendTooSoon) {
+		err = nil
+	}
+
+	return true, true, err
 }
 
 func ConfirmPassword(r *web.Request, password string) error {
