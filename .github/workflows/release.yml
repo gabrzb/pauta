@@ -26,6 +26,8 @@ jobs:
             - run: docker compose up -d --wait postgres rustfs mailpit && docker compose up -d
             - run: cp .env.example .env && go run . key:generate
             - run: go vet ./... && go test ./...
+            - run: go vet . && go test .
+              working-directory: client
             - name: Install, back up, restore and update a server
               run: |
                   docker build -f deploy/Dockerfile -t localhost/pauta:test . &

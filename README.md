@@ -95,6 +95,21 @@ docker build -t localhost/pauta-reverb:test deploy/reverb
 deploy/test.sh
 ```
 
+## Desktop and phone apps
+
+`client/` is one [MyGo](https://github.com/egoist/mygo) app for Linux, Windows, macOS and Android. Its Go code talks to a server's `/api/v1` and keeps the login in the system's credential store; its screens are React and reuse the site's components and theme.
+
+```bash
+cd client && npx mygo doctor   # what this machine still needs
+npm run client                 # opens the app and follows your changes
+npm run client:android         # same, on a phone connected by USB
+npm run client:build           # packages it into client/build
+```
+
+On Linux it needs WebKitGTK 6 (`sudo dnf install webkitgtk6.0` on Fedora). Android needs the SDK, the NDK and a JDK. To use it with the local server, connect to `http://127.0.0.1:8000`: any other address must be https, so an Android phone needs a server with a real domain.
+
+`client/src/mygo.ts` is generated from `server.go`; `npm run client` keeps it up to date.
+
 ## Files on AWS S3
 
 Attachments and photos live in a private bucket. The browser uploads straight to it through a signed URL, and every download goes through the app, which checks access and redirects to a 5-minute link. The code doesn't know whether the bucket is RustFS or AWS: only `.env` and the bucket's settings change.
