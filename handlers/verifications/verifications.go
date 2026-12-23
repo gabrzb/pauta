@@ -2,7 +2,6 @@ package verifications
 
 import (
 	"cmp"
-	"context"
 	"errors"
 	"regexp"
 
@@ -71,18 +70,42 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	method := cmp.Or(form.Method, identity.ByEmail)
+	if method != identity.ByKey && !sixDigits.MatchString(form.Code) {
+		return web.Invalid("code", wrongCode[method])
+	}
+
 	device, newCookie := security.Device(r)
-	user, err := form.User(r, pending.UserID, pending.Purpose, device)
+	err = identity.ConfirmLogin(r, pending.UserID, pending.Purpose, method, device, form.Code)
+	if errors.Is(err, identity.ErrInvalidCode) {
+		return web.Invalid("code", wrongCode[method])
+	}
+	if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
+		return web.Fail(tooMany.On("code", "Muitas tentativas. Tente de novo em :seconds s."))
+	}
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := security.LogIn(r, user, pending.Remember); err != nil {
+
+	user, err := model.Find[models.User](r, pending.UserID)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if pending.Purpose == identity.EmailCode {
+		if err := identity.MarkEmailVerified(r, &user); err != nil {
+			return web.Fail(err)
+		}
+	}
+	if err := identity.TrustDevice(r, user.ID, device); err != nil {
+		return web.Fail(err)
+	}
+	if err := security.LogIn(r, &user, pending.Remember); err != nil {
 		return web.Fail(err)
 	}
 
-	res := security.RedirectHome(r, user)
+	res := security.RedirectHome(r, &user)
 	if pending.Invite != "" {
-		ws, err := workspaces.Accept(r, user, pending.Invite)
+		ws, err := workspaces.Accept(r, &user, pending.Invite)
 		_, elsewhere := errors.AsType[*access.AdministersElsewhere](err)
 		switch {
 		case err == nil:
@@ -100,35 +123,4 @@ func Store(r *web.Request) *web.Response {
 	}
 
 	return res
-}
-
-// User returns who the code proves to be logging in, and trusts their device.
-func (f *Confirm) User(ctx context.Context, userID int64, purpose identity.Purpose, device string) (*models.User, error) {
-	method := cmp.Or(f.Method, identity.ByEmail)
-	wrong := &web.InputError{Fields: validation.Errors{{Field: "code", Messages: []string{wrongCode[method]}}}}
-	if method != identity.ByKey && !sixDigits.MatchString(f.Code) {
-		return nil, wrong
-	}
-	err := identity.ConfirmLogin(ctx, userID, purpose, method, device, f.Code)
-	if errors.Is(err, identity.ErrInvalidCode) {
-		return nil, wrong
-	}
-	if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
-		return nil, tooMany.On("code", "Muitas tentativas. Tente de novo em :seconds s.")
-	}
-	if err != nil {
-		return nil, err
-	}
-
-	user, err := model.Find[models.User](ctx, userID)
-	if err != nil {
-		return nil, err
-	}
-	if purpose == identity.EmailCode {
-		if err := identity.MarkEmailVerified(ctx, &user); err != nil {
-			return nil, err
-		}
-	}
-
-	return &user, identity.TrustDevice(ctx, user.ID, device)
 }

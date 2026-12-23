@@ -8,7 +8,6 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
-	"app/models"
 	"app/security"
 	"app/services/files"
 	"app/services/messaging"
@@ -39,66 +38,51 @@ func (f *EditedMessage) Rules() validation.Rules {
 }
 
 func Store(r *web.Request) *web.Response {
-	if _, err := Send(r); err != nil {
-		return web.Fail(err)
-	}
-
-	return web.Back()
-}
-
-func Send(r *web.Request) (*models.Message, error) {
 	id, err := r.PathInt("id")
 	if err != nil {
-		return nil, err
+		return web.Fail(err)
 	}
 	form, err := r.Validate[NewMessage]()
 	if err != nil {
-		return nil, err
+		return web.Fail(err)
 	}
-	msg, err := messaging.Send(r, security.CurrentActor(r), id, messaging.Post{
+	_, err = messaging.Send(r, security.CurrentActor(r), id, messaging.Post{
 		Body: strings.TrimSpace(form.Body), ParentID: form.ParentID, ReplyToID: form.ReplyToID, ClientID: form.ClientID, AttachmentIDs: form.AttachmentIDs,
 	})
-	if errors.Is(err, files.ErrForbidden) || errors.Is(err, files.ErrRejected) {
-		return nil, &web.InputError{Fields: validation.Errors{{Field: "attachment_ids", Messages: []string{err.Error()}}}}
+	switch {
+	case errors.Is(err, files.ErrForbidden), errors.Is(err, files.ErrRejected):
+		return web.Invalid("attachment_ids", err.Error())
+	case err != nil:
+		return web.Fail(err)
 	}
 
-	return msg, err
+	return web.Back()
 }
 
 func Update(r *web.Request) *web.Response {
-	if err := Edit(r); err != nil {
-		return web.Fail(err)
-	}
-
-	return web.Back()
-}
-
-func Edit(r *web.Request) error {
 	id, err := r.PathInt("message")
 	if err != nil {
-		return err
+		return web.Fail(err)
 	}
 	form, err := r.Validate[EditedMessage]()
 	if err != nil {
-		return err
+		return web.Fail(err)
 	}
-
-	return messaging.Edit(r, security.CurrentActor(r), id, strings.TrimSpace(form.Body))
-}
-
-func Destroy(r *web.Request) *web.Response {
-	if err := Delete(r); err != nil {
+	if err := messaging.Edit(r, security.CurrentActor(r), id, strings.TrimSpace(form.Body)); err != nil {
 		return web.Fail(err)
 	}
 
 	return web.Back()
 }
 
-func Delete(r *web.Request) error {
+func Destroy(r *web.Request) *web.Response {
 	id, err := r.PathInt("message")
 	if err != nil {
-		return err
+		return web.Fail(err)
+	}
+	if err := messaging.Delete(r, security.CurrentActor(r), id); err != nil {
+		return web.Fail(err)
 	}
 
-	return messaging.Delete(r, security.CurrentActor(r), id)
+	return web.Back()
 }

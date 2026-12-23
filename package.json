@@ -15,6 +15,7 @@
         "test:e2e": "playwright test",
         "client": "cd client && mygo dev",
         "client:android": "cd client && mygo dev -platform android",
+        "client:ios": "cd client && mygo dev -platform ios",
         "client:build": "cd client && mygo build"
     },
     "dependencies": {

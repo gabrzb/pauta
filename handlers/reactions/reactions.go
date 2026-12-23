@@ -18,22 +18,17 @@ func (f *Reaction) Rules() validation.Rules {
 }
 
 func Store(r *web.Request) *web.Response {
-	if err := Toggle(r); err != nil {
+	id, err := r.PathInt("message")
+	if err != nil {
+		return web.Fail(err)
+	}
+	form, err := r.Validate[Reaction]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := messaging.React(r, security.CurrentActor(r), id, form.Emoji); err != nil {
 		return web.Fail(err)
 	}
 
 	return web.Back()
-}
-
-func Toggle(r *web.Request) error {
-	id, err := r.PathInt("message")
-	if err != nil {
-		return err
-	}
-	form, err := r.Validate[Reaction]()
-	if err != nil {
-		return err
-	}
-
-	return messaging.React(r, security.CurrentActor(r), id, form.Emoji)
 }

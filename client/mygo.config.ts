@@ -10,4 +10,11 @@ export default defineConfig({
     frontendDist: 'dist',
     bindings: 'src/mygo.ts',
     out: 'build',
+    ios: {
+        // The system's file picker offers the camera, and iOS ends an app that doesn't say why.
+        infoPlist: {
+            NSCameraUsageDescription: 'Para tirar fotos e gravar vídeos e enviar nas conversas.',
+            NSMicrophoneUsageDescription: 'Para gravar vídeos com som e enviar nas conversas.',
+        },
+    },
 });

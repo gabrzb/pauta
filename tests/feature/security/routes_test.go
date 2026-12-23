@@ -35,12 +35,7 @@ var publicRoutes = []string{
 	"/setup",                           // 404 without the install's token in the session, and once it is done
 	"/setup/code",                      // same
 	"/setup/key",                       // same
-	"/api/v1/server",                   // the platform's name and logo, which the login page shows too
-	"/api/v1/tokens",                   // the apps' login, under the browser's lockout
-	"/api/v1/challenges",               // needs the challenge a right password got
-	"/api/v1/challenges/code",          // same
-	"/api/v1/codes",                    // logs in with an access code, under the limit on guessing
-	"/api/v1/codes/password",           // needs the setup that a right access code got
+	"/api/v1/server",                   // says only that this is Pauta
 	"/logo/{file}",                     // the login page and the e-mails show it
 	"/storage/private/local/{path...}", // answers only signed temporary URLs
 	"/{fallback...}",                   // 404 for unknown paths
@@ -102,7 +97,7 @@ func TestPostsWithoutACSRFTokenAreRejected(t *testing.T) {
 
 	for _, r := range registeredRoutes(t) {
 		for _, method := range r.Methods {
-			if method == http.MethodGet || method == http.MethodHead || method == http.MethodOptions || signedOnly(r.URI) || bearerOnly(r.URI) {
+			if method == http.MethodGet || method == http.MethodHead || method == http.MethodOptions || signedOnly(r.URI) {
 				continue
 			}
 			req := request(t, method, r.URI)
@@ -118,9 +113,6 @@ func TestPostsWithoutACSRFTokenAreRejected(t *testing.T) {
 
 	client.ActingAs(&user).Post("/logout", url.Values{}).AssertOK().AssertGuest()
 }
-
-// bearerOnly routes read no cookie, so another site can't use the visitor's login on them.
-func bearerOnly(uri string) bool { return strings.HasPrefix(uri, "/api/v1/") }
 
 func registeredRoutes(t *testing.T) []route {
 	t.Helper()
