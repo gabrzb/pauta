@@ -109,7 +109,7 @@ services:
             retries: 30
 
     rustfs:
-        image: docker.io/rustfs/rustfs:1.1.0@sha256:731e5da6197ab36a70be97a3fc094e9b56958c2f6ec2c1386189c5817f28b249
+        image: docker.io/rustfs/rustfs:1.1.0@sha256:2b7ab5b97481d4670de29826b09999ec809ad94e1825cec39642023477742620
         restart: unless-stopped
         environment:
             RUSTFS_ACCESS_KEY: pauta
@@ -124,7 +124,7 @@ services:
             retries: 30
 
     rustfs-bucket:
-        image: docker.io/rustfs/rustfs:1.1.0@sha256:731e5da6197ab36a70be97a3fc094e9b56958c2f6ec2c1386189c5817f28b249
+        image: docker.io/rustfs/rustfs:1.1.0@sha256:2b7ab5b97481d4670de29826b09999ec809ad94e1825cec39642023477742620
         # The image declares /data as a volume; without this, each run leaves one behind.
         tmpfs: ['/data']
         entrypoint: ['rc', 'mb', '--ignore-existing', 'local/pauta']
