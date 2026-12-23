@@ -70,7 +70,7 @@ export function PeoplePicker({
                         <DialogDescription>{description}</DialogDescription>
                     </DialogHeader>
                     <div className="relative">
-                        <Search className="absolute top-2 left-2.5 size-4 text-muted-foreground" />
+                        <Search className="absolute top-1/2 left-2.5 -translate-y-1/2 size-4 text-muted-foreground" />
                         <Input
                             autoFocus
                             aria-label="Buscar pessoas"

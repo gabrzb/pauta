@@ -10,7 +10,10 @@ export default function Join() {
             sub="Use o código do convite que você recebeu. Quem administra o workspace pode enviar um."
         >
             <InviteCodeForm />
-            <Link href="/home" className="flex items-center gap-1 text-muted-foreground hover:text-foreground">
+            <Link
+                href="/home"
+                className="flex items-center gap-1 text-muted-foreground hover:text-foreground max-md:min-h-10"
+            >
                 <ArrowLeft className="size-4" />
                 Voltar
             </Link>

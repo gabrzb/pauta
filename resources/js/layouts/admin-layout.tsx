@@ -41,7 +41,7 @@ export function SideMenu({ label, base, items, top, bottom, className }: Menu & 
                         href={href}
                         aria-current={active ? 'page' : undefined}
                         className={cn(
-                            'relative flex h-8 shrink-0 items-center gap-2 rounded-md px-2.5 whitespace-nowrap max-md:px-2 outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                            'relative flex h-8 shrink-0 items-center gap-2 rounded-md px-2.5 whitespace-nowrap max-md:order-1 max-md:h-10 max-md:px-2 outline-none focus-visible:ring-2 focus-visible:ring-ring',
                             active
                                 ? 'bg-sidebar-accent font-semibold text-primary md:before:absolute md:before:top-1.5 md:before:left-0 md:before:h-5 md:before:w-[3px] md:before:rounded md:before:bg-primary'
                                 : 'hover:bg-accent',
@@ -74,7 +74,7 @@ export function BackToWorkspace() {
     return (
         <Link
             href={`/w/${ws}`}
-            className="flex shrink-0 items-center gap-1.5 px-2.5 text-muted-foreground max-md:h-8 max-md:basis-full md:pb-3 hover:text-foreground md:flex"
+            className="flex shrink-0 items-center gap-1.5 px-2.5 text-muted-foreground max-md:h-10 max-md:px-2 max-md:basis-full md:pb-3 hover:text-foreground md:flex"
         >
             <ArrowLeft className="size-3.5" />
             Voltar ao workspace

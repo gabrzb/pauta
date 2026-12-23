@@ -19,7 +19,8 @@ export default function Threads({ items }: { items: (Message & { replies: number
                 </ul>
             ) : (
                 <EmptyState icon={MessagesSquare} title="Nenhuma thread">
-                    Responda uma mensagem com R para começar uma thread.
+                    <span className="md:hidden">Segure uma mensagem e toque em Responder na thread.</span>
+                    <span className="max-md:hidden">Responda uma mensagem com R para começar uma thread.</span>
                 </EmptyState>
             )}
         </>

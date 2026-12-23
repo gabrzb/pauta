@@ -15,7 +15,10 @@ export default function Saved({ items }: { items: Message[] }) {
                 </ul>
             ) : (
                 <EmptyState icon={Bookmark} title="Nada salvo ainda">
-                    Passe o mouse numa mensagem e use o marcador (ou a tecla S) para guardá-la aqui.
+                    <span className="md:hidden">Segure uma mensagem e toque em Salvar para guardá-la aqui.</span>
+                    <span className="max-md:hidden">
+                        Passe o mouse numa mensagem e use o marcador (ou a tecla S) para guardá-la aqui.
+                    </span>
                 </EmptyState>
             )}
         </>

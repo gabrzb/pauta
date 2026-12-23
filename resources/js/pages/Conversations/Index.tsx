@@ -25,7 +25,7 @@ export default function Browse() {
             </PageHeader>
             <div className="border-b p-4">
                 <div className="relative max-w-md">
-                    <Search className="absolute top-2 left-2.5 size-4 text-muted-foreground" />
+                    <Search className="absolute top-1/2 left-2.5 -translate-y-1/2 size-4 text-muted-foreground" />
                     <Input
                         aria-label="Buscar canais"
                         placeholder="Buscar canais"
@@ -53,7 +53,8 @@ export default function Browse() {
                                 </Link>
                                 <p className="truncate text-xs text-muted-foreground">
                                     {joined && <span className="font-semibold text-success">Participando · </span>}
-                                    {c.members.length} membros · {c.topic}
+                                    {c.members.length} {c.members.length === 1 ? 'membro' : 'membros'}
+                                    {c.topic && ` · ${c.topic}`}
                                 </p>
                             </div>
                             {!joined && (

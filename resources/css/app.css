@@ -222,3 +222,67 @@
         @apply text-sm;
     }
 }
+
+@media (width < 48rem) {
+    @layer base {
+        select,
+        input:is([type='date'], [type='time']) {
+            min-height: 2.5rem;
+            font-size: 1rem;
+        }
+    }
+    .stack-table {
+        &,
+        & thead,
+        & tbody {
+            display: block;
+        }
+        & thead:not(:has([role='checkbox'])),
+        & th:nth-child(n + 3) {
+            display: none;
+        }
+        & tr {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.375rem 0.75rem;
+            padding: 0.75rem 1rem;
+        }
+        & th,
+        & td {
+            order: 2;
+            width: auto;
+            max-width: 100%;
+            padding: 0;
+        }
+        & th,
+        & td:has(> [role='checkbox']) {
+            order: 0;
+        }
+        & th:nth-child(2) {
+            flex: 1;
+        }
+        & td:empty {
+            display: none;
+        }
+        & [data-cell='main'] {
+            order: 0;
+            flex: 1 1 50%;
+            min-width: 0;
+            overflow-wrap: anywhere;
+        }
+        & [data-cell='actions'] {
+            order: 1;
+            margin-right: -0.75rem;
+        }
+        & tbody tr::after {
+            content: '';
+            order: 1;
+            flex-basis: 100%;
+        }
+        & [data-label]::before {
+            content: attr(data-label) ': ';
+            font-family: var(--font-sans);
+        }
+    }
+}

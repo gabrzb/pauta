@@ -32,7 +32,7 @@ function Seg<T extends string>({
                     aria-checked={value === k}
                     onClick={() => onChange(k)}
                     className={cn(
-                        'rounded-md px-2.5 py-1 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                        'rounded-md px-2.5 py-1 text-xs max-md:h-9 max-md:text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring',
                         value === k
                             ? 'bg-foreground font-semibold text-background'
                             : 'text-muted-foreground hover:text-foreground',
@@ -81,16 +81,16 @@ export default function Page({ security }: { security: SecurityMethods }) {
     return (
         <>
             <PageHeader title="Preferências" sub="Valem só para você" />
-            <div className="flex-1 overflow-y-auto p-6">
+            <div className="flex-1 overflow-y-auto p-4 md:p-6">
                 <Tabs defaultValue="aparencia" className="md:max-w-2xl">
-                    <TabsList className="max-w-full justify-start overflow-x-auto">
+                    <TabsList className="max-w-full justify-start overflow-x-auto max-md:w-full">
                         <TabsTrigger value="aparencia">Aparência</TabsTrigger>
                         <TabsTrigger value="notificacoes">Notificações</TabsTrigger>
                         <TabsTrigger value="mensagens">Mensagens</TabsTrigger>
                         <TabsTrigger value="seguranca">Segurança</TabsTrigger>
                     </TabsList>
                     <TabsContent value="aparencia" className="mt-4">
-                        <Row title="Tema" desc="“Sistema” segue a configuração do seu computador.">
+                        <Row title="Tema" desc="“Sistema” segue a configuração do seu aparelho.">
                             <Seg
                                 label="Tema"
                                 value={p.theme}
@@ -169,7 +169,7 @@ export default function Page({ security }: { security: SecurityMethods }) {
                                 aria-label="Enter envia"
                             />
                         </Row>
-                        <div className="mt-6 rounded-lg border bg-card p-4">
+                        <div className="mt-6 rounded-lg border bg-card p-4 max-md:hidden">
                             <h2 className="mb-2 font-semibold">Atalhos de teclado</h2>
                             <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 text-sm">
                                 {SHORTCUTS.map(([k, v]) => (
