@@ -53,6 +53,7 @@ test('any emoji can be searched and picked, as a reaction or in a message', asyn
     const composer = page.getByRole('textbox', { name: /Mensagem em/ });
     await page.getByRole('button', { name: 'Emoji', exact: true }).click();
     await page.getByPlaceholder('Buscar emoji').fill('cafe');
+    await expect(page.getByText('☕').first()).toBeVisible();
     await page.keyboard.press('Enter');
     await expect(composer).toHaveValue('☕');
     await composer.press('Enter');
