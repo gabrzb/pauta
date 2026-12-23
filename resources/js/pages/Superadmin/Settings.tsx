@@ -1,10 +1,9 @@
-import { useRef, useState } from 'react';
-import { router, useForm } from '@inertiajs/react';
+import { useForm } from '@inertiajs/react';
+import { LogoPicker } from '@/components/logo-picker';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
-import { Field, Logo } from '@/layouts/auth-layout';
+import { Field } from '@/layouts/auth-layout';
 import { Section } from '@/layouts/superadmin-layout';
-import { usePlatform } from '@/lib/platform';
 
 interface Props {
     settings: {
@@ -28,14 +27,6 @@ interface Form {
 
 export default function Settings({ settings }: Props) {
     const form = useForm<Form>({ ...settings, storage_gb: settings.storage_gb ?? '' });
-    const { logo } = usePlatform();
-    const [logoError, setLogoError] = useState<string>();
-    const picker = useRef<HTMLInputElement>(null);
-    const sendLogo = (file?: File) => {
-        if (!file) return;
-        setLogoError(undefined);
-        router.post('/superadmin/logo', { logo: file }, { preserveScroll: true, onError: (e) => setLogoError(e.logo) });
-    };
     const number = (key: 'max_file_mb' | 'invite_days' | 'code_days' | 'storage_gb') => ({
         id: key,
         type: 'number',
@@ -65,42 +56,7 @@ export default function Settings({ settings }: Props) {
                     onChange={(e) => form.setData('name', e.target.value)}
                     error={form.errors.name}
                 />
-                <div className="space-y-1.5">
-                    <p className="text-sm font-medium">Logo</p>
-                    <div className="flex flex-wrap items-center gap-4">
-                        <Logo />
-                        <input
-                            ref={picker}
-                            type="file"
-                            accept="image/png,image/jpeg"
-                            className="hidden"
-                            aria-label="Arquivo do logo"
-                            onChange={(e) => {
-                                sendLogo(e.target.files?.[0]);
-                                e.target.value = '';
-                            }}
-                        />
-                        <Button type="button" variant="outline" size="sm" onClick={() => picker.current?.click()}>
-                            Trocar logo
-                        </Button>
-                        {logo && (
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => router.delete('/superadmin/logo', { preserveScroll: true })}
-                            >
-                                Remover logo
-                            </Button>
-                        )}
-                    </div>
-                    <p className="text-xs text-muted-foreground">PNG ou JPG de até 2 MB. A troca vale na hora.</p>
-                    {logoError && (
-                        <p role="alert" className="text-xs text-destructive">
-                            {logoError}
-                        </p>
-                    )}
-                </div>
+                <LogoPicker />
             </Section>
             <Section title="Cadastro">
                 <label className="flex items-center justify-between gap-6">

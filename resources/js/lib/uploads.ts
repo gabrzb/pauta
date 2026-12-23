@@ -40,8 +40,6 @@ export async function upload(ws: string, convId: string, file: File, onProgress:
         xhr.open(signed.method, signed.url);
         const headers = Object.entries(signed.headers ?? {}).filter(([name]) => name.toLowerCase() !== 'host');
         for (const [name, values] of headers) xhr.setRequestHeader(name, values.join(', '));
-        if (!headers.some(([name]) => name.toLowerCase() === 'content-type'))
-            xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
         xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(Math.round((e.loaded / e.total) * 100));
         xhr.onload = () =>
             xhr.status < 300 ? resolve() : reject(new Error('O envio do arquivo falhou. Tente de novo.'));
