@@ -1,19 +1,23 @@
-// Pauta for desktops and phones: a window onto the site of a company's own server.
 package main
 
 import (
 	"context"
 	"errors"
+	"fmt"
+	"image/color"
 	"log"
 	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"time"
 
 	"github.com/egoist/mygo"
 )
+
+const background = "light-dark(#fafaf9, #1c1917)"
 
 func main() {
 	server := &Server{}
@@ -36,11 +40,10 @@ func main() {
 			Height:          800,
 			MinWidth:        360,
 			MinHeight:       480,
-			BackgroundColor: "light-dark(#fafaf9, #1c1917)",
+			BackgroundColor: background,
 			StateKey:        "main",
 			URL:             start,
-			// The site offers "Trocar de servidor" to this name.
-			Page: mygo.PageOptions{UserAgentSuffix: "PautaApp", PreloadScript: preload()},
+			Page:            mygo.PageOptions{UserAgentSuffix: "PautaApp", PreloadScript: preload()},
 		})
 		server.open = win.Page().LoadURL
 		watch(win, server)
@@ -50,8 +53,7 @@ func main() {
 	}
 }
 
-// preload spares WebKitGTK the site's page transitions: MyGo has it draw without
-// OpenGL, where startViewTransition aborts the web process.
+// WebKitGTK without OpenGL, as MyGo runs it, aborts on startViewTransition.
 func preload() string {
 	if runtime.GOOS != "linux" {
 		return ""
@@ -60,10 +62,22 @@ func preload() string {
 	return "Document.prototype.startViewTransition = undefined"
 }
 
-// watch keeps the window on the server's site and gives the site what a
-// browser would.
 func watch(win *mygo.Window, server *Server) {
 	site := win.Page()
+	site.OnThemeColorChanged(func(c color.NRGBA, ok bool) {
+		behind, bars := background, mygo.BarStyleAuto
+		if ok {
+			behind = fmt.Sprintf("#%02x%02x%02x", c.R, c.G, c.B)
+			bars = mygo.BarStyleDark
+			if color.GrayModel.Convert(c).(color.Gray).Y < 128 {
+				bars = mygo.BarStyleLight
+			}
+		}
+		mygo.SystemBars.SetStyle(bars)
+		if err := win.SetBackgroundColor(behind); err != nil {
+			log.Println("changing the background:", err)
+		}
+	})
 	site.OnWillNavigate(func(e *mygo.NavigateEvent) {
 		switch base := server.Status().Address; locate(base, e.URL) {
 		case page:
@@ -71,13 +85,9 @@ func watch(win *mygo.Window, server *Server) {
 			e.PreventDefault()
 			show(site, "/")
 		case file:
-			// Only the site's "Baixar" leads here: every other link to a file
-			// opens a new window. The web view would follow its redirect to
-			// the storage's page instead of downloading.
 			e.PreventDefault()
-			go openFile(win, e.URL, runtime.GOOS != "android" && runtime.GOOS != "ios")
+			go openFile(win, e.URL)
 		case outside:
-			// The connection page itself, which vite reloads in development.
 			if u, err := url.Parse(site.URL()); err == nil && locate(u.Scheme+"://"+u.Host, e.URL) != outside {
 				return
 			}
@@ -92,7 +102,7 @@ func watch(win *mygo.Window, server *Server) {
 		case connect:
 			show(site, "/")
 		case file:
-			go openFile(win, req.URL, false)
+			go openFile(win, req.URL)
 		case outside:
 			openOutside(req.URL)
 		}
@@ -103,8 +113,7 @@ func watch(win *mygo.Window, server *Server) {
 		if base := server.Status().Address; locate(base, e.URL) != outside {
 			log.Println("loading the site:", e)
 			server.set(base, true)
-			// WebKitGTK still puts its own error page up after this, over
-			// whatever loads before it.
+			// WebKitGTK still shows its own error page after this.
 			time.AfterFunc(200*time.Millisecond, func() { show(site, "/") })
 		}
 	})
@@ -155,9 +164,7 @@ func openOutside(address string) {
 	}()
 }
 
-// openFile shows a file of the site in the browser, or saves it in Downloads,
-// which phones don't share with apps.
-func openFile(win *mygo.Window, link string, save bool) {
+func openFile(win *mygo.Window, link string) {
 	cookies, err := mygo.Cookies.List(mygo.CookieFilter{URL: link})
 	if err != nil {
 		log.Println("reading the login:", err)
@@ -172,18 +179,11 @@ func openFile(win *mygo.Window, link string, save bool) {
 
 		return
 	}
-	if !save {
-		openOutside(signed)
-
-		return
-	}
-	dir, err := mygo.App.Path(mygo.PathDownloads)
-	if err == nil {
-		err = os.MkdirAll(dir, 0o755)
-	}
+	phone := runtime.GOOS == "android" || runtime.GOOS == "ios"
+	dir, err := folder(phone)
 	if err != nil {
-		log.Println("finding Downloads:", err)
-		openOutside(signed)
+		log.Println("finding where to download:", err)
+		warn(win, errors.New("Não foi possível baixar o arquivo. Tente de novo."))
 
 		return
 	}
@@ -193,7 +193,41 @@ func openFile(win *mygo.Window, link string, save bool) {
 
 		return
 	}
-	mygo.Shell.ShowItemInFolder(path)
+	if !phone {
+		mygo.Shell.ShowItemInFolder(path)
+
+		return
+	}
+	if strings.HasSuffix(link, "#share") {
+		err = mygo.Share(mygo.ShareOptions{Files: []string{path}})
+	} else {
+		_, err = mygo.Dialog.SaveCopy(path, filepath.Base(path))
+	}
+	if err != nil {
+		log.Println("handing over a file:", err)
+		warn(win, errors.New("Não foi possível salvar ou compartilhar o arquivo. Tente de novo."))
+	}
+}
+
+func folder(phone bool) (string, error) {
+	if !phone {
+		dir, err := mygo.App.Path(mygo.PathDownloads)
+		if err != nil {
+			return "", err
+		}
+
+		return dir, os.MkdirAll(dir, 0o755)
+	}
+	temp, err := mygo.App.Path(mygo.PathTemp)
+	if err != nil {
+		return "", err
+	}
+	dir := filepath.Join(temp, "files")
+	if err := os.RemoveAll(dir); err != nil {
+		return "", err
+	}
+
+	return dir, os.MkdirAll(dir, 0o700)
 }
 
 func warn(win *mygo.Window, err error) {
