@@ -1,4 +1,4 @@
-# Local infrastructure: Postgres, MinIO (S3) and Mailpit.
+# Local infrastructure: Postgres, RustFS (S3) and Mailpit.
 # Ports are bound to 127.0.0.1. A host folder mounted here needs :Z because of SELinux.
 name: pauta
 
@@ -18,51 +18,36 @@ services:
             interval: 2s
             retries: 30
 
-    # MinIO no longer publishes official images; Chainguard maintains builds of the open-source code.
-    minio:
-        image: cgr.dev/chainguard/minio:latest
-        command: ['server', '/data', '--console-address', ':9001']
+    rustfs:
+        image: docker.io/rustfs/rustfs:1.1.0@sha256:731e5da6197ab36a70be97a3fc094e9b56958c2f6ec2c1386189c5817f28b249
         environment:
-            MINIO_ROOT_USER: pauta
-            MINIO_ROOT_PASSWORD: pauta-secret
-            MC_HOST_local: http://pauta:pauta-secret@localhost:9000
+            RUSTFS_ACCESS_KEY: pauta
+            RUSTFS_SECRET_KEY: pauta-secret
+            RUSTFS_CONSOLE_ENABLE: 'true'
+            # The browser uploads straight to the bucket from these addresses.
+            RUSTFS_CORS_ALLOWED_ORIGINS: http://localhost:8000,http://127.0.0.1:8000,http://127.0.0.1:8001
+            RUSTFS_OBS_LOG_DIRECTORY: ''
         ports:
             - '127.0.0.1:9000:9000'
             - '127.0.0.1:9001:9001'
         volumes:
-            - minio:/data
+            - rustfs:/data
         healthcheck:
-            test: ['CMD', '/usr/bin/mc', 'ready', 'local']
+            test: ['CMD', 'curl', '-sf', 'http://127.0.0.1:9000/health/ready']
             interval: 2s
             retries: 30
 
-    # Creates the private bucket and allows the browser's PUT from APP_URL. The image has no shell, so it takes two steps.
-    # Open-source MinIO has no per-bucket CORS; CORS goes in the server's API configuration.
-    minio-bucket:
-        image: cgr.dev/chainguard/minio-client:latest
-        command: ['mb', '--ignore-existing', 'local/pauta']
+    # Creates the private bucket.
+    rustfs-bucket:
+        image: docker.io/rustfs/rustfs:1.1.0@sha256:731e5da6197ab36a70be97a3fc094e9b56958c2f6ec2c1386189c5817f28b249
+        # The image declares /data as a volume; without this, each run leaves one behind.
+        tmpfs: ['/data']
+        entrypoint: ['rc', 'mb', '--ignore-existing', 'local/pauta']
         environment:
-            MC_HOST_local: http://pauta:pauta-secret@minio:9000
+            RC_HOST_local: http://pauta:pauta-secret@rustfs:9000
         depends_on:
-            minio:
+            rustfs:
                 condition: service_healthy
-
-    minio-cors:
-        image: cgr.dev/chainguard/minio-client:latest
-        command:
-            [
-                'admin',
-                'config',
-                'set',
-                'local',
-                'api',
-                'cors_allow_origin=http://localhost:8000,http://127.0.0.1:8000,http://127.0.0.1:8001',
-            ]
-        environment:
-            MC_HOST_local: http://pauta:pauta-secret@minio:9000
-        depends_on:
-            minio-bucket:
-                condition: service_completed_successfully
 
     mailpit:
         image: docker.io/axllent/mailpit:latest
@@ -72,4 +57,4 @@ services:
 
 volumes:
     postgres:
-    minio:
+    rustfs:

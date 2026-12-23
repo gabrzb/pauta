@@ -28,7 +28,7 @@ x-app: &app
         AWS_BUCKET: pauta
         AWS_DEFAULT_REGION: us-east-1
         AWS_ACCESS_KEY_ID: pauta
-        AWS_SECRET_ACCESS_KEY: ${MINIO_PASSWORD:?}
+        AWS_SECRET_ACCESS_KEY: ${RUSTFS_PASSWORD:?}
         MAIL_MAILER: smtp
         MAIL_HOST: ${MAIL_HOST:-}
         MAIL_PORT: ${MAIL_PORT:-587}
@@ -108,31 +108,33 @@ services:
             interval: 2s
             retries: 30
 
-    minio:
-        image: cgr.dev/chainguard/minio:latest@sha256:bfa661bc333439608b9b8c84e97db9c9129345c03f200de971f75ab80f97f01b
+    rustfs:
+        image: docker.io/rustfs/rustfs:1.1.0@sha256:731e5da6197ab36a70be97a3fc094e9b56958c2f6ec2c1386189c5817f28b249
         restart: unless-stopped
-        command: ['server', '/data']
         environment:
-            MINIO_ROOT_USER: pauta
-            MINIO_ROOT_PASSWORD: ${MINIO_PASSWORD}
-            MC_HOST_local: http://pauta:${MINIO_PASSWORD}@localhost:9000
+            RUSTFS_ACCESS_KEY: pauta
+            RUSTFS_SECRET_KEY: ${RUSTFS_PASSWORD}
+            RUSTFS_CONSOLE_ENABLE: 'false'
+            RUSTFS_OBS_LOG_DIRECTORY: ''
         volumes:
-            - minio:/data
+            - rustfs:/data
         healthcheck:
-            test: ['CMD', '/usr/bin/mc', 'ready', 'local']
+            test: ['CMD', 'curl', '-sf', 'http://127.0.0.1:9000/health/ready']
             interval: 2s
             retries: 30
 
-    minio-bucket:
-        image: cgr.dev/chainguard/minio-client:latest@sha256:8e650b42b87a4a9e36bb20df23773d800380a9e71ae5e093d2c0fc351b55083b
-        command: ['mb', '--ignore-existing', 'local/pauta']
+    rustfs-bucket:
+        image: docker.io/rustfs/rustfs:1.1.0@sha256:731e5da6197ab36a70be97a3fc094e9b56958c2f6ec2c1386189c5817f28b249
+        # The image declares /data as a volume; without this, each run leaves one behind.
+        tmpfs: ['/data']
+        entrypoint: ['rc', 'mb', '--ignore-existing', 'local/pauta']
         environment:
-            MC_HOST_local: http://pauta:${MINIO_PASSWORD}@minio:9000
+            RC_HOST_local: http://pauta:${RUSTFS_PASSWORD}@rustfs:9000
         depends_on:
-            minio:
+            rustfs:
                 condition: service_healthy
 
 volumes:
     caddy:
     postgres:
-    minio:
+    rustfs:

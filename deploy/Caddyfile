@@ -8,7 +8,7 @@
 
 	# Files people sent, on the app's own origin: nothing in them may run as the app.
 	handle /pauta/* {
-		reverse_proxy minio:9000 {
+		reverse_proxy rustfs:9000 {
 			header_down Content-Security-Policy "default-src 'none'; form-action 'none'; base-uri 'none'"
 			header_down X-Content-Type-Options nosniff
 		}

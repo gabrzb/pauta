@@ -6,13 +6,13 @@ Workspace-based work chat: channels, direct messages, threads, search and files,
 
 - [Laravel Go](https://laravel.com/go) (Go 1.27+) with Inertia, React, TypeScript and Tailwind
 - PostgreSQL
-- S3-compatible object storage: MinIO in development, AWS S3 in production (only `.env` changes)
+- S3-compatible object storage: RustFS by default, or AWS S3 (only `.env` changes)
 - Reverb (WebSockets) for real time
 
 ## Running locally
 
 ```bash
-docker compose up -d      # Postgres, MinIO (private "pauta" bucket) and Mailpit
+docker compose up -d      # Postgres, RustFS (private "pauta" bucket) and Mailpit
 cp .env.example .env
 laravel key:generate
 npm install
@@ -45,7 +45,7 @@ npx playwright install chromium   # once
 npm run test:e2e
 ```
 
-Local dashboards: MinIO at http://127.0.0.1:9001 (user `pauta`, password `pauta-secret`) and Mailpit at http://127.0.0.1:8025. E-mails (verification codes, password reset) arrive in Mailpit.
+Local dashboards: RustFS at http://127.0.0.1:9001 (user `pauta`, password `pauta-secret`) and Mailpit at http://127.0.0.1:8025. E-mails (verification codes, password reset) arrive in Mailpit.
 
 With Podman on SELinux, every host folder mounted into a container needs `:Z`.
 
@@ -60,7 +60,7 @@ npm run check
 
 ## Files on AWS S3
 
-Attachments and photos live in a private bucket. The browser uploads straight to it through a signed URL, and every download goes through the app, which checks access and redirects to a 5-minute link. The code doesn't know whether the bucket is MinIO or AWS: only `.env` and the bucket's settings change.
+Attachments and photos live in a private bucket. The browser uploads straight to it through a signed URL, and every download goes through the app, which checks access and redirects to a 5-minute link. The code doesn't know whether the bucket is RustFS or AWS: only `.env` and the bucket's settings change.
 
 1. **`.env`:** leave `AWS_ENDPOINT` empty and turn path-style off.
 

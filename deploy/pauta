@@ -50,7 +50,21 @@ unpack() {
     for part in compose.yml Caddyfile pauta; do mv "$part.new" "$part"; done
 }
 
+start_database() {
+    docker compose up -d postgres >&2 || return 1
+    tries=0
+    # Over TCP: while Postgres creates the database, it answers only on its socket.
+    until docker compose exec -T postgres pg_isready -h 127.0.0.1 -U pauta >/dev/null 2>&1; do
+        tries=$((tries + 1))
+        [ "$tries" -lt 60 ] || return 1
+        sleep 1
+    done
+}
+
 start() {
+    start_database || return 1
+    # On its own first, so a failed migration stops here and shows why.
+    docker compose run --rm -T migrate >&2 < /dev/null || return 1
     docker compose up -d >&2 || return 1
     # Compose doesn't see a change inside the file it mounts.
     [ -z "${caddy_changed:-}" ] || docker compose restart caddy >&2 || return 1
@@ -106,7 +120,7 @@ PAUTA_IMAGE=$IMAGE
 PAUTA_VERSION=$version
 APP_KEY=base64:$(head -c 32 /dev/urandom | base64)
 DB_PASSWORD=$(secret)
-MINIO_PASSWORD=$(secret)
+RUSTFS_PASSWORD=$(secret)
 REVERB_APP_SECRET=$(secret)
 SETUP_TOKEN=$(secret)
 EOF
@@ -116,7 +130,7 @@ EOF
     IMAGE=$(setting PAUTA_IMAGE)
     fetch_version "$(setting PAUTA_VERSION)"
     unpack "$(setting PAUTA_VERSION)"
-    start || die "O Pauta não subiu. Veja o motivo com: docker compose logs migrate app"
+    start || die "O Pauta não subiu. Veja o motivo acima ou com: docker compose logs app"
     ok "Serviços no ar"
 
     address=https://$(setting PAUTA_DOMAIN)
@@ -137,16 +151,16 @@ backup() {
     mkdir -p backups
     file=backups/pauta-$(date +%Y%m%d-%H%M%S).tar
     meta=$(mktemp -d)
-    trap 'rm -rf "$meta" "$file.part"; docker compose start minio >/dev/null 2>&1 || true' EXIT
+    trap 'rm -rf "$meta" "$file.part"; docker compose start rustfs >/dev/null 2>&1 || true' EXIT
     trap 'exit 1' INT TERM
     cp .env "$meta/env"
     # The database first: a file sent meanwhile is only extra, never missing.
     docker compose exec -T postgres pg_dump -U pauta -Fc pauta > "$meta/db.dump" || die "O backup do banco falhou."
-    docker compose stop minio >/dev/null 2>&1 || die "Não foi possível pausar os anexos."
-    docker run --rm --user 0 -v "${PROJECT}_minio:/data" -v "$meta:/meta:ro,z" \
+    docker compose stop rustfs >/dev/null 2>&1 || die "Não foi possível pausar os anexos."
+    docker run --rm --user 0 -v "${PROJECT}_rustfs:/data" -v "$meta:/meta:ro,z" \
         "$IMAGE:$(setting PAUTA_VERSION)" tar -cf - -C / meta data > "$file.part" || die "O backup dos anexos falhou."
     mv "$file.part" "$file"
-    docker compose start minio >/dev/null 2>&1 || die "O backup está em $file, mas os anexos não voltaram. Rode ./pauta install."
+    docker compose start rustfs >/dev/null 2>&1 || die "O backup está em $file, mas os anexos não voltaram. Rode ./pauta install."
     rm -rf "$meta"
     trap - EXIT INT TERM
     ok "Backup em $file ($(du -h "$file" | cut -f1))"
@@ -175,25 +189,20 @@ restore() {
     cp "$meta/meta/env" .env.new
     mv .env.new .env
     unpack "$version"
-    for volume in postgres minio; do
+    for volume in postgres rustfs; do
         ! docker volume inspect "${PROJECT}_$volume" >/dev/null 2>&1 || docker volume rm "${PROJECT}_$volume" >/dev/null
     done
 
-    docker compose up -d postgres minio >&2
-    tries=0
-    # Over TCP: while Postgres creates the database, it answers only on its socket.
-    until docker compose exec -T postgres pg_isready -h 127.0.0.1 -U pauta >/dev/null 2>&1; do
-        tries=$((tries + 1))
-        [ "$tries" -lt 60 ] || die "O banco não subiu. O backup continua intacto: rode o mesmo comando de novo."
-        sleep 1
-    done
+    if ! docker compose up -d rustfs >&2 || ! start_database; then
+        die "O banco não subiu. O backup continua intacto: rode o mesmo comando de novo."
+    fi
     docker compose exec -T postgres pg_restore -U pauta -d pauta --no-owner --exit-on-error < "$meta/meta/db.dump" ||
         die "A restauração do banco falhou. O backup continua intacto: rode o mesmo comando de novo."
-    docker compose stop minio >/dev/null 2>&1
-    docker run --rm -i --user 0 -v "${PROJECT}_minio:/data" "$IMAGE:$version" \
+    docker compose stop rustfs >/dev/null 2>&1
+    docker run --rm -i --user 0 -v "${PROJECT}_rustfs:/data" "$IMAGE:$version" \
         sh -c 'find /data -mindepth 1 -delete && tar -xf - -C / data' < "$1" ||
         die "A restauração dos anexos falhou. O backup continua intacto: rode o mesmo comando de novo."
-    start || die "Os dados voltaram, mas o Pauta não subiu. Veja: docker compose logs migrate app"
+    start || die "Os dados voltaram, mas o Pauta não subiu. Veja o motivo acima ou com: docker compose logs app"
     ok "Restaurado. O Pauta está em https://$(setting PAUTA_DOMAIN)"
 }
 
@@ -217,7 +226,7 @@ update() {
     unpack "$version"
     set_setting PAUTA_VERSION "$version"
     if ! start; then
-        echo "✗ A versão $version não subiu. Veja o motivo com: docker compose logs migrate app" >&2
+        echo "✗ A versão $version não subiu. Veja o motivo acima ou com: docker compose logs app" >&2
         echo "  Para voltar à $current com os dados de antes: ./pauta restore $file" >&2
         exit 1
     fi

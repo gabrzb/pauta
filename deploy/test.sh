@@ -43,12 +43,10 @@ release() {
 }
 sql() { docker compose exec -T postgres psql -qAtU pauta pauta -c "$1" 2>/dev/null; }
 bucket() {
-    docker run --rm -i --network "${COMPOSE_PROJECT_NAME}_default" -e "MC_HOST_local=http://pauta:$(sed -n s/^MINIO_PASSWORD=//p .env)@minio:9000" \
-        cgr.dev/chainguard/minio-client:latest "$@" 2>/dev/null
+    docker compose exec -T rustfs env "RC_HOST_local=http://pauta:$(sed -n s/^RUSTFS_PASSWORD=//p .env)@127.0.0.1:9000" rc "$@" 2>/dev/null
 }
 name() { sql 'select name from settings'; }
-# MinIO takes a moment to answer after a start.
-file() { bucket ready local >/dev/null; bucket cat local/pauta/marker.txt; }
+file() { bucket object show local/pauta/marker.txt; }
 is() { [ "$1" = "$2" ] || { echo "want '$2', got '$1'"; exit 1; }; }
 
 release one
@@ -95,7 +93,7 @@ pass "a cut backup or an unconfirmed restore changes nothing"
 echo restaurar > in; ./pauta restore "$backup" < in > out 2>&1
 is "$(name)" antes
 is "$(file)" antes
-is "$(bucket cat local/pauta/extra.txt || true)" ""
+is "$(bucket object show local/pauta/extra.txt || true)" ""
 pass "restore brings back the database and the files"
 exit
 fi
@@ -107,9 +105,10 @@ is "$(name)" antes
 ./pauta update 2>&1 | grep -q "já está na versão two"
 pass "update backs up and changes the version"
 
-release broken ' && echo exit 1 > app'
+release broken ' && printf "#!/bin/sh\\necho migration broke\\nexit 1\\n" > app'
 fails ./pauta update
 grep -q "Para voltar à two" out
+grep -q "migration broke" out
 undo=$(sed -n 's/.*\.\/pauta restore //p' out)
 [ -f "$undo" ]
 echo restaurar > in; ./pauta restore "$undo" < in > out 2>&1
