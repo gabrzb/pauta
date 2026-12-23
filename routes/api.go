@@ -7,7 +7,9 @@ import (
 	"go.laravel.com/routing"
 
 	"app/handlers/apichallenges"
+	"app/handlers/apicodes"
 	"app/handlers/apiconversations"
+	"app/handlers/apifiles"
 	"app/handlers/apimessages"
 	"app/handlers/apireads"
 	"app/handlers/apiservers"
@@ -22,6 +24,8 @@ func API(route *routing.Router, cfg *config.Config) {
 	route.Middleware(middleware.ThrottlePerMinute(60).WithBucket("api-login")).Group(func(route *routing.Router) {
 		route.Get("/server", apiservers.Show)
 		route.Post("/tokens", apitokens.Store)
+		route.Post("/codes", apicodes.Store)
+		route.Put("/codes/password", apicodes.Update)
 		route.Post("/challenges/code", apichallenges.Store)
 		route.Put("/challenges", apichallenges.Update)
 	})
@@ -40,6 +44,7 @@ func API(route *routing.Router, cfg *config.Config) {
 			route.Post("/c/{id}/messages", apimessages.Store)
 			route.Post("/c/{id}/read", apireads.Store)
 			route.Post("/uploads", uploads.Store)
+			route.Get("/files/{id}", apifiles.Show)
 		})
 	})
 }

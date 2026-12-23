@@ -3,6 +3,7 @@ package main
 
 import (
 	"log"
+	"os"
 
 	"github.com/egoist/mygo"
 )
@@ -11,6 +12,11 @@ func main() {
 	server := newServer(mygo.Secrets)
 	server.signedOut = func() { SignedOut.Broadcast(true) }
 	mygo.Bind(server)
+	if dir, err := downloads(); err == nil {
+		if err := os.RemoveAll(dir); err != nil {
+			log.Println("clearing old downloads:", err)
+		}
+	}
 
 	mygo.App.WhenReady(func() {
 		mygo.NewWindow(mygo.WindowOptions{

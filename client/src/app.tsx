@@ -2,16 +2,16 @@ import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Chat } from './chat';
 import { Screen, reason } from './form';
-import { Confirm, Connect, Password } from './login';
-import { Server, events, type Info } from './mygo';
+import { Code, Confirm, Connect, CreatePassword, Password } from './login';
+import { Server, events, type Info, type Login } from './mygo';
 
-type Stage = 'opening' | 'connect' | 'password' | 'confirm' | 'chat';
+type Stage = 'opening' | 'connect' | 'password' | 'code' | 'create' | 'confirm' | 'chat';
 
 export function App() {
     const [stage, setStage] = useState<Stage>('opening');
     const [address, setAddress] = useState('');
     const [info, setInfo] = useState<Info>();
-    const [methods, setMethods] = useState<string[]>([]);
+    const [login, setLogin] = useState<Login>({ methods: [], newPasswordFor: '' });
     const [error, setError] = useState<string>();
 
     const open = async () => {
@@ -30,6 +30,11 @@ export function App() {
         void open();
         return events.signedOut.on(() => setStage('password'));
     }, []);
+
+    const proceed = (next: Login) => {
+        setLogin(next);
+        setStage(next.newPasswordFor ? 'create' : next.methods?.length ? 'confirm' : 'chat');
+    };
 
     if (error)
         return (
@@ -65,13 +70,14 @@ export function App() {
             <Password
                 name={info.name}
                 onChange={() => setStage('connect')}
-                onDone={(next) => {
-                    setMethods(next);
-                    setStage(next.length ? 'confirm' : 'chat');
-                }}
+                onCode={() => setStage('code')}
+                onDone={proceed}
             />
         );
+    if (stage === 'code') return <Code onBack={() => setStage('password')} onDone={proceed} />;
+    if (stage === 'create')
+        return <CreatePassword email={login.newPasswordFor} onBack={() => setStage('password')} onDone={proceed} />;
     if (stage === 'confirm')
-        return <Confirm methods={methods} onBack={() => setStage('password')} onDone={() => setStage('chat')} />;
+        return <Confirm methods={login.methods} onBack={() => setStage('password')} onDone={() => setStage('chat')} />;
     return <Chat info={info} onLogout={() => void Server.logout().then(() => setStage('password'))} />;
 }

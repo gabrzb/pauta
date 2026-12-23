@@ -33,17 +33,7 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := Attempt(r); err != nil {
-		return web.Fail(err)
-	}
-	code, err := identity.RedeemAccessCode(r, form.Code)
-	if err := Refusal(err); err != nil {
-		return web.Fail(err)
-	}
-	if err := identity.ClearAccessCodeAttempts(r, r.IP()); err != nil {
-		return web.Fail(err)
-	}
-	user, err := model.Find[models.User](r, code.UserID)
+	code, user, err := Redeem(r, form.Code)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -58,7 +48,24 @@ func Store(r *web.Request) *web.Response {
 	}
 	security.Intend(r, "/w/"+ws.Slug)
 
-	return security.FinishLogin(r, &user, false, true)
+	return security.FinishLogin(r, user, false, true)
+}
+
+// Redeem spends the code and returns whose it was.
+func Redeem(r *web.Request, raw string) (*models.AccessCode, *models.User, error) {
+	if err := Attempt(r); err != nil {
+		return nil, nil, err
+	}
+	code, err := identity.RedeemAccessCode(r, raw)
+	if err := Refusal(err); err != nil {
+		return nil, nil, err
+	}
+	if err := identity.ClearAccessCodeAttempts(r, r.IP()); err != nil {
+		return nil, nil, err
+	}
+	user, err := model.Find[models.User](r, code.UserID)
+
+	return code, &user, err
 }
 
 func Attempt(r *web.Request) error {

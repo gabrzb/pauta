@@ -38,12 +38,17 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+
+	return Finish(r, user, security.Challenge{
+		UserID: user.ID, Purpose: identity.DeviceCode, Name: form.Name, Device: cmp.Or(form.Device, identity.NewDeviceID()),
+	}, false)
+}
+
+// Finish does for apps what security.FinishLogin does for browsers: it answers
+// with a token, or with a challenge when a second step is due.
+func Finish(r *web.Request, user *models.User, challenge security.Challenge, byEmail bool) *web.Response {
 	if user.Superadmin {
 		return web.Invalid("email", "A conta de superadmin não participa das conversas. Entre com a conta que você usa no workspace.")
-	}
-
-	challenge := security.Challenge{
-		UserID: user.ID, Purpose: identity.DeviceCode, Name: form.Name, Device: cmp.Or(form.Device, identity.NewDeviceID()),
 	}
 	methods := identity.Methods(user)
 	if user.EmailVerifiedAt == nil {
@@ -52,11 +57,17 @@ func Store(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 	} else {
-		needed, _, err := security.SecondStep(r, user, challenge.Device, false)
+		needed, _, err := security.SecondStep(r, user, challenge.Device, byEmail)
 		if err != nil {
 			return web.Fail(err)
 		}
 		if !needed {
+			if byEmail {
+				if err := identity.TrustDevice(r, user.ID, challenge.Device); err != nil {
+					return web.Fail(err)
+				}
+			}
+
 			return Issue(r, user, challenge.Device, challenge.Name)
 		}
 	}

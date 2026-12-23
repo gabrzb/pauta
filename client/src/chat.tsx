@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowLeft, Hash, Lock, LogOut, Paperclip, SendHorizontal } from 'lucide-react';
+import { ArrowLeft, Hash, Lock, LogOut } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
+import { AttachmentView } from './attachments';
+import { Composer } from './composer';
 import { reason } from './form';
 import { Server, type Conversation, type Inbox, type Info, type Me, type Message, type Messages } from './mygo';
 import { connect, type Live } from './realtime';
@@ -105,6 +106,11 @@ export function Chat({ info, onLogout }: { info: Info; onLogout: () => void }) {
                     {me && !me.workspaces.length && (
                         <p className="p-2 text-muted-foreground">Você ainda não participa de nenhum workspace.</p>
                     )}
+                    {inbox && !inbox.conversations.length && (
+                        <p className="p-2 text-muted-foreground">
+                            Você ainda não está em nenhuma conversa. Peça ao seu responsável para incluir você.
+                        </p>
+                    )}
                     <Group
                         title="Canais"
                         list={inbox?.conversations.filter((c) => c.kind === 'canal')}
@@ -124,12 +130,13 @@ export function Chat({ info, onLogout }: { info: Info; onLogout: () => void }) {
                     conversation={open}
                     people={new Map(inbox?.people.map((p) => [p.id, p.name]))}
                     live={live}
+                    canAttach={!!inbox?.can.attachments}
                     onBack={() => setOpenId(undefined)}
                     onRead={loadInbox}
                 />
             ) : (
                 <p className="hidden flex-1 items-center justify-center text-muted-foreground md:flex">
-                    Escolha uma conversa.
+                    {!!inbox?.conversations.length && 'Escolha uma conversa.'}
                 </p>
             )}
         </div>
@@ -191,6 +198,7 @@ function Room({
     conversation: conv,
     people,
     live,
+    canAttach,
     onBack,
     onRead,
 }: {
@@ -198,6 +206,7 @@ function Room({
     conversation: Conversation;
     people: Map<string, string>;
     live?: Live;
+    canAttach: boolean;
     onBack: () => void;
     onRead: () => void;
 }) {
@@ -275,6 +284,7 @@ function Room({
                 {roots.map((m, i) => (
                     <Item
                         key={m.id}
+                        slug={slug}
                         m={m}
                         before={roots[i - 1]}
                         author={people.get(m.userId)}
@@ -292,9 +302,12 @@ function Room({
             )}
             {!conv.archived && (
                 <Composer
+                    slug={slug}
+                    conversation={conv.id}
+                    canAttach={canAttach}
                     placeholder={`Mensagem em ${conv.kind === 'canal' ? `#${conv.name}` : conv.name}`}
-                    onSend={async (text, id) => {
-                        await Server.send(slug, conv.id, text, id);
+                    onSend={async (text, id, files) => {
+                        await Server.send(slug, conv.id, text, id, files);
                         bottom.current = 0;
                         void load();
                     }}
@@ -304,7 +317,19 @@ function Room({
     );
 }
 
-function Item({ m, before, author, replies }: { m: Message; before?: Message; author?: string; replies: number }) {
+function Item({
+    slug,
+    m,
+    before,
+    author,
+    replies,
+}: {
+    slug: string;
+    m: Message;
+    before?: Message;
+    author?: string;
+    replies: number;
+}) {
     const sent = new Date(m.ts);
     const newDay = !before || day.format(new Date(before.ts)) !== day.format(sent);
     const follows = !newDay && before.userId === m.userId && +sent - +new Date(before.ts) < 5 * 60_000;
@@ -322,10 +347,7 @@ function Item({ m, before, author, replies }: { m: Message; before?: Message; au
                 )}
                 {m.text && <p className="break-words whitespace-pre-wrap">{m.text}</p>}
                 {m.attachments.map((a) => (
-                    <p key={a.id} className="flex items-center gap-1.5 text-sm text-muted-foreground">
-                        <Paperclip className="size-4 shrink-0" aria-label="Anexo" />
-                        <span className="truncate">{a.name}</span>
-                    </p>
+                    <AttachmentView key={a.id} slug={slug} a={a} />
                 ))}
                 {(m.edited || replies > 0) && (
                     <p className="text-xs text-muted-foreground">
@@ -336,80 +358,5 @@ function Item({ m, before, author, replies }: { m: Message; before?: Message; au
                 )}
             </article>
         </>
-    );
-}
-
-function Composer({
-    placeholder,
-    onSend,
-}: {
-    placeholder: string;
-    onSend: (text: string, id: string) => Promise<void>;
-}) {
-    const [text, setText] = useState('');
-    const [busy, setBusy] = useState(false);
-    const [error, setError] = useState<string>();
-    // The same text keeps its id until it goes through, so a retry never posts twice.
-    const attempt = useRef({ text: '', id: '' });
-    const field = useRef<HTMLTextAreaElement>(null);
-    const send = async () => {
-        const body = text.trim();
-        if (!body || busy) return;
-        if (attempt.current.text !== body) attempt.current = { text: body, id: crypto.randomUUID() };
-        setBusy(true);
-        setError(undefined);
-        try {
-            await onSend(body, attempt.current.id);
-            attempt.current = { text: '', id: '' };
-            setText((now) => (now.trim() === body ? '' : now));
-        } catch (err) {
-            setError(reason(err));
-        } finally {
-            setBusy(false);
-            field.current?.focus();
-        }
-    };
-    return (
-        <form
-            className="border-t p-3"
-            onSubmit={(e) => {
-                e.preventDefault();
-                void send();
-            }}
-        >
-            {error && (
-                <p role="alert" className="pb-2 text-sm text-destructive">
-                    {error}
-                </p>
-            )}
-            <div className="flex items-end gap-2">
-                <Textarea
-                    ref={field}
-                    rows={1}
-                    className="max-h-40 min-h-10 flex-1 resize-none"
-                    aria-label={placeholder}
-                    placeholder={placeholder}
-                    maxLength={4000}
-                    value={text}
-                    onChange={(e) => setText(e.target.value)}
-                    onKeyDown={(e) => {
-                        // On a phone Enter breaks the line, as its keyboard has no Shift+Enter.
-                        if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return;
-                        if (matchMedia('(pointer: coarse)').matches) return;
-                        e.preventDefault();
-                        void send();
-                    }}
-                />
-                <Button
-                    type="submit"
-                    className="size-10"
-                    size="icon"
-                    aria-label="Enviar"
-                    disabled={busy || !text.trim()}
-                >
-                    <SendHorizontal />
-                </Button>
-            </div>
-        </form>
     );
 }

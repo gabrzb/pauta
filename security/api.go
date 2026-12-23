@@ -19,7 +19,11 @@ import (
 	"app/services/workspaces"
 )
 
-const challengeLifetime = 15 * time.Minute
+const (
+	challengeLifetime = 15 * time.Minute
+	loginPrefix       = "login-challenge:"
+	setupPrefix       = "password-setup:"
+)
 
 var ErrChallengeExpired = errors.New("security: the login challenge is invalid or expired")
 
@@ -38,21 +42,39 @@ type Challenge struct {
 }
 
 func (c Challenge) Seal(ctx context.Context) (string, error) {
+	return c.seal(ctx, loginPrefix)
+}
+
+// SealSetup is for who still has to create their password. A setup never
+// answers a login's second step, nor the other way around.
+func (c Challenge) SealSetup(ctx context.Context) (string, error) {
+	return c.seal(ctx, setupPrefix)
+}
+
+func OpenChallenge(ctx context.Context, sealed string) (*Challenge, error) {
+	return open(ctx, sealed, loginPrefix)
+}
+
+func OpenSetup(ctx context.Context, sealed string) (*Challenge, error) {
+	return open(ctx, sealed, setupPrefix)
+}
+
+func (c Challenge) seal(ctx context.Context, prefix string) (string, error) {
 	c.ExpiresAt = date.Now(ctx).Add(challengeLifetime)
 	data, err := json.Marshal(c)
 	if err != nil {
 		return "", err
 	}
 
-	return crypt.EncryptString(ctx, "login-challenge:"+string(data))
+	return crypt.EncryptString(ctx, prefix+string(data))
 }
 
-func OpenChallenge(ctx context.Context, sealed string) (*Challenge, error) {
+func open(ctx context.Context, sealed, prefix string) (*Challenge, error) {
 	data, err := crypt.DecryptString(ctx, sealed)
 	if err != nil {
 		return nil, ErrChallengeExpired
 	}
-	data, ok := strings.CutPrefix(data, "login-challenge:")
+	data, ok := strings.CutPrefix(data, prefix)
 	if !ok {
 		return nil, ErrChallengeExpired
 	}

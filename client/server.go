@@ -45,6 +45,8 @@ type Server struct {
 	mu        sync.Mutex
 	session   session
 	challenge string
+	setup     string
+	picked    map[string]string
 }
 
 func newServer(store secrets) *Server {
@@ -132,9 +134,11 @@ func (s *Server) info(ctx context.Context, base string) (Info, error) {
 	return info, err
 }
 
-// Login says how the person may confirm it's them. With no methods, they are in.
+// Login says what is left to do: create a password for NewPasswordFor, or
+// confirm it's them by one of Methods. With neither, they are in.
 type Login struct {
-	Methods []string `json:"methods"`
+	Methods        []string `json:"methods"`
+	NewPasswordFor string   `json:"newPasswordFor"`
 }
 
 type issued struct {
@@ -142,24 +146,48 @@ type issued struct {
 	Device    string   `json:"device"`
 	Challenge string   `json:"challenge"`
 	Methods   []string `json:"methods"`
+	Setup     string   `json:"setup"`
+	Email     string   `json:"email"`
 }
 
 // Login checks the password.
 func (s *Server) Login(ctx context.Context, email, password string) (Login, error) {
-	current := s.current()
-	name, err := os.Hostname()
-	if err != nil || name == "" {
-		name = "Pauta"
-	}
+	return s.logIn(ctx, http.MethodPost, "/tokens",
+		map[string]string{"email": email, "password": password, "device": s.current().Device, "name": deviceName()})
+}
+
+// LoginWithCode uses the access code that the company e-mailed.
+func (s *Server) LoginWithCode(ctx context.Context, code string) (Login, error) {
+	return s.logIn(ctx, http.MethodPost, "/codes", map[string]string{"code": code, "device": s.current().Device, "name": deviceName()})
+}
+
+// CreatePassword finishes the first login with an access code.
+func (s *Server) CreatePassword(ctx context.Context, password, repeated string) (Login, error) {
+	s.mu.Lock()
+	setup := s.setup
+	s.mu.Unlock()
+
+	return s.logIn(ctx, http.MethodPut, "/codes/password",
+		map[string]string{"setup": setup, "password": password, "password_confirmation": repeated})
+}
+
+func (s *Server) logIn(ctx context.Context, method, path string, body any) (Login, error) {
 	var res issued
-	err = s.do(ctx, current.Address, "", http.MethodPost, "/tokens",
-		map[string]string{"email": email, "password": password, "device": current.Device, "name": name}, &res)
-	if err != nil {
+	if err := s.do(ctx, s.current().Address, "", method, path, body, &res); err != nil {
 		return Login{}, err
 	}
 	s.keep(res)
 
-	return Login{Methods: res.Methods}, nil
+	return Login{Methods: res.Methods, NewPasswordFor: res.Email}, nil
+}
+
+func deviceName() string {
+	name, err := os.Hostname()
+	if err != nil || name == "" {
+		return "Pauta"
+	}
+
+	return name
 }
 
 // Confirm answers the second step.
@@ -234,8 +262,9 @@ type Person struct {
 
 // Inbox is a workspace's conversations and the people in them.
 type Inbox struct {
-	Conversations []Conversation `json:"conversations"`
-	People        []Person       `json:"people"`
+	Conversations []Conversation  `json:"conversations"`
+	People        []Person        `json:"people"`
+	Can           map[string]bool `json:"can"`
 }
 
 func (s *Server) Inbox(ctx context.Context, workspace string) (Inbox, error) {
@@ -255,6 +284,8 @@ type Message struct {
 type Attachment struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
+	Size int64  `json:"size"`
+	Kind string `json:"kind"`
 }
 
 // Messages is a stretch of a conversation, oldest first. Older is "0" at its start.
@@ -270,9 +301,9 @@ func (s *Server) Messages(ctx context.Context, workspace, conversation, from str
 }
 
 // Send posts a message. The server takes a repeated clientID as the same message.
-func (s *Server) Send(ctx context.Context, workspace, conversation, body, clientID string) error {
+func (s *Server) Send(ctx context.Context, workspace, conversation, body, clientID string, attachments []int64) error {
 	return s.call(ctx, http.MethodPost, conversationPath(workspace, conversation)+"/messages",
-		map[string]string{"body": body, "client_id": clientID}, nil)
+		map[string]any{"body": body, "client_id": clientID, "attachment_ids": attachments}, nil)
 }
 
 func (s *Server) MarkRead(ctx context.Context, workspace, conversation string) error {
@@ -310,7 +341,7 @@ func (s *Server) pending() string {
 func (s *Server) keep(res issued) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.challenge = res.Challenge
+	s.challenge, s.setup = res.Challenge, res.Setup
 	if res.Token != "" {
 		s.session.Token, s.session.Device = res.Token, res.Device
 		s.save()

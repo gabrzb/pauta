@@ -39,6 +39,8 @@ var publicRoutes = []string{
 	"/api/v1/tokens",                   // the apps' login, under the browser's lockout
 	"/api/v1/challenges",               // needs the challenge a right password got
 	"/api/v1/challenges/code",          // same
+	"/api/v1/codes",                    // logs in with an access code, under the limit on guessing
+	"/api/v1/codes/password",           // needs the setup that a right access code got
 	"/logo/{file}",                     // the login page and the e-mails show it
 	"/storage/private/local/{path...}", // answers only signed temporary URLs
 	"/{fallback...}",                   // 404 for unknown paths

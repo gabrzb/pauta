@@ -7,6 +7,8 @@ import { bind, event } from "mygo-runtime";
 export interface Attachment {
   id: string;
   name: string;
+  size: number;
+  kind: string;
 }
 
 export interface Conversation {
@@ -23,6 +25,16 @@ export interface Conversation {
   lastAt: string;
 }
 
+/**
+ * File is one the person picked. The page only gets its ID, never the path, so
+ * it can send nothing they didn't choose.
+ */
+export interface File {
+  id: string;
+  name: string;
+  size: number;
+}
+
 /** Grant lets the page's WebSocket into a private channel. */
 export interface Grant {
   auth: string;
@@ -33,6 +45,7 @@ export interface Grant {
 export interface Inbox {
   conversations: Conversation[];
   people: Person[];
+  can: Record<string, boolean>;
 }
 
 /** Info is what a server says of itself before any login. */
@@ -42,9 +55,13 @@ export interface Info {
   realtime: Realtime;
 }
 
-/** Login says how the person may confirm it's them. With no methods, they are in. */
+/**
+ * Login says what is left to do: create a password for NewPasswordFor, or
+ * confirm it's them by one of Methods. With neither, they are in.
+ */
 export interface Login {
   methods: string[];
+  newPasswordFor: string;
 }
 
 /** Me is who is logged in, and their workspaces. */
@@ -109,23 +126,37 @@ export const Server = {
   confirm: bind<[string, string], void>("Server.Confirm", (method: string, code: string) => [method, code]),
   /** Connect checks that a Pauta server answers at the address, and keeps it. */
   connect: bind<[string], Info>("Server.Connect", (address: string) => [address]),
+  /** CreatePassword finishes the first login with an access code. */
+  createPassword: bind<[string, string], Login>("Server.CreatePassword", (password: string, repeated: string) => [password, repeated]),
+  /** FileURL is where the page loads an image from, for the next few minutes. */
+  fileURL: bind<[string, string], string>("Server.FileURL", (workspace: string, id: string) => [workspace, id]),
   inbox: bind<[string], Inbox>("Server.Inbox", (workspace: string) => [workspace]),
   /** Info asks the connected server again, for its name and realtime address. */
   info: bind<[], Info>("Server.Info", () => []),
   /** Login checks the password. */
   login: bind<[string, string], Login>("Server.Login", (email: string, password: string) => [email, password]),
+  /** LoginWithCode uses the access code that the company e-mailed. */
+  loginWithCode: bind<[string], Login>("Server.LoginWithCode", (code: string) => [code]),
   /** Logout ends this device's login. Offline, the device still forgets it. */
   logout: bind<[], void>("Server.Logout", () => []),
   markRead: bind<[string, string], void>("Server.MarkRead", (workspace: string, conversation: string) => [workspace, conversation]),
   me: bind<[], Me>("Server.Me", () => []),
   /** Messages returns the last messages, or everything since the one given. */
   messages: bind<[string, string, string], Messages>("Server.Messages", (workspace: string, conversation: string, from: string) => [workspace, conversation, from]),
+  /** OpenFile opens an attachment in the system's app for it. */
+  openFile: bind<[string, string, string], void>("Server.OpenFile", (workspace: string, id: string, name: string) => [workspace, id, name]),
+  /** PickFiles shows the system's file picker. */
+  pickFiles: bind<[], File[]>("Server.PickFiles", () => []),
   /** Resend e-mails another code. */
   resend: bind<[], void>("Server.Resend", () => []),
+  /** SaveFile asks where to keep a copy of an attachment. */
+  saveFile: bind<[string, string, string], void>("Server.SaveFile", (workspace: string, id: string, name: string) => [workspace, id, name]),
   /** Send posts a message. The server takes a repeated clientID as the same message. */
-  send: bind<[string, string, string, string], void>("Server.Send", (workspace: string, conversation: string, body: string, clientID: string) => [workspace, conversation, body, clientID]),
+  send: bind<[string, string, string, string, number[]], void>("Server.Send", (workspace: string, conversation: string, body: string, clientID: string, attachments: number[]) => [workspace, conversation, body, clientID, attachments]),
   /** Status reads what the last run kept. */
   status: bind<[], Status>("Server.Status", () => []),
+  /** Upload sends a picked file and returns its id for Send. */
+  upload: bind<[string, string, string], number>("Server.Upload", (workspace: string, conversation: string, id: string) => [workspace, conversation, id]),
 } as const;
 
 // ---- Events ----
