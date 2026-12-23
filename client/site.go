@@ -21,8 +21,6 @@ import (
 	"golang.org/x/net/idna"
 )
 
-// Server is the company's Pauta server, whose site the window shows. Only the
-// connection page may call it: the site is another origin, which MyGo refuses.
 type Server struct {
 	file string
 	open func(address string) error
@@ -32,11 +30,9 @@ type Server struct {
 	failed  bool
 }
 
-// Status is what the connection page starts from.
 type Status struct {
 	Address string `json:"address"`
-	// Failed says that the server at Address didn't answer.
-	Failed bool `json:"failed"`
+	Failed  bool   `json:"failed"`
 }
 
 func (s *Server) Status() Status {
@@ -46,8 +42,6 @@ func (s *Server) Status() Status {
 	return Status{Address: s.address, Failed: s.failed}
 }
 
-// Connect checks that a Pauta server answers at the address, keeps it and opens
-// its site.
 func (s *Server) Connect(ctx context.Context, address string) error {
 	base, err := normalize(address)
 	if err != nil {
@@ -86,7 +80,6 @@ func (s *Server) load() {
 	}
 }
 
-// check returns the address the server answers at, which may have moved.
 func check(ctx context.Context, base string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
@@ -111,8 +104,6 @@ func check(ctx context.Context, base string) (string, error) {
 	return normalize(res.Request.URL.String())
 }
 
-// normalize takes what people type, such as "chat.empresa.com.br/", and only
-// allows plain http to this same machine.
 func normalize(address string) (string, error) {
 	invalid := errors.New("Digite o endereço do servidor, como chat.empresa.com.br.")
 	address = strings.TrimSpace(address)
@@ -130,7 +121,6 @@ func normalize(address string) (string, error) {
 	if u.Scheme != "https" && (u.Scheme != "http" || !local) {
 		return "", errors.New("O endereço precisa começar com https://.")
 	}
-	// The web view reports addresses this way: without accents or the usual port.
 	host, err := idna.Lookup.ToASCII(u.Hostname())
 	if err != nil {
 		return "", invalid
@@ -142,14 +132,12 @@ func normalize(address string) (string, error) {
 	return u.Scheme + "://" + host, nil
 }
 
-// place is where an address leads, seen from the server's site.
 type place int
 
 const (
 	outside place = iota
 	page
 	file
-	// connect is the site's link back to the connection page.
 	connect
 )
 
@@ -170,8 +158,6 @@ func locate(base, raw string) place {
 	return page
 }
 
-// signedLink exchanges a file's address in the site for the storage's short-lived
-// one, which the browser opens without the login.
 func signedLink(ctx context.Context, link string, login []*http.Cookie) (string, error) {
 	failed := errors.New("Não foi possível abrir o arquivo. Tente de novo.")
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
@@ -201,7 +187,6 @@ func signedLink(ctx context.Context, link string, login []*http.Cookie) (string,
 	return target.String(), nil
 }
 
-// download saves a signed link's file in dir, under a name no file there has.
 func download(ctx context.Context, dir, signed string) (string, error) {
 	failed := errors.New("Não foi possível baixar o arquivo. Tente de novo.")
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, signed, nil)
@@ -250,7 +235,6 @@ func isWeb(raw string) bool {
 
 const maxDrop = 100 << 20
 
-// dropScript repeats in the page a drop whose files WebKitGTK hides from it.
 func dropScript(paths []string, x, y int) (string, error) {
 	type dropped struct {
 		Name string `json:"name"`

@@ -4,7 +4,6 @@ import { Button } from '@/components/ui/button';
 import { Field } from '@/layouts/auth-layout';
 import { Server, type Status } from './mygo';
 
-/** The app's only own screen: from here on, the window shows the server's site. */
 export function App() {
     const [status, setStatus] = useState<Status>();
     const [address, setAddress] = useState('');

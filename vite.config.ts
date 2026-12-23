@@ -21,7 +21,6 @@ export default defineConfig({
             refresh: false,
             detectTls: false,
         }),
-        // The app only renders in the browser: app.tsx reads document as it loads.
         inertia({ ssr: false }),
         react(),
         tailwindcss(),
