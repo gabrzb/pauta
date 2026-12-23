@@ -35,9 +35,11 @@ var publicRoutes = []string{
 	"/setup",                           // 404 without the install's token in the session, and once it is done
 	"/setup/code",                      // same
 	"/setup/key",                       // same
+	"/api/v1/server",                   // says only that this is Pauta
 	"/logo/{file}",                     // the login page and the e-mails show it
 	"/storage/private/local/{path...}", // answers only signed temporary URLs
 	"/{fallback...}",                   // 404 for unknown paths
+	"/api/v1/{fallback...}",            // same, as JSON
 }
 
 // forbiddenForGuests lists the routes allowed to turn guests away with a 403

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"time"
 
@@ -196,9 +197,12 @@ func Device(r *web.Request) (string, *http.Cookie) {
 	return id, cookie.Forever(deviceCookie, id)
 }
 
+// partOfAPage are the images that a page open at logout may still ask for.
+var partOfAPage = regexp.MustCompile(`^/w/[^/]+/(files/\d+|people/\d+/avatar)(\?|$)`)
+
 func RedirectHome(r *web.Request, user *models.User) *web.Response {
 	if intended, ok := r.Session().Pull[string](intendedKey); ok {
-		if path, ok := internalPath(intended); ok {
+		if path, ok := internalPath(intended); ok && !partOfAPage.MatchString(path) {
 			return web.Redirect(path)
 		}
 	}

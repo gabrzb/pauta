@@ -12,7 +12,11 @@
         "types:check": "tsc --noEmit",
         "check": "vp check",
         "check:fix": "vp check --fix",
-        "test:e2e": "playwright test"
+        "test:e2e": "playwright test",
+        "client": "cd client && mygo dev",
+        "client:android": "cd client && mygo dev -platform android",
+        "client:ios": "cd client && mygo dev -platform ios",
+        "client:build": "cd client && mygo build"
     },
     "dependencies": {
         "@base-ui/react": "^1.9.0",
@@ -31,6 +35,7 @@
         "laravel-echo": "^2.6.3",
         "lucide-react": "^1.91.0",
         "motion": "^12.43.0",
+        "mygo-runtime": "^1.0.0-beta.15",
         "pusher-js": "^8.6.0",
         "qrcode.react": "^4.2.0",
         "react": "^19.3.0",
@@ -48,6 +53,7 @@
         "@types/node": "^22.13.5",
         "concurrently": "^10.0.6",
         "laravel-vite-plugin": "^3.2.0",
+        "mygo-cli": "^1.0.0-beta.15",
         "vite-plus": "1.8.0"
     },
     "overrides": {

@@ -32,9 +32,11 @@ func Options() laravel.Options {
 
 	return laravel.Options{
 		Routes: laravel.Routes{
-			Web:      routes.Web,
-			Channels: routes.Channels,
-			Health:   "/up",
+			Web:       routes.Web,
+			API:       routes.API,
+			APIPrefix: "/api/v1",
+			Channels:  routes.Channels,
+			Health:    "/up",
 		},
 		Configure: func(cfg *config.Config, env *config.Env) {
 			cfg.Session.HTTPOnly = true

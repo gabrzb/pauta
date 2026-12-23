@@ -208,7 +208,7 @@ export default function Members({ members, pendingInvites, inviteLink }: Props) 
                                                                 { preserveScroll: true },
                                                             )
                                                         }
-                                                        className="h-7 rounded-md border bg-background px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                                        className="h-8 rounded-md border bg-background px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                                     >
                                                         {ROLES.map((r) => (
                                                             <option key={r} value={r}>

@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
 import { AuthLayout, FieldError, emailOk } from '@/layouts/auth-layout';
-import { usePlatform } from '@/lib/platform';
+import { inApp, usePlatform } from '@/lib/platform';
 import { cn } from '@/lib/utils';
 
 const tall = 'h-12.5 lg:h-[min(50px,50*var(--u,1px))]';
@@ -71,7 +71,7 @@ function GoogleLogo() {
 export default function Login({ google, signup }: { google: boolean; signup: boolean }) {
     const { flash } = usePage();
     const platform = usePlatform();
-    const form = useForm({ email: '', password: '', remember: false });
+    const form = useForm({ email: '', password: '', remember: inApp() });
     const [local, setLocal] = useState<{ email?: string; password?: string }>({});
     const err = { email: local.email ?? form.errors.email, password: local.password ?? form.errors.password };
     const submit = (e: FormEvent) => {
@@ -134,8 +134,8 @@ export default function Login({ google, signup }: { google: boolean; signup: boo
                 Entrar
                 {form.processing ? <Loader2 className="animate-spin" /> : <ArrowRight />}
             </Button>
-            {google && (
-                // A plain <a>: Google needs a full page load.
+            {/* Google refuses logins inside apps. A plain <a>: it needs a full page load. */}
+            {google && !inApp() && (
                 <Button
                     variant="outline"
                     className={cn(tall, 'w-full gap-2.5 rounded-xl bg-transparent text-[15px] font-semibold')}
@@ -164,6 +164,14 @@ export default function Login({ google, signup }: { google: boolean; signup: boo
                     Entrar com código
                 </Link>
             </p>
+            {inApp() && (
+                <p>
+                    Endereço errado? {/* The app catches this address and opens its connection page. */}
+                    <a href="/connect" className="font-semibold text-primary hover:underline">
+                        Trocar de servidor
+                    </a>
+                </p>
+            )}
         </>
     );
     // The art spells "Pauta": a platform the superadmin renamed or gave a logo keeps the plain layout.
