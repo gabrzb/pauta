@@ -8,6 +8,7 @@ import {
     Avatar,
     AttachmentCard,
     Composer,
+    ImageViewer,
     MessageList,
     MessageRow,
     PresenceDot,
@@ -20,11 +21,12 @@ import { Monogram } from '@/components/monogram';
 import { PeoplePicker } from '@/components/people-picker';
 import { CloseButton } from '@/components/shell';
 import { Checkbox } from '@/components/ui/checkbox';
+import { newTab } from '@/lib/platform';
 import { formatSize } from '@/lib/uploads';
 
 function Head({ title, sub, onClose }: { title: string; sub?: ReactNode; onClose: () => void }) {
     return (
-        <header className="flex h-13 shrink-0 items-center justify-between border-b pr-2 pl-4">
+        <header className="flex h-13 max-md:h-14 shrink-0 items-center justify-between border-b pr-2 pl-4">
             <div>
                 <h2 className="text-[0.95rem] font-bold">{title}</h2>
                 {sub && <p className="text-xs text-muted-foreground">{sub}</p>}
@@ -60,7 +62,7 @@ function Thread({ id, onClose }: { id: string; onClose: () => void }) {
                 <MessageList list={replies} inThread />
             </div>
             {act && (
-                <div className="space-y-2 p-3">
+                <div className="space-y-2 p-3 max-md:px-4">
                     <Composer
                         compact
                         convId={root.convId}
@@ -105,7 +107,7 @@ function Profile({ id, onClose }: { id: string; onClose: () => void }) {
                     {u.status && <p className="mt-1">{u.status}</p>}
                 </div>
                 {u.id === s.me.id ? (
-                    <Button variant="outline" render={<Link href={`/w/${s.ws}/profile`} />}>
+                    <Button variant="outline" render={<Link href={`/w/${s.ws}/profile?editar`} />}>
                         Editar perfil
                     </Button>
                 ) : (
@@ -142,9 +144,12 @@ function Profile({ id, onClose }: { id: string; onClose: () => void }) {
     );
 }
 
+type SharedFile = Attachment & Pick<Message, 'userId' | 'convId' | 'ts'>;
+
 function InThisDm({ person }: { person: string }) {
     const s = useWorkspace();
-    const { common = [], files = [] } = usePage<{ common?: string[]; files?: (Attachment & { ts: string })[] }>().props;
+    const { common = [], files = [] } = usePage<{ common?: string[]; files?: SharedFile[] }>().props;
+    const [viewing, setViewing] = useState<SharedFile>();
     const heading = 'text-xs font-bold text-muted-foreground';
     return (
         <>
@@ -176,6 +181,7 @@ function InThisDm({ person }: { person: string }) {
             {files.length > 0 && (
                 <section className="space-y-2 border-t pt-3.5">
                     <h4 className={heading}>Arquivos nesta conversa</h4>
+                    {viewing && <ImageViewer a={viewing} by={viewing} onClose={() => setViewing(undefined)} />}
                     <ul className="space-y-2">
                         {files.map((f) => {
                             const Icon = fileIcon[f.kind];
@@ -183,8 +189,8 @@ function InThisDm({ person }: { person: string }) {
                                 <li key={f.id}>
                                     <a
                                         href={`/w/${s.ws}/files/${f.id}`}
-                                        target="_blank"
-                                        rel="noopener"
+                                        {...newTab}
+                                        onClick={(e) => f.kind === 'imagem' && (e.preventDefault(), setViewing(f))}
                                         className="group flex items-center gap-2.5 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                     >
                                         <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted">
@@ -252,7 +258,7 @@ function Details({ id, onClose }: { id: string; onClose: () => void }) {
         );
     const canAdd =
         c.kind === 'canal' && !c.archived && c.members.includes(s.me.id) && s.me.role !== 'guest' && !s.isRestricted;
-    const files = s.messages.filter((m) => m.convId === id && m.attachments).flatMap((m) => m.attachments!);
+    const files = s.messages.flatMap((m) => (m.convId === id ? (m.attachments ?? []).map((a) => ({ a, m })) : []));
     return (
         <>
             <Head title={c.kind === 'canal' ? `#${c.name}` : c.name} sub="Detalhes" onClose={onClose} />
@@ -304,8 +310,8 @@ function Details({ id, onClose }: { id: string; onClose: () => void }) {
                 {files.length > 0 && (
                     <section>
                         <h3 className="mb-1 text-xs font-semibold text-muted-foreground">Arquivos · {files.length}</h3>
-                        {files.map((f) => (
-                            <AttachmentCard key={f.id} a={f} />
+                        {files.map(({ a, m }) => (
+                            <AttachmentCard key={a.id} a={a} by={m} m={m} />
                         ))}
                     </section>
                 )}

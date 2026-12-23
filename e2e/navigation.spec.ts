@@ -88,7 +88,43 @@ test('on a phone, "Você" leads to the personal pages and logs out', async ({ pa
     await expect(page.getByRole('link', { name: 'Perfis de acesso' })).toBeInViewport({ ratio: 1 });
     await expect(page.getByLabel('Nome do grupo')).toBeInViewport({ ratio: 1 });
 
+    await page.goto('/w/doca-norte/admin');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+
+    await page.goto('/w/doca-norte');
+    await page.getByRole('link', { name: 'geral' }).click();
+    await page.getByPlaceholder('Mensagem em #geral').fill('Chego às dez');
+    await page.getByRole('button', { name: 'Enviar' }).click();
+    const sent = page.getByRole('article').last();
+    await sent.evaluate((el) => (el.dataset.same = 'yes'));
+    await expect(sent).toHaveAttribute('id', /^m-\d+$/);
+    await expect(sent).toHaveAttribute('data-same', 'yes');
+
+    const list = page.getByRole('link', { name: 'Explorar canais' });
+    await page.goBack();
+    await expect(list).toBeVisible();
+    await page.getByRole('link', { name: 'geral' }).click();
+    await expect(list).toBeHidden();
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x?: number) =>
+        cdp.send('Input.dispatchTouchEvent', { type, touchPoints: x ? [{ x, y: 400 }] : [] });
+    await touch('touchStart', 60);
+    for (let x = 80; x <= 300; x += 20) await touch('touchMove', x);
+    await touch('touchEnd');
+    await expect(page).toHaveURL(/\/w\/doca-norte$/);
+    await expect(page.locator('#conteudo')).toBeHidden();
+    await page.getByRole('link', { name: 'geral' }).click();
+    await expect(list).toBeHidden();
+
+    await page.getByRole('article').last().click({ button: 'right' });
+    await page.getByRole('dialog', { name: 'Ações da mensagem' }).getByRole('button', { name: 'Editar' }).click();
+    await expect(page.getByPlaceholder('Editar mensagem')).toBeFocused();
+
     await page.goto('/w/doca-norte/profile');
+    await page.getByRole('link', { name: 'Editar' }).click();
+    await expect(page.getByLabel('Nome completo')).toBeVisible();
+    await page.getByRole('link', { name: 'Voltar' }).click();
+    await expect(page.getByLabel('Nome completo')).toBeHidden();
     await page.getByRole('navigation', { name: 'Você' }).getByRole('button', { name: 'Sair' }).click();
     await expect(page).toHaveURL(/\/login$/);
 });
