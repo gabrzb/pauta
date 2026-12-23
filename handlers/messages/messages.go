@@ -66,29 +66,39 @@ func Send(r *web.Request) (*models.Message, error) {
 }
 
 func Update(r *web.Request) *web.Response {
-	id, err := r.PathInt("message")
-	if err != nil {
-		return web.Fail(err)
-	}
-	form, err := r.Validate[EditedMessage]()
-	if err != nil {
-		return web.Fail(err)
-	}
-	if err := messaging.Edit(r, security.CurrentActor(r), id, strings.TrimSpace(form.Body)); err != nil {
+	if err := Edit(r); err != nil {
 		return web.Fail(err)
 	}
 
 	return web.Back()
 }
 
-func Destroy(r *web.Request) *web.Response {
+func Edit(r *web.Request) error {
 	id, err := r.PathInt("message")
 	if err != nil {
-		return web.Fail(err)
+		return err
 	}
-	if err := messaging.Delete(r, security.CurrentActor(r), id); err != nil {
+	form, err := r.Validate[EditedMessage]()
+	if err != nil {
+		return err
+	}
+
+	return messaging.Edit(r, security.CurrentActor(r), id, strings.TrimSpace(form.Body))
+}
+
+func Destroy(r *web.Request) *web.Response {
+	if err := Delete(r); err != nil {
 		return web.Fail(err)
 	}
 
 	return web.Back()
+}
+
+func Delete(r *web.Request) error {
+	id, err := r.PathInt("message")
+	if err != nil {
+		return err
+	}
+
+	return messaging.Delete(r, security.CurrentActor(r), id)
 }

@@ -11,6 +11,7 @@ import (
 	"app/handlers/apiconversations"
 	"app/handlers/apifiles"
 	"app/handlers/apimessages"
+	"app/handlers/apireactions"
 	"app/handlers/apireads"
 	"app/handlers/apiservers"
 	"app/handlers/apitokens"
@@ -42,6 +43,9 @@ func API(route *routing.Router, cfg *config.Config) {
 			route.Get("/", apiworkspaces.Show)
 			route.Get("/c/{id}", apiconversations.Show)
 			route.Post("/c/{id}/messages", apimessages.Store)
+			route.Patch("/messages/{message}", apimessages.Update)
+			route.Delete("/messages/{message}", apimessages.Destroy)
+			route.Post("/messages/{message}/reactions", apireactions.Store)
 			route.Post("/c/{id}/read", apireads.Store)
 			route.Post("/uploads", uploads.Store)
 			route.Get("/files/{id}", apifiles.Show)
