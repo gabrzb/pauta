@@ -1,7 +1,7 @@
-import { router, useForm } from '@inertiajs/react';
+import { router } from '@inertiajs/react';
 import { Loader2 } from 'lucide-react';
+import { MailFromField, MailServerFields, STARTTLS, useMailForm } from '@/components/mail-form';
 import { Button } from '@/components/ui/button';
-import { Field } from '@/layouts/auth-layout';
 import { Section } from '@/layouts/superadmin-layout';
 
 interface Props {
@@ -15,19 +15,7 @@ interface Props {
 }
 
 export default function Mail({ mail }: Props) {
-    const form = useForm({
-        host: mail.host ?? '',
-        port: String(mail.port),
-        username: mail.username ?? '',
-        password: '',
-        from: mail.from ?? '',
-    });
-    const field = (key: keyof typeof form.data) => ({
-        id: key,
-        value: form.data[key],
-        onChange: (e: React.ChangeEvent<HTMLInputElement>) => form.setData(key, e.target.value),
-        error: form.errors[key],
-    });
+    const form = useMailForm(mail);
 
     return (
         <form
@@ -47,30 +35,11 @@ export default function Mail({ mail }: Props) {
                         : 'Os e-mails saem pelo servidor configurado na instalação.'}
                 </p>
             </div>
-            <Section
-                title="Servidor SMTP"
-                desc="A conexão usa STARTTLS, normalmente na porta 587. A porta 465 não funciona."
-            >
-                <div className="grid gap-4 sm:grid-cols-[1fr_6rem]">
-                    <Field label="Servidor" placeholder="smtp.exemplo.com.br" {...field('host')} />
-                    <Field label="Porta" inputMode="numeric" {...field('port')} />
-                </div>
-                <Field label="Usuário" autoComplete="off" {...field('username')} />
-                <Field
-                    label="Senha"
-                    type="password"
-                    autoComplete="new-password"
-                    placeholder={mail.has_password ? 'Senha definida. Preencha só para trocar.' : undefined}
-                    {...field('password')}
-                />
+            <Section title="Servidor SMTP" desc={STARTTLS}>
+                <MailServerFields form={form} hasPassword={mail.has_password} />
             </Section>
             <Section title="Remetente" desc="O endereço precisa ser aceito pelo servidor acima.">
-                <Field
-                    label="E-mail do remetente"
-                    type="email"
-                    placeholder="nao-responda@exemplo.com.br"
-                    {...field('from')}
-                />
+                <MailFromField form={form} />
             </Section>
             <div className="flex flex-wrap items-center gap-4 border-t pt-5">
                 <Button type="submit" disabled={form.processing}>

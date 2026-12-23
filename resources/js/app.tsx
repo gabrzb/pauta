@@ -16,6 +16,7 @@ const standalone = (name: string) =>
     name === 'Workspaces/Join' ||
     name === 'Workspaces/None' ||
     name === 'Workspaces/Invite' ||
+    name === 'Setup' ||
     name === 'Error';
 
 const admin = (name: string) =>
@@ -31,7 +32,12 @@ router.on('flash', (event) => {
 });
 
 if (import.meta.env.VITE_REVERB_APP_KEY) {
-    configureEcho({ broadcaster: 'reverb', namespace: false });
+    configureEcho({
+        broadcaster: 'reverb',
+        namespace: false,
+        // One image serves every install, so without a host in the build the page's own is used.
+        wsHost: import.meta.env.VITE_REVERB_HOST ?? location.hostname,
+    });
     socketId.resolveUsing(() => echo().socketId());
 }
 

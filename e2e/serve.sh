@@ -7,6 +7,7 @@ export DATABASE_URL="${E2E_DATABASE_URL:-postgres://pauta:pauta@127.0.0.1:5432/p
 export APP_URL="http://127.0.0.1:${E2E_PORT:-8001}"
 # Mail and broadcasts go out on the request, so the tests need no queue worker.
 export QUEUE_CONNECTION=sync
+export SETUP_TOKEN=token-e2e
 # Its own Reverb, on a port apart from development's; the build bakes the key into the assets.
 export BROADCAST_CONNECTION=reverb REVERB_APP_ID=pauta-e2e REVERB_APP_KEY=pauta-e2e-key REVERB_APP_SECRET=pauta-e2e-secret
 export REVERB_HOST=127.0.0.1 REVERB_PORT="${E2E_REVERB_PORT:-8081}" REVERB_SCHEME=http

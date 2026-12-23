@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/broadcast"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/event"
@@ -134,6 +135,11 @@ func AddEmployees(ctx context.Context, actor *models.Actor, groupID int64, lines
 		}
 		if groupID != 0 && len(ids) > 0 {
 			if _, err := groups.AddMembers(ctx, actor, groupID, ids); err != nil {
+				return nil, err
+			}
+		}
+		if len(ids) > 0 {
+			if err := event.Dispatch(broadcast.ToOthers(ctx), events.MemberChanged{Workspace: ws.Slug}); err != nil {
 				return nil, err
 			}
 		}

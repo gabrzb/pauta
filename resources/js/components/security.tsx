@@ -277,7 +277,7 @@ function ShowKey({ value, onClose }: { value: string; onClose: () => void }) {
     );
 }
 
-function Copyable({ id, label, value }: { id: string; label: string; value: string }) {
+export function Copyable({ id, label, value }: { id: string; label: string; value: string }) {
     return (
         <div className="flex items-end gap-2">
             <div className="flex-1">

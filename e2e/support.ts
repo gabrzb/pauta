@@ -46,7 +46,7 @@ function resetRateLimits() {
     psql("delete from cache where key like '%rate_limit:%'");
 }
 
-function psql(sql: string) {
+export function psql(sql: string) {
     execSync(`docker compose exec -T postgres psql -U pauta pauta_e2e -c "${sql}"`, { stdio: 'ignore' });
 }
 
