@@ -19,7 +19,7 @@ func main() {
 	}
 
 	mygo.App.WhenReady(func() {
-		mygo.NewWindow(mygo.WindowOptions{
+		win := mygo.NewWindow(mygo.WindowOptions{
 			Title:           "Pauta",
 			Width:           1100,
 			Height:          720,
@@ -29,6 +29,7 @@ func main() {
 			StateKey:        "main",
 			URL:             "/",
 		})
+		win.OnFileDrop(func(e *mygo.FileDropEvent) { _ = FilesDropped.Emit(win, server.dropped(e)) })
 	})
 	if err := mygo.App.Run(); err != nil {
 		log.Fatal(err)

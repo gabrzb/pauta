@@ -1,14 +1,16 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ClipboardEvent } from 'react';
+import { Channel } from 'mygo-runtime';
 import { Loader2, Paperclip, SendHorizontal, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { formatSize } from '@/lib/uploads';
-import { reason } from './form';
-import { Server, type File } from './mygo';
+import { reason, submitsOnEnter } from './form';
+import { Server, events, type File } from './mygo';
 
 const MAX_FILES = 10;
 
 interface Picked extends File {
+    percent?: number;
     uploaded?: number;
     error?: string;
 }
@@ -18,12 +20,14 @@ export function Composer({
     conversation,
     canAttach,
     placeholder,
+    autoFocus,
     onSend,
 }: {
     slug: string;
     conversation: string;
     canAttach: boolean;
     placeholder: string;
+    autoFocus?: boolean;
     onSend: (text: string, id: string, files: number[]) => Promise<void>;
 }) {
     const [text, setText] = useState('');
@@ -33,30 +37,57 @@ export function Composer({
     // The same message keeps its id until it goes through, so a retry never posts twice.
     const attempt = useRef({ message: '', id: '' });
     const field = useRef<HTMLTextAreaElement>(null);
+    const form = useRef<HTMLFormElement>(null);
     const ready = files.every((f) => f.uploaded) && (!!text.trim() || files.length > 0);
 
     const upload = async (file: Picked) => {
         const patch = (change: Partial<Picked>) =>
             setFiles((now) => now.map((f) => (f.id === file.id ? { ...f, ...change } : f)));
-        patch({ error: undefined });
+        patch({ error: undefined, percent: 0 });
         try {
-            patch({ uploaded: await Server.upload(slug, conversation, file.id) });
+            const sent = new Channel<number>((percent) => patch({ percent }));
+            patch({ uploaded: await Server.upload(slug, conversation, file.id, sent) });
         } catch (err) {
             patch({ error: reason(err) });
         }
     };
+    const add = async (chosen: File[]) => {
+        if (files.length + chosen.length > MAX_FILES) return setError(`Uma mensagem leva até ${MAX_FILES} arquivos.`);
+        setFiles((now) => [...now, ...chosen]);
+        await Promise.all(chosen.map(upload));
+    };
     const attach = async () => {
         setError(undefined);
         try {
-            const picked = await Server.pickFiles();
-            if (files.length + picked.length > MAX_FILES)
-                return setError(`Uma mensagem leva até ${MAX_FILES} arquivos.`);
-            setFiles((now) => [...now, ...picked]);
-            await Promise.all(picked.map(upload));
+            await add(await Server.pickFiles());
         } catch (err) {
             setError(reason(err));
         }
     };
+    const paste = async (e: ClipboardEvent<HTMLTextAreaElement>) => {
+        const { types } = e.clipboardData;
+        const copied = e.clipboardData.getData('text/plain');
+        if (!canAttach || (copied && !types.includes('Files') && !types.includes('text/uri-list'))) return;
+        // Only Go can tell a copied file or image from cells or a link that also come as text.
+        e.preventDefault();
+        setError(undefined);
+        try {
+            const pasted = await Server.pasteFiles();
+            if (pasted.length) await add(pasted);
+            // Deprecated, but the only way that keeps Ctrl+Z working.
+            else if (copied) document.execCommand('insertText', false, copied);
+        } catch (err) {
+            setError(reason(err));
+        }
+    };
+    // With a thread open there are two composers: the files go to the one of the side they were dropped on.
+    useEffect(() =>
+        events.filesDropped.on(({ files: dropped, error: failed, x, y }) => {
+            if (!canAttach || !form.current?.parentElement?.contains(document.elementFromPoint(x, y))) return;
+            setError(failed || undefined);
+            void add(dropped);
+        }),
+    );
     const send = async () => {
         const body = text.trim();
         if (!ready || busy) return;
@@ -79,6 +110,7 @@ export function Composer({
     };
     return (
         <form
+            ref={form}
             className="border-t p-3"
             onSubmit={(e) => {
                 e.preventDefault();
@@ -112,7 +144,9 @@ export function Composer({
                                     Tentar de novo
                                 </Button>
                             ) : (
-                                <span className="shrink-0 text-xs text-muted-foreground">{formatSize(f.size)}</span>
+                                <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                                    {f.uploaded ? formatSize(f.size) : `${f.percent ?? 0}%`}
+                                </span>
                             )}
                             <Button
                                 type="button"
@@ -146,16 +180,16 @@ export function Composer({
                 <Textarea
                     ref={field}
                     rows={1}
+                    autoFocus={autoFocus}
                     className="max-h-40 min-h-10 flex-1 resize-none"
                     aria-label={placeholder}
                     placeholder={placeholder}
                     maxLength={4000}
                     value={text}
                     onChange={(e) => setText(e.target.value)}
+                    onPaste={(e) => void paste(e)}
                     onKeyDown={(e) => {
-                        // On a phone Enter breaks the line, as its keyboard has no Shift+Enter.
-                        if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return;
-                        if (matchMedia('(pointer: coarse)').matches) return;
+                        if (!submitsOnEnter(e)) return;
                         e.preventDefault();
                         void send();
                     }}

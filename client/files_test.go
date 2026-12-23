@@ -67,15 +67,20 @@ func TestAPickedFileGoesUpAndComesBackWithoutTheTokenLeaving(t *testing.T) {
 	s := newServer(memory{})
 	s.session = session{Address: web.URL, Token: "t"}
 
-	if _, err := s.Upload(t.Context(), "atlas", "1", path); err == nil {
+	var sent []int
+	progress := func(percent int) { sent = append(sent, percent) }
+	if _, err := s.upload(t.Context(), "atlas", "1", path, progress); err == nil {
 		t.Error("a path that nobody picked was sent")
 	}
 	picked, err := s.pick([]string{path})
 	if err != nil || picked[0].Name != "ata.txt" {
 		t.Fatalf("pick = %+v, %v", picked, err)
 	}
-	if id, err := s.Upload(t.Context(), "atlas", "1", picked[0].ID); err != nil || id != 7 {
-		t.Fatalf("Upload = %d, %v", id, err)
+	if id, err := s.upload(t.Context(), "atlas", "1", picked[0].ID, progress); err != nil || id != 7 {
+		t.Fatalf("upload = %d, %v", id, err)
+	}
+	if len(sent) == 0 || sent[len(sent)-1] != 100 {
+		t.Errorf("progress = %v", sent)
 	}
 	copied, err := s.download(t.Context(), "atlas", "7", "../ata.txt")
 	if err != nil {
@@ -83,5 +88,42 @@ func TestAPickedFileGoesUpAndComesBackWithoutTheTokenLeaving(t *testing.T) {
 	}
 	if data, _ := os.ReadFile(copied); string(data) != "ata da reunião" || !strings.HasPrefix(copied, os.Getenv("XDG_CACHE_HOME")) {
 		t.Errorf("%s holds %q", copied, data)
+	}
+}
+
+func TestProgressTellsEachPercentOnce(t *testing.T) {
+	var sent []int
+	r := &progress{Reader: strings.NewReader(strings.Repeat("a", 1000)), size: 1000, report: func(percent int) { sent = append(sent, percent) }}
+	if _, err := io.CopyBuffer(struct{ io.Writer }{io.Discard}, r, make([]byte, 3)); err != nil {
+		t.Fatal(err)
+	}
+	if len(sent) != 100 || sent[0] != 1 || sent[99] != 100 {
+		t.Errorf("progress = %v", sent)
+	}
+}
+
+func TestAPasteAttachesFilesOrAnImageButNeverText(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	path := filepath.Join(t.TempDir(), "ata.txt")
+	if err := os.WriteFile(path, []byte("ata"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s := newServer(memory{})
+
+	files, err := s.paste([]string{path}, path, nil)
+	if err != nil || len(files) != 1 || files[0].Name != "ata.txt" {
+		t.Errorf("pasting a file = %+v, %v", files, err)
+	}
+	files, err = s.paste(nil, "", []byte("png"))
+	if err != nil || len(files) != 1 || files[0].Name != "imagem.png" || files[0].Size != 3 {
+		t.Errorf("pasting an image = %+v, %v", files, err)
+	}
+	// Spreadsheets copy cells as text and as a picture of them.
+	files, err = s.paste(nil, "a\tb", []byte("png"))
+	if err != nil || len(files) != 0 {
+		t.Errorf("pasting cells = %+v, %v", files, err)
+	}
+	if _, err := s.pick([]string{t.TempDir()}); err == nil {
+		t.Error("a folder was taken as a file")
 	}
 }

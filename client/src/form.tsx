@@ -1,8 +1,12 @@
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 export const reason = (err: unknown) => (err instanceof Error ? err.message : 'Algo deu errado. Tente de novo.');
+
+/** On a phone Enter breaks the line, as its keyboard has no Shift+Enter. */
+export const submitsOnEnter = (e: KeyboardEvent) =>
+    e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && !matchMedia('(pointer: coarse)').matches;
 
 /** One action at a time, with its error in the person's words. */
 export function useAction() {

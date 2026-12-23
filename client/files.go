@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/transfer"
 )
 
 // types are the files a server takes, and the only ones the app opens: a
@@ -48,6 +49,27 @@ type File struct {
 	Size int64  `json:"size"`
 }
 
+// Dropped are files let go over the window, at a point of its page.
+type Dropped struct {
+	Files []File `json:"files"`
+	Error string `json:"error"`
+	X     int    `json:"x"`
+	Y     int    `json:"y"`
+}
+
+// FilesDropped tells the page that files were dropped on it.
+var FilesDropped = mygo.NewEvent[Dropped]("files-dropped")
+
+func (s *Server) dropped(e *mygo.FileDropEvent) Dropped {
+	files, err := s.pick(e.Paths)
+	drop := Dropped{Files: files, X: e.X, Y: e.Y}
+	if err != nil {
+		drop.Error = err.Error()
+	}
+
+	return drop
+}
+
 // PickFiles shows the system's file picker.
 func (s *Server) PickFiles(ctx context.Context) ([]File, error) {
 	paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{Parent: mygo.CallerWindow(ctx), Title: "Anexar arquivos", Multiple: true})
@@ -56,6 +78,33 @@ func (s *Server) PickFiles(ctx context.Context) ([]File, error) {
 	}
 
 	return s.pick(paths)
+}
+
+// PasteFiles takes the files or the image that the person copied. There are none
+// when they copied text.
+func (s *Server) PasteFiles() ([]File, error) {
+	paths, err := mygo.Clipboard.ReadFiles()
+	if err != nil && !errors.Is(err, transfer.ErrFormat) {
+		log.Println("reading copied files:", err)
+	}
+
+	return s.paste(paths, mygo.Clipboard.ReadText(), mygo.Clipboard.ReadImage())
+}
+
+func (s *Server) paste(paths []string, text string, image []byte) ([]File, error) {
+	if len(paths) > 0 || text != "" || len(image) == 0 {
+		return s.pick(paths)
+	}
+	dir, err := newDownload()
+	if err != nil {
+		return nil, err
+	}
+	path := filepath.Join(dir, "imagem.png")
+	if err := os.WriteFile(path, image, 0o600); err != nil {
+		return nil, err
+	}
+
+	return s.pick([]string{path})
 }
 
 func (s *Server) pick(paths []string) ([]File, error) {
@@ -72,6 +121,9 @@ func (s *Server) pick(paths []string) ([]File, error) {
 
 			return nil, errors.New("Não foi possível ler o arquivo escolhido.")
 		}
+		if info.IsDir() {
+			return nil, errors.New("Não dá para anexar uma pasta. Escolha os arquivos dela.")
+		}
 		id := rand.Text()
 		s.picked[id] = path
 		list = append(list, File{ID: id, Name: filepath.Base(path), Size: info.Size()})
@@ -80,8 +132,13 @@ func (s *Server) pick(paths []string) ([]File, error) {
 	return list, nil
 }
 
-// Upload sends a picked file and returns its id for Send.
-func (s *Server) Upload(ctx context.Context, workspace, conversation, id string) (int64, error) {
+// Upload sends a picked file and returns its id for Send, telling the percentage
+// sent on the way.
+func (s *Server) Upload(ctx context.Context, workspace, conversation, id string, sent *mygo.Channel[int]) (int64, error) {
+	return s.upload(ctx, workspace, conversation, id, func(percent int) { _ = sent.Send(percent) })
+}
+
+func (s *Server) upload(ctx context.Context, workspace, conversation, id string, report func(percent int)) (int64, error) {
 	s.mu.Lock()
 	path := s.picked[id]
 	s.mu.Unlock()
@@ -118,7 +175,7 @@ func (s *Server) Upload(ctx context.Context, workspace, conversation, id string)
 	if err != nil {
 		return 0, err
 	}
-	req, err := http.NewRequestWithContext(ctx, signed.Method, signed.URL, file)
+	req, err := http.NewRequestWithContext(ctx, signed.Method, signed.URL, &progress{Reader: file, size: info.Size(), report: report})
 	if err != nil {
 		return 0, err
 	}
@@ -127,7 +184,7 @@ func (s *Server) Upload(ctx context.Context, workspace, conversation, id string)
 	}
 	req.Header.Del("Host")
 	req.ContentLength = info.Size()
-	res, err := transfer(req)
+	res, err := move(req)
 	if err != nil {
 		return 0, errors.New("O envio do arquivo falhou. Tente de novo.")
 	}
@@ -137,6 +194,25 @@ func (s *Server) Upload(ctx context.Context, workspace, conversation, id string)
 	s.mu.Unlock()
 
 	return signed.ID, nil
+}
+
+// progress reports each new percentage of what is read from it.
+type progress struct {
+	io.Reader
+	size, done int64
+	percent    int
+	report     func(percent int)
+}
+
+func (p *progress) Read(b []byte) (int, error) {
+	n, err := p.Reader.Read(b)
+	p.done += int64(n)
+	if percent := int(p.done * 100 / p.size); percent > p.percent {
+		p.percent = percent
+		p.report(percent)
+	}
+
+	return n, err
 }
 
 // FileURL is where the page loads an image from, for the next few minutes.
@@ -191,19 +267,12 @@ func (s *Server) download(ctx context.Context, workspace, id, name string) (stri
 	if err != nil {
 		return "", err
 	}
-	res, err := transfer(req)
+	res, err := move(req)
 	if err != nil {
 		return "", failed
 	}
 	defer res.Body.Close()
-	root, err := downloads()
-	if err != nil {
-		return "", err
-	}
-	if err := os.MkdirAll(root, 0o700); err != nil {
-		return "", err
-	}
-	dir, err := os.MkdirTemp(root, "")
+	dir, err := newDownload()
 	if err != nil {
 		return "", err
 	}
@@ -222,14 +291,26 @@ func (s *Server) download(ctx context.Context, workspace, id, name string) (stri
 	return path, nil
 }
 
-// downloads holds the files opened since the app started, which main clears.
+func newDownload() (string, error) {
+	root, err := downloads()
+	if err != nil {
+		return "", err
+	}
+	if err := os.MkdirAll(root, 0o700); err != nil {
+		return "", err
+	}
+
+	return os.MkdirTemp(root, "")
+}
+
+// downloads holds the files opened or pasted since the app started, which main clears.
 func downloads() (string, error) {
 	cache, err := os.UserCacheDir()
 
 	return filepath.Join(cache, "app.pauta.client", "files"), err
 }
 
-func transfer(req *http.Request) (*http.Response, error) {
+func move(req *http.Request) (*http.Response, error) {
 	res, err := transfers.Do(req)
 	if err == nil && (res.StatusCode < 200 || res.StatusCode > 299) {
 		res.Body.Close()

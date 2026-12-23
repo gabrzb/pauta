@@ -11,6 +11,8 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -278,7 +280,14 @@ type Message struct {
 	TS          string       `json:"ts"`
 	Text        string       `json:"text"`
 	Edited      bool         `json:"edited"`
+	Reactions   []Reaction   `json:"reactions"`
 	Attachments []Attachment `json:"attachments"`
+}
+
+// Reaction is an emoji and the ids of who reacted with it.
+type Reaction struct {
+	Emoji string   `json:"emoji"`
+	Users []string `json:"users"`
 }
 
 type Attachment struct {
@@ -300,10 +309,35 @@ func (s *Server) Messages(ctx context.Context, workspace, conversation, from str
 	return fetch[Messages](s, ctx, http.MethodGet, conversationPath(workspace, conversation)+"?from="+url.QueryEscape(from), nil)
 }
 
-// Send posts a message. The server takes a repeated clientID as the same message.
-func (s *Server) Send(ctx context.Context, workspace, conversation, body, clientID string, attachments []int64) error {
+// Send posts a message, in the thread of parent unless it is empty. The server
+// takes a repeated clientID as the same message.
+func (s *Server) Send(ctx context.Context, workspace, conversation, parent, body, clientID string, attachments []int64) error {
+	var thread *int64
+	if parent != "" {
+		id, err := strconv.ParseInt(parent, 10, 64)
+		if err != nil {
+			return err
+		}
+		thread = &id
+	}
+
 	return s.call(ctx, http.MethodPost, conversationPath(workspace, conversation)+"/messages",
-		map[string]any{"body": body, "client_id": clientID, "attachment_ids": attachments}, nil)
+		map[string]any{"body": body, "parent_id": thread, "client_id": clientID, "attachment_ids": attachments}, nil)
+}
+
+// Edit changes the text of one's own message.
+func (s *Server) Edit(ctx context.Context, workspace, message, body string) error {
+	return s.call(ctx, http.MethodPatch, messagePath(workspace, message), map[string]string{"body": body}, nil)
+}
+
+// Delete takes one's own message away from everyone, with its thread.
+func (s *Server) Delete(ctx context.Context, workspace, message string) error {
+	return s.call(ctx, http.MethodDelete, messagePath(workspace, message), nil, nil)
+}
+
+// React adds a reaction, or takes it back.
+func (s *Server) React(ctx context.Context, workspace, message, emoji string) error {
+	return s.call(ctx, http.MethodPost, messagePath(workspace, message)+"/reactions", map[string]string{"emoji": emoji}, nil)
 }
 
 func (s *Server) MarkRead(ctx context.Context, workspace, conversation string) error {
@@ -322,6 +356,10 @@ func (s *Server) Authorize(ctx context.Context, socketID, channel string) (Grant
 
 func conversationPath(workspace, conversation string) string {
 	return "/w/" + url.PathEscape(workspace) + "/c/" + url.PathEscape(conversation)
+}
+
+func messagePath(workspace, message string) string {
+	return "/w/" + url.PathEscape(workspace) + "/messages/" + url.PathEscape(message)
 }
 
 func (s *Server) current() session {
@@ -452,6 +490,14 @@ func explain(code int, data []byte) string {
 				return messages[0]
 			}
 		}
+	}
+	var denied struct {
+		Message string `json:"message"`
+	}
+	// The other two are the framework's own words, in English.
+	if code == http.StatusForbidden && json.Unmarshal(data, &denied) == nil &&
+		!slices.Contains([]string{"", "Forbidden", "This action is unauthorized."}, denied.Message) {
+		return denied.Message
 	}
 	switch code {
 	case http.StatusUnauthorized:
