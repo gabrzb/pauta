@@ -18,6 +18,14 @@ func (f *Reaction) Rules() validation.Rules {
 }
 
 func Store(r *web.Request) *web.Response {
+	return react(r, true)
+}
+
+func Destroy(r *web.Request) *web.Response {
+	return react(r, false)
+}
+
+func react(r *web.Request, on bool) *web.Response {
 	id, err := r.PathInt("message")
 	if err != nil {
 		return web.Fail(err)
@@ -26,7 +34,7 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := messaging.React(r, security.CurrentActor(r), id, form.Emoji); err != nil {
+	if err := messaging.React(r, security.CurrentActor(r), id, form.Emoji, on); err != nil {
 		return web.Fail(err)
 	}
 

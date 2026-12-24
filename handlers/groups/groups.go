@@ -1,6 +1,7 @@
 package groups
 
 import (
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"strings"
@@ -108,7 +109,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	actor := security.CurrentActor(r)
-	err = jobs.SendDirectMessages(r, actor, form.UserIDs, fmt.Sprintf("Você entrou no grupo %s. Use @%s para falar com todo o grupo.", group.Name, group.Handle))
+	err = jobs.SendDirectMessages(r, actor, form.UserIDs, fmt.Sprintf("Você entrou no grupo %s. Use @%s para falar com todo o grupo.", group.Name, group.Handle), rand.Text())
 	if err != nil {
 		return web.Fail(err)
 	}

@@ -49,6 +49,9 @@ func List(ctx context.Context, actor *models.Actor) ([]Member, error) {
 		WhereNull("workspace_members.removed_at").
 		Select("workspace_members.id", "workspace_members.user_id", "users.name", "users.email",
 			"workspace_members.role", "workspace_members.title", "workspace_members.last_seen_at").
+		SelectRaw(`(select count(*) from messages join conversations on conversations.id = messages.conversation_id
+			where messages.user_id = workspace_members.user_id and messages.deleted_at is null
+			and conversations.workspace_id = workspace_members.workspace_id) as messages`).
 		OrderBy("users.name").
 		Get[Member](ctx)
 }
@@ -76,8 +79,9 @@ func RoleCounts(ctx context.Context, actor *models.Actor) (map[models.Role]int, 
 	return counts, nil
 }
 
+// Find locks the member, so two changes to them take turns.
 func Find(ctx context.Context, actor *models.Actor, id int64) (*models.WorkspaceMember, *models.User, error) {
-	member, err := models.ActiveMembers().WhereEq("workspace_id", actor.WorkspaceID).Find(ctx, id)
+	member, err := models.ActiveMembers().WhereEq("workspace_id", actor.WorkspaceID).LockForUpdate().Find(ctx, id)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -105,6 +109,9 @@ func ChangeRole(ctx context.Context, actor *models.Actor, id int64, role models.
 		}
 
 		from := member.Role
+		if from == role {
+			return user, nil
+		}
 		if err := model.Update(ctx, member, db.Values{"role": role}); err != nil {
 			return nil, err
 		}

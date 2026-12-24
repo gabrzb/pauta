@@ -274,6 +274,31 @@ func TestBlockingEndsTheSessionAtOnceAndUnblockingLetsTheEmployeeBack(t *testing
 	phone.Get("/w/atlas").AssertOK()
 }
 
+func TestBlockingOrUnblockingAgainChangesNothing(t *testing.T) {
+	d := newDepot(t)
+	code := d.add(t, people.NewEmployee{Name: "Diego Martins", EmployeeNumber: "19554", Email: "diego@gmail.com"})[0]
+	diego := d.member(t, "19554")
+	firstAccess(t, d.client, code)
+	as := d.client.ActingAs(&d.owner).From("/w/atlas/admin/employees")
+	logged := func(action string) int64 {
+		n, err := db.Table("audit_log").WhereEq("action", action).Count(d.client.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		return int64(n)
+	}
+
+	as.Delete(d.path(diego, "/block")).AssertOK()
+	d.client.AssertDatabaseHas("workspace_members", db.Values{"id": diego.ID, "access_state": models.AccessActive})
+	for range 2 {
+		as.Post(d.path(diego, "/block"), nil).AssertOK()
+	}
+	if logged("member.blocked") != 1 || logged("member.unblocked") != 0 {
+		t.Errorf("logged %d blocks and %d unblocks, want 1 and 0", logged("member.blocked"), logged("member.unblocked"))
+	}
+}
+
 func TestPromotingAnEmployeeTakesThemOffTheList(t *testing.T) {
 	d := newDepot(t)
 	d.add(t, people.NewEmployee{Name: "Jéssica Lopes", EmployeeNumber: "20990", Email: "jessica@gmail.com"})

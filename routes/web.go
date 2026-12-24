@@ -159,6 +159,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 			route.Patch("/messages/{message}", messages.Update)
 			route.Delete("/messages/{message}", messages.Destroy)
 			route.Post("/messages/{message}/reactions", reactions.Store)
+			route.Delete("/messages/{message}/reactions", reactions.Destroy)
 			route.Post("/messages/{message}/pin", pins.Store)
 			route.Delete("/messages/{message}/pin", pins.Destroy)
 			route.Post("/messages/{message}/save", savedmessages.Store)

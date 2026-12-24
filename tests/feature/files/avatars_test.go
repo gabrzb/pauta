@@ -16,6 +16,7 @@ import (
 
 	"app/database/factories"
 	"app/models"
+	"app/services/files"
 	"app/tests"
 )
 
@@ -31,6 +32,26 @@ func photo(t *testing.T, w, h int) []byte {
 	}
 
 	return buf.Bytes()
+}
+
+func TestAFinishedAvatarJobMayRunAgain(t *testing.T) {
+	r := newRoom(t)
+	ctx := r.client.Context()
+	job := files.ResizeAvatar{UserID: r.carla.ID, Original: "avatars/originals/eu.png"}
+	if err := storage.Put(ctx, job.Original, photo(t, 300, 300)); err != nil {
+		t.Fatal(err)
+	}
+	if err := job.Handle(ctx); err != nil {
+		t.Fatal(err)
+	}
+	first, _ := model.Find[models.User](ctx, r.carla.ID)
+
+	if err := job.Handle(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if again, _ := model.Find[models.User](ctx, r.carla.ID); *again.AvatarPath != *first.AvatarPath {
+		t.Errorf("the avatar went from %s to %s", *first.AvatarPath, *again.AvatarPath)
+	}
 }
 
 func TestChangingThePhotoMakesASquareAvatar(t *testing.T) {
