@@ -11,6 +11,7 @@ export default defineConfig({
     bindings: 'src/mygo.ts',
     out: 'build',
     ios: {
+        distribution: 'unsigned',
         infoPlist: {
             NSCameraUsageDescription: 'Para tirar fotos e gravar vídeos e enviar nas conversas.',
             NSMicrophoneUsageDescription: 'Para gravar vídeos com som e enviar nas conversas.',
