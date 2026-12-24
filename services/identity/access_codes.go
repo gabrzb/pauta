@@ -84,8 +84,9 @@ func RedeemAccessCode(ctx context.Context, raw string) (*models.AccessCode, erro
 			Update(ctx, db.Values{"access_state": models.AccessActive}); err != nil {
 			return nil, err
 		}
+		// The password of an unverified e-mail may be somebody else's.
 		_, err = model.Query[models.User]().WhereEq("id", row.UserID).WhereNull("email_verified_at").
-			Update(ctx, db.Values{"email_verified_at": date.Now(ctx)})
+			Update(ctx, db.Values{"password": nil, "email_verified_at": date.Now(ctx)})
 
 		return row, err
 	})

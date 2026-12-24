@@ -35,6 +35,33 @@ func TestAccessCodesCantBeGuessedOverAndOver(t *testing.T) {
 	client.AssertDatabaseHas("access_codes", db.Values{"used_at": nil})
 }
 
+func TestAPreviewDoesntForgiveTheGuesses(t *testing.T) {
+	client := tests.New(t)
+	ana := client.Create(factories.User)
+	tests.Workspace(t, client, &ana, "Atlas")
+	code := tests.Employees(t, client, mailtest.New(client), &ana, "atlas", 0, people.NewEmployee{Name: "Roberto Nunes", EmployeeNumber: "20431", Email: "roberto@gmail.com"})[0]
+	guesser := client.NewBrowser().From("/login/code")
+
+	for i := range 9 {
+		guesser.PostJSON("/login/code", map[string]string{"code": fmt.Sprintf("AT-ZZZ%02d", i)}).AssertInvalid("code")
+	}
+	guesser.PostJSON("/login/code/preview", map[string]string{"code": code}).AssertValid()
+
+	guesser.PostJSON("/login/code", map[string]string{"code": code}).AssertInvalid("code").AssertGuest()
+}
+
+func TestAnAccessCodeRemovesThePasswordOfAnUnverifiedAccount(t *testing.T) {
+	client := tests.New(t)
+	ana := client.Create(factories.User)
+	tests.Workspace(t, client, &ana, "Atlas")
+	squatter := client.Create(factories.User.State(factories.Unverified))
+	code := tests.Employees(t, client, mailtest.New(client), &ana, "atlas", 0, people.NewEmployee{Name: "Roberto Nunes", EmployeeNumber: "20431", Email: squatter.Email})[0]
+
+	client.NewBrowser().WithoutRedirects().PostJSON("/login/code", map[string]string{"code": code}).AssertRedirect("/login/code/password")
+
+	client.AssertDatabaseHas("users", db.Values{"id": squatter.ID, "password": nil})
+}
+
 func TestABlockedOrRemovedEmployeesCodeLetsNobodyIn(t *testing.T) {
 	client := tests.New(t)
 	ana := client.Create(factories.User)

@@ -41,8 +41,12 @@ func TestAdministratorsConfirmEveryLogin(t *testing.T) {
 	admin, _ := tests.Member(t, client, ws, models.RoleAdmin)
 	root := client.Create(factories.User.State(factories.Superadmin))
 	member, _ := tests.Member(t, client, ws, models.RoleMember)
+	lead, _ := tests.Member(t, client, ws, models.RoleMember)
+	client.ActingAs(&owner).PostJSON("/w/atlas/admin/groups", map[string]any{
+		"name": "Coordenação", "profile": "admin", "user_ids": []int64{lead.ID},
+	}).AssertValid()
 
-	for _, user := range []*models.User{&owner, &admin, &root} {
+	for _, user := range []*models.User{&owner, &admin, &root, &lead} {
 		browser := client.NewBrowser()
 		tests.LogIn(t, browser, emails, user)
 		browser.WithoutRedirects().Post("/logout", nil)
@@ -198,7 +202,7 @@ func TestAnAccessCodeAloneDoesntReplaceTheMethodsOfAnAccountWithoutEmail(t *test
 		}
 		browser := client.NewBrowser().WithoutRedirects()
 		if i == 0 {
-			if err := model.Update(client.Context(), &user, db.Values{"password": *ana.Password}); err != nil {
+			if err := model.Update(client.Context(), &user, db.Values{"password": *ana.Password, "email_verified_at": date.Now(client.Context())}); err != nil {
 				t.Fatal(err)
 			}
 			browser.Post("/login/code", url.Values{"code": {code}}).AssertRedirect("/verify").AssertGuest()

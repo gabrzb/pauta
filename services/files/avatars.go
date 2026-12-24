@@ -6,9 +6,7 @@ import (
 	"crypto/rand"
 	"fmt"
 	"image"
-	_ "image/gif"
 	"image/jpeg"
-	_ "image/png"
 	"time"
 
 	"go.laravel.com/db"
@@ -57,7 +55,7 @@ func (j ResizeAvatar) Handle(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	img, _, err := image.Decode(bytes.NewReader(raw))
+	img, err := picture.Decode(bytes.NewReader(raw))
 	if err != nil {
 		return storage.Delete(ctx, j.Original)
 	}
