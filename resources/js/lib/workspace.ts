@@ -82,9 +82,7 @@ export function useWorkspace() {
         presence: 'online' as const,
         role: props.role,
     };
-    // The open conversation is being read: the sidebar was counted before the server marked it.
-    const open = url.match(/\/c\/(\d+)/)?.[1];
-    const convs = (props.conversations ?? []).map((c) => (c.id === open ? { ...c, unread: 0, mentions: 0 } : c));
+    const convs = props.conversations ?? [];
     const others = props.otherChannels ?? [];
     const all = [...convs, ...others];
 

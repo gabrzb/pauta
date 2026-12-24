@@ -135,8 +135,9 @@ func TestAnIndividualAdminIsNeverDemotedByAGroup(t *testing.T) {
 func TestMovingPeopleBetweenGroups(t *testing.T) {
 	tm := newTeam(t)
 	rafa, _ := tests.Member(t, tm.client, tm.ws, models.RoleMessagesOnly)
-	from := tm.create(t, "Turno A", models.RoleMessagesOnly, []int64{rafa.ID}, tm.rota.ID)
-	to := tm.create(t, "Turno B", models.RoleMessagesOnly, []int64{tm.owner.ID}, tm.frota.ID)
+	both := tests.Channel(t, tm.client, tm.ws, "todos-os-turnos", false, &tm.owner)
+	from := tm.create(t, "Turno A", models.RoleMessagesOnly, []int64{rafa.ID}, tm.rota.ID, both.ID)
+	to := tm.create(t, "Turno B", models.RoleMessagesOnly, []int64{tm.owner.ID}, tm.frota.ID, both.ID)
 
 	tm.client.ActingAs(&tm.owner).From(tm.path(from, "")).
 		PostJSON(tm.path(from, "/moves"), map[string]any{"user_ids": []int64{rafa.ID}, "to": to.ID}).AssertOK()
@@ -145,6 +146,9 @@ func TestMovingPeopleBetweenGroups(t *testing.T) {
 	tm.client.AssertDatabaseHas("group_members", db.Values{"group_id": to.ID, "user_id": rafa.ID})
 	if tm.inChannel(t, rafa, tm.rota) || !tm.inChannel(t, rafa, tm.frota) {
 		t.Error("rafa should have moved from #rotas to #avisos-frota")
+	}
+	if !tm.inChannel(t, rafa, both) {
+		t.Error("the new group should keep rafa in #todos-os-turnos")
 	}
 }
 
