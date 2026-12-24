@@ -142,7 +142,7 @@ func Delete(ctx context.Context, actor *models.Actor, id int64) (*models.Group, 
 	}
 
 	return group, db.Transaction(ctx, func(ctx context.Context) error {
-		if _, err := model.Query[models.Group]().WhereEq("id", group.ID).Delete(ctx); err != nil {
+		if n, err := model.Query[models.Group]().WhereEq("id", group.ID).Delete(ctx); err != nil || n == 0 {
 			return err
 		}
 

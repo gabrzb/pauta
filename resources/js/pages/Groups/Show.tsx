@@ -57,6 +57,7 @@ export default function GroupDetail({ group: g, groups, people }: Props) {
     const [notify, setNotify] = useState(true);
     const [q, setQ] = useState('');
     const [body, setBody] = useState('');
+    const [key, setKey] = useState('');
     const [adding, setAdding] = useState<string[]>([]);
     const path = `/w/${ws}/admin/groups/${g.id}`;
     const byId = new Map(people.map((p) => [String(p.user_id), p]));
@@ -158,7 +159,10 @@ export default function GroupDetail({ group: g, groups, people }: Props) {
                                     </DropdownMenuContent>
                                 </DropdownMenu>
                             )}
-                            <button onClick={() => (setBody(''), setOpen('mensagem'))} className={toolbarButton}>
+                            <button
+                                onClick={() => (setBody(''), setKey(crypto.randomUUID()), setOpen('mensagem'))}
+                                className={toolbarButton}
+                            >
                                 <Send className="size-3.5" />
                                 Enviar mensagem
                             </button>
@@ -371,7 +375,7 @@ export default function GroupDetail({ group: g, groups, people }: Props) {
                             onClick={() =>
                                 router.post(
                                     `${path}/messages`,
-                                    { user_ids: ids, body },
+                                    { user_ids: ids, body, key },
                                     { preserveScroll: true, onSuccess: done },
                                 )
                             }

@@ -76,8 +76,9 @@ func RoleCounts(ctx context.Context, actor *models.Actor) (map[models.Role]int, 
 	return counts, nil
 }
 
+// Find locks the member, so two changes to them take turns.
 func Find(ctx context.Context, actor *models.Actor, id int64) (*models.WorkspaceMember, *models.User, error) {
-	member, err := models.ActiveMembers().WhereEq("workspace_id", actor.WorkspaceID).Find(ctx, id)
+	member, err := models.ActiveMembers().WhereEq("workspace_id", actor.WorkspaceID).LockForUpdate().Find(ctx, id)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -105,6 +106,9 @@ func ChangeRole(ctx context.Context, actor *models.Actor, id int64, role models.
 		}
 
 		from := member.Role
+		if from == role {
+			return user, nil
+		}
 		if err := model.Update(ctx, member, db.Values{"role": role}); err != nil {
 			return nil, err
 		}

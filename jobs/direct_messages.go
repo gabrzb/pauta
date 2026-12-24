@@ -2,7 +2,6 @@ package jobs
 
 import (
 	"context"
-	"crypto/rand"
 	"errors"
 	"fmt"
 	"time"
@@ -25,8 +24,8 @@ type DirectMessage struct {
 	Key         string
 }
 
-func SendDirectMessages(ctx context.Context, actor *models.Actor, userIDs []int64, body string) error {
-	key := rand.Text()
+// SendDirectMessages sends each person one message per key, however often it runs.
+func SendDirectMessages(ctx context.Context, actor *models.Actor, userIDs []int64, body, key string) error {
 	list := make([]DirectMessage, 0, len(userIDs))
 	for _, id := range userIDs {
 		if id != actor.UserID {

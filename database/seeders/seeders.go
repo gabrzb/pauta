@@ -263,12 +263,12 @@ func (w *world) messages() error {
 		}
 	}
 	for _, who := range []string{"carla", "tiago", "juliana", "pedro", "gabriel"} {
-		if err := messaging.React(w.ctx, w.actors[who], build.ID, "👍"); err != nil {
+		if err := messaging.React(w.ctx, w.actors[who], build.ID, "👍", true); err != nil {
 			return err
 		}
 	}
 	for _, who := range []string{"juliana", "marcos"} {
-		if err := messaging.React(w.ctx, w.actors[who], build.ID, "🚀"); err != nil {
+		if err := messaging.React(w.ctx, w.actors[who], build.ID, "🚀", true); err != nil {
 			return err
 		}
 	}
@@ -284,7 +284,7 @@ func (w *world) messages() error {
 		return err
 	}
 	for _, who := range []string{"carla", "tiago", "juliana"} {
-		if err := messaging.React(w.ctx, w.actors[who], revised.ID, "✅"); err != nil {
+		if err := messaging.React(w.ctx, w.actors[who], revised.ID, "✅", true); err != nil {
 			return err
 		}
 	}

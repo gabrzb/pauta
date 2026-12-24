@@ -195,6 +195,9 @@ func Block(ctx context.Context, actor *models.Actor, id int64) (*models.User, er
 		if err != nil {
 			return nil, err
 		}
+		if member.AccessState == models.AccessBlocked {
+			return user, nil
+		}
 		if err := model.Update(ctx, member, db.Values{"access_state": models.AccessBlocked, "blocked_at": date.Now(ctx)}); err != nil {
 			return nil, err
 		}
@@ -217,6 +220,9 @@ func Unblock(ctx context.Context, actor *models.Actor, id int64) (*models.User, 
 		member, user, err := findEmployee(ctx, actor, id)
 		if err != nil {
 			return nil, err
+		}
+		if member.AccessState != models.AccessBlocked {
+			return user, nil
 		}
 		state := models.AccessActive
 		if member.LastSeenAt == nil {

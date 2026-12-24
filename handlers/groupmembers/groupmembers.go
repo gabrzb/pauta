@@ -1,6 +1,7 @@
 package groupmembers
 
 import (
+	"crypto/rand"
 	"errors"
 	"fmt"
 
@@ -66,7 +67,7 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if form.Notify && len(members) > 0 {
-		err := jobs.SendDirectMessages(r, actor, members, fmt.Sprintf("Você saiu do grupo %s.", group.Name))
+		err := jobs.SendDirectMessages(r, actor, members, fmt.Sprintf("Você saiu do grupo %s.", group.Name), rand.Text())
 		if err != nil {
 			return web.Fail(err)
 		}

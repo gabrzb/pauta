@@ -250,7 +250,10 @@ export function serverActions(ws: string, me: string, messages: Message[], saved
             saved.includes(id)
                 ? router.delete(`${message(id)}/save`, quiet)
                 : router.post(`${message(id)}/save`, {}, quiet),
-        react: (id, emoji) => router.post(`${message(id)}/reactions`, { emoji }, quiet),
+        react: (id, emoji) =>
+            messages.find((m) => m.id === id)?.reactions.some((r) => r.emoji === emoji && r.users.includes(me))
+                ? router.delete(`${message(id)}/reactions`, { ...quiet, data: { emoji } })
+                : router.post(`${message(id)}/reactions`, { emoji }, quiet),
         setDraft: (key, text) => {
             const parent = key.startsWith('thread:') ? key.slice('thread:'.length) : null;
             const convId = parent ? messages.find((m) => m.id === parent)?.convId : key;

@@ -50,9 +50,12 @@ func TestTheAdminChangesARole(t *testing.T) {
 	ws := tests.Workspace(t, client, &owner, "Atlas")
 	bruno, member := tests.Member(t, client, ws, models.RoleMember)
 
-	client.ActingAs(&owner).From("/w/atlas/admin").Patch(memberPath(member), url.Values{"role": {"messages_only"}}).
-		AssertOK().AssertFlash("toast", bruno.Name+" agora é só mensagens")
+	for range 2 {
+		client.ActingAs(&owner).From("/w/atlas/admin").Patch(memberPath(member), url.Values{"role": {"messages_only"}}).
+			AssertOK().AssertFlash("toast", bruno.Name+" agora é só mensagens")
+	}
 
+	client.AssertDatabaseCount("audit_log", 1)
 	client.AssertDatabaseHas("workspace_members", db.Values{"id": member.ID, "role": "messages_only"})
 	client.AssertDatabaseHas("audit_log", db.Values{"actor_id": owner.ID, "action": "role.changed", "target_id": member.ID})
 	client.ActingAs(&bruno).Get("/w/atlas/activity").AssertProp("role", models.RoleMessagesOnly).AssertProp("can.directory", false)
