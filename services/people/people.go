@@ -49,6 +49,9 @@ func List(ctx context.Context, actor *models.Actor) ([]Member, error) {
 		WhereNull("workspace_members.removed_at").
 		Select("workspace_members.id", "workspace_members.user_id", "users.name", "users.email",
 			"workspace_members.role", "workspace_members.title", "workspace_members.last_seen_at").
+		SelectRaw(`(select count(*) from messages join conversations on conversations.id = messages.conversation_id
+			where messages.user_id = workspace_members.user_id and messages.deleted_at is null
+			and conversations.workspace_id = workspace_members.workspace_id) as messages`).
 		OrderBy("users.name").
 		Get[Member](ctx)
 }

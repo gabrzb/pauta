@@ -294,8 +294,8 @@ export default function GroupDetail({ group: g, groups, people }: Props) {
                 <div className="flex-1 max-md:basis-60">
                     <p className="font-bold">Excluir grupo</p>
                     <p className="text-xs text-muted-foreground">
-                        As {g.members.length} pessoas continuam no workspace e nos canais, mas perdem o perfil do grupo
-                        e voltam para “sem grupo”.
+                        As pessoas do grupo continuam no workspace e nos canais, mas perdem o perfil do grupo e voltam
+                        para “sem grupo”.
                     </p>
                 </div>
                 <Button variant="destructive" onClick={() => setOpen('excluir')}>
@@ -314,7 +314,7 @@ export default function GroupDetail({ group: g, groups, people }: Props) {
                         </AlertDialogTitle>
                         <AlertDialogDescription>
                             {open === 'excluir'
-                                ? `@${g.handle} deixa de funcionar. As ${g.members.length} pessoas continuam no workspace, sem grupo.`
+                                ? `@${g.handle} deixa de funcionar. As pessoas do grupo continuam no workspace, sem grupo.`
                                 : `${names.join(', ')} ${picked.length === 1 ? 'sai' : 'saem'} dos canais do grupo${
                                       g.channels.length ? ` (${g.channels.map((c) => `#${c.name}`).join(', ')})` : ''
                                   }, a não ser que outro grupo as mantenha lá. Continuam no workspace.`}

@@ -266,8 +266,8 @@ export default function Members({ members, pendingInvites, inviteLink }: Props) 
                     <AlertDialogHeader>
                         <AlertDialogTitle>Remover {removing?.name} do workspace?</AlertDialogTitle>
                         <AlertDialogDescription>
-                            Perde acesso aos canais e às mensagens diretas. As {removing?.messages ?? 0} mensagens
-                            enviadas continuam visíveis com o nome. Para voltar, será preciso um novo convite.
+                            Perde acesso aos canais e às mensagens diretas. As mensagens enviadas continuam visíveis com
+                            o nome. Para voltar, será preciso um novo convite.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <div className="space-y-1.5">

@@ -27,6 +27,9 @@ func TestTheAdminListsTheMembers(t *testing.T) {
 	ws := tests.Workspace(t, client, &owner, "Atlas", "carla@atlas.com.br")
 	bruno, _ := tests.Member(t, client, ws, models.RoleGuest)
 	client.ActingAs(&bruno).Get("/w/atlas/activity").AssertOK()
+	tests.Message(t, client, tests.Channel(t, client, ws, "produto", false, &owner, &bruno), &bruno, nil)
+	elsewhere := tests.Workspace(t, client, &owner, "Feira")
+	tests.Message(t, client, tests.Channel(t, client, elsewhere, "caixa", false, &owner, &bruno), &bruno, nil)
 
 	res := client.ActingAs(&owner).Get("/w/atlas/admin").AssertOK().
 		AssertInertia("People/Members").
@@ -34,7 +37,8 @@ func TestTheAdminListsTheMembers(t *testing.T) {
 		AssertProp("members.0.name", "Ana Prado").
 		AssertProp("members.0.role", models.RoleOwner).
 		AssertProp("members.1.email", bruno.Email).
-		AssertProp("members.1.messages", 0)
+		AssertProp("members.0.messages", 0).
+		AssertProp("members.1.messages", 1)
 
 	if seen := res.Prop[*string]("members.1.last_seen_at"); seen == nil {
 		t.Error("the member's last access wasn't recorded")
