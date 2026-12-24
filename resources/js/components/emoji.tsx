@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { Popover } from '@base-ui/react/popover';
 import { Apple, Car, Clock, Flag, Hash, Lightbulb, PawPrint, Search, Smile, Trophy, Users } from 'lucide-react';
+import { BackCloses } from '@/lib/back';
 import { cn, isPhone } from '@/lib/utils';
 
 interface Emoji {
@@ -67,6 +68,7 @@ export function EmojiPicker({
             <Popover.Portal>
                 <Popover.Positioner side="top" align="end" sideOffset={6} collisionPadding={8} className="z-50">
                     <Popover.Popup className="w-[22rem] max-w-[calc(100vw-1rem)] rounded-xl border bg-popover text-popover-foreground shadow-lg outline-none">
+                        {isPhone() && <BackCloses />}
                         {open && (
                             <Grid
                                 onPick={(e) => {

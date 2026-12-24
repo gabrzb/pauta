@@ -7,7 +7,8 @@ import { RowsSkeleton } from '@/components/loading';
 import { Monogram } from '@/components/monogram';
 import { Button } from '@/components/ui/button';
 import { messagePath, useWorkspace } from '@/lib/workspace';
-import { cn } from '@/lib/utils';
+import { BackCloses } from '@/lib/back';
+import { cn, isPhone } from '@/lib/utils';
 import type { Note, WorkspaceProps } from '@/types';
 
 export const readMentions = (ws: string, notes: Note[]) =>
@@ -87,6 +88,7 @@ export function MentionsInbox() {
             <Popover.Portal>
                 <Popover.Positioner align="end" sideOffset={8} collisionPadding={16} className="z-50">
                     <Popover.Popup className="flex max-h-(--available-height) w-[420px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-xl outline-none">
+                        {isPhone() && <BackCloses />}
                         <div className="flex items-center gap-2 px-4 pt-3.5 pb-2.5">
                             <Popover.Title className="text-[15px] font-bold">Menções</Popover.Title>
                             {newMentions > 0 && (

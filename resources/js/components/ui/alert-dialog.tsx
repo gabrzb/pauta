@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { AlertDialog as AlertDialogPrimitive } from '@base-ui/react/alert-dialog';
+import { BackCloses } from '@/lib/back';
 import { cn } from '@/lib/utils';
 
 import { Button } from '@/components/ui/button';
@@ -32,6 +33,7 @@ function AlertDialogOverlay({ className, ...props }: AlertDialogPrimitive.Backdr
 function AlertDialogContent({
     className,
     size = 'default',
+    children,
     ...props
 }: AlertDialogPrimitive.Popup.Props & {
     size?: 'default' | 'sm';
@@ -47,7 +49,10 @@ function AlertDialogContent({
                     className,
                 )}
                 {...props}
-            />
+            >
+                <BackCloses />
+                {children}
+            </AlertDialogPrimitive.Popup>
         </AlertDialogPortal>
     );
 }

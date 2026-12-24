@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { Menu as MenuPrimitive } from '@base-ui/react/menu';
-import { cn } from '@/lib/utils';
+import { BackCloses } from '@/lib/back';
+import { cn, isPhone } from '@/lib/utils';
 import { ChevronRightIcon, CheckIcon } from 'lucide-react';
 
 function DropdownMenu({ ...props }: MenuPrimitive.Root.Props) {
@@ -21,6 +22,7 @@ function DropdownMenuContent({
     side = 'bottom',
     sideOffset = 4,
     className,
+    children,
     ...props
 }: MenuPrimitive.Popup.Props & Pick<MenuPrimitive.Positioner.Props, 'align' | 'alignOffset' | 'side' | 'sideOffset'>) {
     return (
@@ -39,7 +41,10 @@ function DropdownMenuContent({
                         className,
                     )}
                     {...props}
-                />
+                >
+                    {isPhone() && <BackCloses />}
+                    {children}
+                </MenuPrimitive.Popup>
             </MenuPrimitive.Positioner>
         </MenuPrimitive.Portal>
     );

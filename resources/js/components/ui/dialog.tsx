@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
+import { BackCloses } from '@/lib/back';
 import { cn } from '@/lib/utils';
 
 import { Button } from '@/components/ui/button';
@@ -55,6 +56,7 @@ function DialogContent({
                 )}
                 {...props}
             >
+                <BackCloses />
                 {children}
                 {showCloseButton && (
                     <DialogPrimitive.Close

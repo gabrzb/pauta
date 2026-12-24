@@ -129,6 +129,60 @@ test('on a phone, "Você" leads to the personal pages and logs out', async ({ pa
     await expect(page).toHaveURL(/\/login$/);
 });
 
+test('on a phone, going back closes the window on top and nothing else', async ({ page }) => {
+    await signUp(page, 'Davi Rocha', email('davi'));
+    await createWorkspace(page, 'Cais Sul');
+    await expect(page).toHaveURL(/\/w\/cais-sul\/c\/\d+$/);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/w/cais-sul/people');
+    await page.goto('/w/cais-sul');
+    const windows = page.locator('[role=dialog], [role=alertdialog], [role=menu]');
+
+    await page.getByRole('button', { name: 'Criar canal' }).click();
+    await expect(windows).toHaveCount(1);
+    await page.goBack();
+    await expect(windows).toHaveCount(0);
+    await expect(page).toHaveURL(/\/w\/cais-sul$/);
+
+    await page.getByRole('button', { name: 'Criar canal' }).click();
+    await page.getByLabel('Nome', { exact: true }).fill('avisos');
+    await page.getByRole('dialog').getByRole('button', { name: 'Criar', exact: true }).click();
+    await expect(page.getByPlaceholder('Mensagem em #avisos')).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/w\/cais-sul$/);
+    await expect(page.locator('#conteudo')).toBeHidden();
+
+    await page.getByRole('button', { name: 'Buscar' }).click();
+    await page.getByRole('dialog').locator('input').first().fill('geral');
+    await page.getByRole('listbox').getByRole('option', { name: /geral/ }).click();
+    await expect(page.getByPlaceholder('Mensagem em #geral')).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/w\/cais-sul$/);
+    await expect(page.locator('#conteudo')).toBeHidden();
+
+    await page.getByRole('link', { name: 'geral' }).click();
+    await page.getByPlaceholder('Mensagem em #geral').fill('Carga liberada');
+    await page.getByRole('button', { name: 'Enviar' }).click();
+    const sent = page.getByRole('article').last();
+    await expect(sent).toHaveAttribute('id', /^m-\d+$/);
+    await sent.click({ button: 'right' });
+    await page.getByRole('button', { name: 'Mais emojis' }).click();
+    await expect(windows).toHaveCount(2);
+    await page.goBack();
+    await expect(windows).toHaveCount(1);
+    await page.getByRole('button', { name: 'Excluir' }).click();
+    await expect(page.getByRole('alertdialog')).toBeVisible();
+    await expect(windows).toHaveCount(1);
+    await page.goBack();
+    await expect(windows).toHaveCount(0);
+    await expect(sent).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/w\/cais-sul$/);
+    await expect(page.locator('#conteudo')).toBeHidden();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/people$/);
+});
+
 test('the settings have their own side menu, which leads back to the workspace', async ({ page }) => {
     await signUp(page, 'Nara Lopes', email('nara'));
     await createWorkspace(page, 'Porto Leste');

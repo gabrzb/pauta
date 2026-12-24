@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import { router } from '@inertiajs/react';
+import '@/lib/back';
 import { isListPath } from '@/components/loading';
 import { isPhone } from '@/lib/utils';
 
@@ -9,21 +10,7 @@ const SLOP = 10;
 
 // Must register before Inertia's own popstate listener.
 let onBack: ((e: PopStateEvent) => void) | undefined;
-let onCover: (() => void) | undefined;
-addEventListener('popstate', (e) => {
-    if (!onCover) return onBack?.(e);
-    e.stopImmediatePropagation();
-    onCover();
-});
-
-export function useBackToClose(onClose: () => void) {
-    useEffect(() => {
-        history.pushState(history.state, '');
-        onCover = onClose;
-        return () => (onCover = undefined);
-    }, []);
-    return () => history.back();
-}
+addEventListener('popstate', (e) => onBack?.(e));
 
 export function useSlide(pathname: string, list: string, covered: boolean) {
     const page = useRef<HTMLElement>(null);
