@@ -16,6 +16,7 @@ const standalone = (name: string) =>
     name === 'Workspaces/Join' ||
     name === 'Workspaces/None' ||
     name === 'Workspaces/Invite' ||
+    name === 'Setup' ||
     name === 'Error';
 
 const admin = (name: string) =>
@@ -31,17 +32,24 @@ router.on('flash', (event) => {
 });
 
 if (import.meta.env.VITE_REVERB_APP_KEY) {
-    configureEcho({ broadcaster: 'reverb', namespace: false });
+    configureEcho({
+        broadcaster: 'reverb',
+        namespace: false,
+        // One image serves every install, so without a host in the build the page's own is used.
+        wsHost: import.meta.env.VITE_REVERB_HOST ?? location.hostname,
+    });
     socketId.resolveUsing(() => echo().socketId());
 }
 
 const html = document.documentElement;
 const dark = matchMedia('(prefers-color-scheme: dark)');
-const applyTheme = () =>
-    html.classList.toggle(
+const applyTheme = () => {
+    const on = html.classList.toggle(
         'dark',
         html.dataset.theme === 'escuro' || (html.dataset.theme === 'sistema' && dark.matches),
     );
+    document.querySelector('[name=theme-color]')?.setAttribute('content', on ? '#1c1917' : '#fafaf9');
+};
 dark.addEventListener('change', applyTheme);
 router.on('success', (event) => {
     const prefs = (event.detail.page.props as { prefs?: Prefs }).prefs;

@@ -104,6 +104,15 @@ func TestUploadsAnnouncedTooLargeOrOfAForbiddenTypeAreRefused(t *testing.T) {
 	r.client.AssertDatabaseCount("attachments", 0)
 }
 
+// Without the type in the signature, the browser could store HTML where the app announced a text.
+func TestTheUploadIsSignedForTheAnnouncedType(t *testing.T) {
+	r := newRoom(t)
+
+	r.client.ActingAs(&r.carla).PostJSON("/w/atlas/uploads", map[string]any{
+		"conversation_id": r.conv.ID, "name": "nota.txt", "size": 10, "mime": "text/plain; charset=utf-7",
+	}).AssertOK().AssertJSONPath("headers.Content-Type.0", "text/plain")
+}
+
 func TestUploadsStopAtTheLimitsOfThePlatform(t *testing.T) {
 	r := newRoom(t)
 	ask := func(size int) *webtest.Response {

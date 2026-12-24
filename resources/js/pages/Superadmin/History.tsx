@@ -54,7 +54,7 @@ export default function History({ lines, filters, workspaces, actions }: Props) 
                     value={filters.action}
                     onChange={(action) => filter({ action })}
                 />
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-2 max-md:w-full">
                     {' '}
                     <DateFilter label="De" value={filters.since} onChange={(since) => filter({ since })} />
                     <DateFilter label="Até" value={filters.until} onChange={(until) => filter({ until })} />
@@ -62,7 +62,7 @@ export default function History({ lines, filters, workspaces, actions }: Props) 
                 <ExportButton path="/superadmin/history/export" filters={filters} />
             </div>
             <div className="relative overflow-x-auto rounded-lg border bg-card">
-                <table className="w-full min-w-[720px] text-left">
+                <table className="stack-table w-full text-left md:min-w-[720px]">
                     <thead className="bg-muted text-xs text-muted-foreground">
                         <tr>
                             <th className="px-4 py-2 font-semibold">Quando</th>
@@ -81,7 +81,9 @@ export default function History({ lines, filters, workspaces, actions }: Props) 
                                     <span className="mr-2 font-semibold">{l.actor}</span>
                                     {l.superadmin && <Badge variant="outline">Superadmin</Badge>}
                                 </td>
-                                <td className="px-4 break-words">{l.description}</td>
+                                <td data-cell="main" className="px-4 break-words">
+                                    {l.description}
+                                </td>
                                 <td className="px-4">{l.workspace || 'Plataforma'}</td>
                             </tr>
                         ))}

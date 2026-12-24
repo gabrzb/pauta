@@ -54,9 +54,13 @@ func (e *TooLargeError) Error() string {
 }
 
 func Kind(mime string) string {
+	return kinds[baseType(mime)]
+}
+
+func baseType(mime string) string {
 	mime, _, _ = strings.Cut(mime, ";")
 
-	return kinds[strings.TrimSpace(mime)]
+	return strings.TrimSpace(mime)
 }
 
 type Upload struct {
@@ -75,6 +79,7 @@ func Start(ctx context.Context, actor *models.Actor, convID int64, name string, 
 	if conv.ArchivedAt != nil {
 		return nil, conversations.ErrArchived
 	}
+	mime = baseType(mime)
 	if Kind(mime) == "" {
 		return nil, ErrForbidden
 	}
@@ -103,7 +108,7 @@ func Start(ctx context.Context, actor *models.Actor, convID int64, name string, 
 	if err != nil {
 		return nil, err
 	}
-	signed, err := storage.TemporaryUploadURL(ctx, a.DiskPath, 10*time.Minute)
+	signed, err := storage.TemporaryUploadURLWithType(ctx, a.DiskPath, 10*time.Minute, mime)
 	if err != nil {
 		return nil, err
 	}

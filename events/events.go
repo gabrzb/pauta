@@ -54,9 +54,10 @@ func (e AccessRevoked) BroadcastOn() []broadcast.Channel {
 	return []broadcast.Channel{broadcast.Private(fmt.Sprintf("users.%d", e.UserID))}
 }
 
+// MemberChanged leaves UserID out when several people changed at once.
 type MemberChanged struct {
 	Workspace string `json:"-"`
-	UserID    int64  `json:"userId,string"`
+	UserID    int64  `json:"userId,string,omitempty"`
 }
 
 func (e MemberChanged) BroadcastOn() []broadcast.Channel {

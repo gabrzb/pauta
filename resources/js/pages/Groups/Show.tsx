@@ -46,7 +46,7 @@ interface Props {
 type Open = 'remover' | 'excluir' | 'mensagem' | 'adicionar' | null;
 
 const toolbarButton =
-    'flex h-7 items-center gap-1.5 rounded-md border border-background/30 px-2.5 text-xs font-semibold hover:bg-background/10';
+    'flex h-7 max-md:h-10 items-center gap-1.5 rounded-md border border-background/30 px-2.5 text-xs font-semibold hover:bg-background/10';
 
 export default function GroupDetail({ group: g, groups, people }: Props) {
     const { ws } = useWorkspace();
@@ -73,7 +73,7 @@ export default function GroupDetail({ group: g, groups, people }: Props) {
             <Trail ws={ws}>{g.name}</Trail>
             <div className="flex flex-wrap items-center gap-3.5">
                 <GroupIcon g={g} size={48} />
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 max-md:basis-[calc(100%-62px)]">
                     <h2 className="flex flex-wrap items-center gap-2.5 text-xl font-bold">
                         {g.name}
                         <ProfileBadge profile={g.profile} />
@@ -106,7 +106,7 @@ export default function GroupDetail({ group: g, groups, people }: Props) {
                         aria-selected={tab === k}
                         onClick={() => setTab(k)}
                         className={cn(
-                            '-mb-px border-b-2 px-0.5 pb-2.5 outline-none focus-visible:text-primary',
+                            '-mb-px border-b-2 md:px-0.5 pb-2.5 max-md:pt-2 outline-none focus-visible:text-primary',
                             tab === k
                                 ? 'border-primary font-bold'
                                 : 'border-transparent text-muted-foreground hover:text-foreground',
@@ -163,15 +163,15 @@ export default function GroupDetail({ group: g, groups, people }: Props) {
                             </button>
                             <button
                                 onClick={() => setOpen('remover')}
-                                className="flex h-7 items-center gap-1.5 rounded-md border border-[#FDA4AF] px-2.5 text-xs font-semibold text-[#FDA4AF] hover:bg-[#FDA4AF]/10 dark:border-destructive dark:text-destructive"
+                                className="flex h-7 max-md:h-10 items-center gap-1.5 rounded-md border border-[#FDA4AF] px-2.5 text-xs font-semibold text-[#FDA4AF] hover:bg-[#FDA4AF]/10 dark:border-destructive dark:text-destructive"
                             >
                                 <UserMinus className="size-3.5" />
                                 Remover do grupo
                             </button>
                         </div>
                     ) : (
-                        <div className="relative max-w-xs">
-                            <Search className="absolute top-2 left-2.5 size-4 text-muted-foreground" />
+                        <div className="relative max-w-xs max-md:max-w-none">
+                            <Search className="absolute top-1/2 left-2.5 -translate-y-1/2 size-4 text-muted-foreground" />
                             <Input
                                 aria-label="Buscar no grupo"
                                 placeholder="Buscar no grupo"
@@ -182,7 +182,7 @@ export default function GroupDetail({ group: g, groups, people }: Props) {
                         </div>
                     )}
                     <div className="overflow-x-auto rounded-lg border bg-card">
-                        <table className="w-full min-w-[640px] text-left">
+                        <table className="stack-table w-full text-left md:min-w-[640px]">
                             <thead className="bg-muted text-xs text-muted-foreground">
                                 <tr>
                                     <th className="w-10 px-4 py-2">
@@ -217,7 +217,7 @@ export default function GroupDetail({ group: g, groups, people }: Props) {
                                                     }
                                                 />
                                             </td>
-                                            <td>
+                                            <td data-cell="main">
                                                 <span className="flex items-center gap-2.5">
                                                     <Avatar user={asUser(p)} size={30} />
                                                     <span className="font-semibold">{p.name}</span>
@@ -225,6 +225,7 @@ export default function GroupDetail({ group: g, groups, people }: Props) {
                                             </td>
                                             <td className="text-muted-foreground">{ROLE_LABELS[p.role]}</td>
                                             <td
+                                                data-label="Último acesso"
                                                 className={
                                                     p.last_seen_at ? 'text-muted-foreground' : 'text-destructive'
                                                 }
@@ -289,7 +290,7 @@ export default function GroupDetail({ group: g, groups, people }: Props) {
             )}
 
             <div className="flex flex-wrap items-center gap-3 rounded-lg border px-4 py-3.5">
-                <div className="flex-1">
+                <div className="flex-1 max-md:basis-60">
                     <p className="font-bold">Excluir grupo</p>
                     <p className="text-xs text-muted-foreground">
                         As {g.members.length} pessoas continuam no workspace e nos canais, mas perdem o perfil do grupo

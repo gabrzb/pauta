@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { router } from '@inertiajs/react';
 import { Hash } from 'lucide-react';
 import { EmptyState } from '@/components/chat';
+import { isPhone } from '@/lib/utils';
 import { lastConversation, useWorkspace } from '@/lib/workspace';
 
 export default function Home() {
@@ -11,7 +12,7 @@ export default function Home() {
     const last = lastConversation.get(ws);
     const id = (convs.find((c) => c.id === last) ?? convs[0])?.id;
     useEffect(() => {
-        if (id && matchMedia('(min-width: 48rem)').matches) router.visit(`/w/${ws}/c/${id}`, { replace: true });
+        if (id && !isPhone()) router.visit(`/w/${ws}/c/${id}`, { replace: true });
     }, [ws, id]);
     return id ? null : (
         <EmptyState icon={Hash} title="Nenhuma conversa ainda">

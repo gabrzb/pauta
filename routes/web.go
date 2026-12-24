@@ -59,6 +59,9 @@ import (
 	"app/handlers/search"
 	"app/handlers/securitysettings"
 	"app/handlers/sessions"
+	"app/handlers/setup"
+	"app/handlers/setupcodes"
+	"app/handlers/setupkeys"
 	"app/handlers/sociallogin"
 	"app/handlers/threads"
 	"app/handlers/uploads"
@@ -98,6 +101,18 @@ func Web(route *routing.Router, cfg *config.Config) {
 	route.Post("/reset-password", passwords.Update)
 	route.Get("/invite/{code}", invites.Show).WithHead(head.Head{Title: "Convite"}).
 		Middleware(middleware.ThrottlePerMinute(30).WithBucket("invite"))
+
+	route.Prefix("/setup").Middleware(middleware.ThrottlePerMinute(60).WithBucket("setup"), security.Setup{}).Group(func(route *routing.Router) {
+		route.Get("/", setup.Show).WithHead(head.Head{Title: "Instalação"})
+		route.Post("/", setup.Store)
+
+		route.Middleware(auth.Authenticate{}, security.RequireSuperadmin{}).Group(func(route *routing.Router) {
+			route.Put("/", setup.Update)
+			route.Post("/code", setupcodes.Store)
+			route.Put("/code", setupcodes.Update)
+			route.Post("/key", setupkeys.Store)
+		})
+	})
 
 	route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
 		route.Post("/logout", sessions.Destroy)

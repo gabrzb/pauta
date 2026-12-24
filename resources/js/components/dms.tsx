@@ -60,7 +60,7 @@ export function DmList() {
 
     return (
         <>
-            <header className="flex h-13 shrink-0 items-center justify-between border-b border-sidebar-border px-3.5">
+            <header className="flex h-13 shrink-0 items-center justify-between border-b border-sidebar-border px-3.5 max-md:h-14 max-md:px-4">
                 <h2 className="text-[0.95rem] font-bold">Mensagens diretas</h2>
                 <NewMessage
                     trigger={
@@ -70,7 +70,7 @@ export function DmList() {
                     <SquarePen />
                 </NewMessage>
             </header>
-            <div className="space-y-2.5 px-2 py-2.5">
+            <div className="space-y-2.5 px-2 py-2.5 max-md:px-4 max-md:py-3">
                 <label className="flex h-8 items-center gap-2 rounded-md border bg-card px-2.5 focus-within:ring-2 focus-within:ring-ring max-md:h-11">
                     <Search className="size-3.5 shrink-0 text-muted-foreground" />
                     <input
@@ -79,7 +79,7 @@ export function DmList() {
                         onChange={(e) => setQ(e.target.value)}
                         aria-label="Buscar pessoas e mensagens"
                         placeholder="Buscar pessoas e mensagens"
-                        className="min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-muted-foreground"
+                        className="min-w-0 flex-1 bg-transparent text-base outline-none md:text-[13px] placeholder:text-muted-foreground"
                     />
                 </label>
                 {!term && (
@@ -109,12 +109,15 @@ export function DmList() {
                     </div>
                 )}
             </div>
-            <nav aria-label="Mensagens diretas" className="min-h-0 flex-1 space-y-1.5 overflow-y-auto px-2 pt-0.5 pb-2">
+            <nav
+                aria-label="Mensagens diretas"
+                className="min-h-0 flex-1 space-y-1.5 overflow-y-auto px-2 pt-0.5 pb-2 max-md:px-[7px]"
+            >
                 {groups.map(({ w, people, list }) => {
                     const unread = sum(list, 'unread');
                     return (
                         <section key={w.id} aria-label={w.name}>
-                            <h3 className="flex items-center gap-2 px-1.5 pt-2.5 pb-1.5 text-xs font-bold">
+                            <h3 className="flex items-center gap-2 px-1.5 max-md:px-[9px] pt-2.5 pb-1.5 text-xs font-bold">
                                 <Monogram ws={w.id} />
                                 <span className="min-w-0 flex-1 truncate">{w.name}</span>
                                 {unread > 0 && (
@@ -190,7 +193,7 @@ export function DmList() {
                                                         </span>
                                                         {!!c.unread && (
                                                             <span
-                                                                aria-label={`${c.unread} não lidas`}
+                                                                aria-label={`${c.unread} ${c.unread === 1 ? 'não lida' : 'não lidas'}`}
                                                                 className="rounded-full bg-primary px-1.5 text-[11px] leading-[18px] font-bold text-primary-foreground"
                                                             >
                                                                 {c.unread}

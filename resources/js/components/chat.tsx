@@ -1,9 +1,10 @@
-import { Fragment, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Link, usePage } from '@inertiajs/react';
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
 import { toast } from 'sonner';
 import { AnimatePresence, motion } from 'motion/react';
 import {
+    ArrowLeft,
     Bold,
     Bookmark,
     BookmarkCheck,
@@ -39,16 +40,19 @@ import {
     AtSign,
     CircleAlert,
     Clock,
+    Copy,
     X,
 } from 'lucide-react';
 import { messagePath, usePanel, useWorkspace, useWorkspaceActions } from '@/lib/workspace';
-import { EmojiPicker } from '@/components/emoji';
+import { EmojiPicker, recent } from '@/components/emoji';
 import { whisperTyping } from '@/lib/realtime';
-import { usePlatform } from '@/lib/platform';
+import { BackCloses } from '@/lib/back';
+import { inApp, inPhoneApp, newTab, usePlatform } from '@/lib/platform';
 import { formatSize, upload } from '@/lib/uploads';
 import type { Attachment, Message, User } from '@/types';
-import { cn } from '@/lib/utils';
+import { cn, isPhone } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
+import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import {
     DropdownMenu,
@@ -143,26 +147,40 @@ export const useReplying = () =>
 
 export function Quote({ q, onClose }: { q: NonNullable<Message['replyTo']>; onClose?: () => void }) {
     const s = useWorkspace();
-    const who = s.user(q.userId).name;
+    const who = s.user(q.userId);
     return (
-        <div className="mb-1 flex max-w-xl items-start gap-2 rounded-md border-l-[3px] border-primary bg-muted/70 px-2.5 py-1.5 text-[0.8rem]">
-            <button
-                className="min-w-0 flex-1 text-left outline-none focus-visible:underline"
-                onClick={() =>
-                    document.getElementById(`m-${q.id}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
-                }
-            >
-                <span className="font-semibold">{onClose ? `Respondendo a ${who}` : who}</span>
-                <span className="line-clamp-2 text-muted-foreground">
-                    {q.text ? q.text.replace(/[`*_~]/g, '') : 'Mensagem apagada'}
-                </span>
-            </button>
-            {onClose && (
-                <button aria-label="Cancelar resposta" onClick={onClose} className="rounded p-0.5 hover:bg-accent">
-                    <X className="size-3.5" />
-                </button>
+        <fieldset
+            className={cn(
+                'relative mt-1 mb-2 max-w-xl min-w-0 border border-foreground/30 px-3.5 pt-1 pb-3 text-[0.9375rem] leading-normal hover:border-foreground/60',
+                !onClose && 'w-fit min-w-[min(20rem,100%)]',
             )}
-        </div>
+        >
+            <legend className="-ml-1.5 flex max-w-full items-center gap-1.5 px-1.5 text-sm leading-5 font-semibold">
+                <Avatar user={who} size={20} className="rounded-sm text-[8px]!" />
+                <span className="truncate">{onClose ? `Respondendo a ${who.name}` : who.name}</span>
+            </legend>
+            <div className="flex items-start gap-2">
+                <button
+                    className="min-w-0 flex-1 text-left outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring"
+                    onClick={() =>
+                        document.getElementById(`m-${q.id}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+                    }
+                >
+                    <span className="line-clamp-3 text-muted-foreground">
+                        {q.text ? q.text.replace(/[`*_~]/g, '') : 'Mensagem apagada'}
+                    </span>
+                </button>
+                {onClose && (
+                    <button
+                        aria-label="Cancelar resposta"
+                        onClick={onClose}
+                        className="relative z-10 p-0.5 hover:bg-accent max-md:-my-2 max-md:-mr-1.5 max-md:p-3"
+                    >
+                        <X className="size-3.5" />
+                    </button>
+                )}
+            </div>
+        </fieldset>
     );
 }
 
@@ -220,8 +238,7 @@ function inline(text: string, users: User[], meName: string, handles: string[]):
                 <a
                     key={i}
                     href={p}
-                    target="_blank"
-                    rel="noreferrer"
+                    {...newTab}
                     className="text-primary underline underline-offset-2 hover:no-underline"
                 >
                     {p.replace(/^https?:\/\//, '')}
@@ -263,14 +280,16 @@ function linkedIn(m: Message) {
 }
 
 export const fileIcon = { pdf: FileText, imagem: Image, planilha: FileSpreadsheet, texto: FileText };
-function ImageViewer({ a, m, onClose }: { a: Attachment; m: Message; onClose: () => void }) {
+type Sent = Pick<Message, 'userId' | 'convId' | 'ts'>;
+
+export function ImageViewer({ a, by, m, onClose }: { a: Attachment; by: Sent; m?: Message; onClose: () => void }) {
     const s = useWorkspace();
     const [zoom, setZoom] = useState(1);
-    const author = s.user(m.userId);
-    const conv = s.conv(m.convId);
+    const author = s.user(by.userId);
+    const conv = s.conv(by.convId);
     const where = conv ? (conv.kind === 'canal' ? `#${conv.name}` : conv.name) : '';
     const src = `/w/${s.ws}/files/${a.id}`;
-    const share = () => {
+    const share = (m: Message) => {
         const url = `${location.origin}${messagePath(s.ws, m)}`;
         if (navigator.share) navigator.share({ title: a.name, url }).catch(() => {});
         else void navigator.clipboard?.writeText(url).then(() => toast('Link copiado'));
@@ -282,6 +301,7 @@ function ImageViewer({ a, m, onClose }: { a: Attachment; m: Message; onClose: ()
             <DialogPrimitive.Portal>
                 <DialogPrimitive.Backdrop className="fixed inset-0 z-50 bg-stone-950/90" />
                 <DialogPrimitive.Popup className="fixed inset-0 z-50 flex flex-col text-white outline-none">
+                    <BackCloses />
                     <DialogPrimitive.Title className="sr-only">{a.name}</DialogPrimitive.Title>
                     <header className="flex items-center gap-3 p-4">
                         <DialogPrimitive.Close
@@ -295,7 +315,7 @@ function ImageViewer({ a, m, onClose }: { a: Attachment; m: Message; onClose: ()
                             <p className="truncate font-bold">{author.name}</p>
                             <p className="truncate text-xs text-white/70">
                                 <span className="hidden md:inline">em </span>
-                                {where} · {when(m.ts)}
+                                {where} · {when(by.ts)}
                                 <span className="hidden md:inline">
                                     {' '}
                                     · {a.name} · {formatSize(a.size)}
@@ -317,20 +337,29 @@ function ImageViewer({ a, m, onClose }: { a: Attachment; m: Message; onClose: ()
                             >
                                 <ZoomIn className="size-5" />
                             </button>
-                            {!m.parentId && (
+                            {m && !m.parentId && (
                                 <button className={tool} onClick={() => (onClose(), setReplying(m))}>
                                     <Reply className="size-4" />
                                     Responder
                                 </button>
                             )}
-                            <button className={tool} onClick={share}>
-                                <Share className="size-4" />
-                                Compartilhar
-                            </button>
+                            {inPhoneApp() ? (
+                                <a href={`${src}#share`} {...newTab} className={tool}>
+                                    <Share className="size-4" />
+                                    Compartilhar
+                                </a>
+                            ) : (
+                                m && (
+                                    <button className={tool} onClick={() => share(m)}>
+                                        <Share className="size-4" />
+                                        Compartilhar
+                                    </button>
+                                )
+                            )}
                         </div>
                         <a
                             href={src}
-                            download={a.name}
+                            download={inApp() ? undefined : a.name}
                             className={cn(tool, 'max-md:w-10 max-md:justify-center max-md:px-0')}
                         >
                             <Download className="size-4" />
@@ -357,16 +386,25 @@ function ImageViewer({ a, m, onClose }: { a: Attachment; m: Message; onClose: ()
                     <footer className="flex flex-col items-center gap-3 p-4 text-sm text-white/80">
                         1 de 1 · {Math.round(zoom * 100)}%
                         <div className="flex gap-3 md:hidden">
-                            {!m.parentId && (
+                            {m && !m.parentId && (
                                 <button className={tool} onClick={() => (onClose(), setReplying(m))}>
                                     <Reply className="size-4" />
                                     Responder
                                 </button>
                             )}
-                            <button className={tool} onClick={share}>
-                                <Share className="size-4" />
-                                Compartilhar
-                            </button>
+                            {inPhoneApp() ? (
+                                <a href={`${src}#share`} {...newTab} className={tool}>
+                                    <Share className="size-4" />
+                                    Compartilhar
+                                </a>
+                            ) : (
+                                m && (
+                                    <button className={tool} onClick={() => share(m)}>
+                                        <Share className="size-4" />
+                                        Compartilhar
+                                    </button>
+                                )
+                            )}
                         </div>
                     </footer>
                 </DialogPrimitive.Popup>
@@ -375,7 +413,7 @@ function ImageViewer({ a, m, onClose }: { a: Attachment; m: Message; onClose: ()
     );
 }
 
-export function AttachmentCard({ a, sending, m }: { a: Attachment; sending?: boolean; m?: Message }) {
+export function AttachmentCard({ a, by, m, sending }: { a: Attachment; by: Sent; m?: Message; sending?: boolean }) {
     const { ws } = useWorkspace();
     const [open, setOpen] = useState(false);
     const [loaded, setLoaded] = useState(false);
@@ -383,13 +421,12 @@ export function AttachmentCard({ a, sending, m }: { a: Attachment; sending?: boo
     if (a.kind === 'imagem' && !sending)
         return (
             <figure className="mt-1.5 w-fit max-w-full sm:max-w-md">
-                {open && m && <ImageViewer a={a} m={m} onClose={() => setOpen(false)} />}
+                {open && <ImageViewer a={a} by={by} m={m} onClose={() => setOpen(false)} />}
                 <a
                     href={`/w/${ws}/files/${a.id}`}
-                    target="_blank"
-                    rel="noopener"
+                    {...newTab}
                     aria-label={`Abrir ${a.name}`}
-                    onClick={(e) => m && (e.preventDefault(), setOpen(true))}
+                    onClick={(e) => (e.preventDefault(), setOpen(true))}
                 >
                     <img
                         src={`/w/${ws}/files/${a.id}`}
@@ -420,12 +457,22 @@ export function AttachmentCard({ a, sending, m }: { a: Attachment; sending?: boo
                     {a.kind.toUpperCase()} · {formatSize(a.size)}
                 </span>
             </span>
+            {!sending && inPhoneApp() && (
+                <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={`Compartilhar ${a.name}`}
+                    render={<a href={`/w/${ws}/files/${a.id}#share`} {...newTab} />}
+                >
+                    <Share />
+                </Button>
+            )}
             {!sending && (
                 <Button
                     variant="ghost"
                     size="icon-sm"
                     aria-label={`Baixar ${a.name}`}
-                    render={<a href={`/w/${ws}/files/${a.id}`} target="_blank" rel="noopener" />}
+                    render={<a href={`/w/${ws}/files/${a.id}`} {...newTab} />}
                 >
                     <Download />
                 </Button>
@@ -445,7 +492,122 @@ function IconAction({ label, onClick, children }: { label: string; onClick?: () 
     );
 }
 
-export function MessageRow({ m, compact, inThread }: { m: Message; compact?: boolean; inThread?: boolean }) {
+const HELD = -1;
+
+function MessageSheet({
+    m,
+    inThread,
+    open,
+    onOpenChange,
+    onEdit,
+    onRemove,
+}: {
+    m: Message;
+    inThread?: boolean;
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+    onEdit: () => void;
+    onRemove: () => void;
+}) {
+    const s = useWorkspace();
+    const act = useWorkspaceActions()!;
+    const [, setPanel] = usePanel();
+    const saved = s.saved.includes(m.id);
+    const mine = m.userId === s.me.id;
+    const quick = useMemo(() => recent().slice(0, 5), [open]);
+    const close = (run: () => void) => () => (onOpenChange(false), run());
+    const copy = (text: string, done: string) =>
+        close(() => void navigator.clipboard?.writeText(text).then(() => toast(done)));
+    const item = (Icon: typeof Bold, label: string, run: () => void, danger = false) => (
+        <button
+            onClick={run}
+            className={cn(
+                'flex h-12 w-full items-center gap-3.5 rounded-lg px-3 text-left text-base outline-none active:bg-accent focus-visible:ring-2 focus-visible:ring-ring',
+                danger && 'text-destructive',
+            )}
+        >
+            <Icon className="size-5" />
+            {label}
+        </button>
+    );
+    const round = 'flex size-12 items-center justify-center rounded-full bg-muted text-xl active:bg-accent';
+    return (
+        <Sheet open={open} onOpenChange={onOpenChange}>
+            <SheetContent
+                side="bottom"
+                showCloseButton={false}
+                finalFocus={false}
+                className="max-h-[85dvh] gap-1 overflow-y-auto select-none rounded-t-2xl p-3 pb-[max(env(safe-area-inset-bottom),0.75rem)]"
+            >
+                <SheetTitle className="sr-only">Ações da mensagem</SheetTitle>
+                {s.can('react') && (
+                    <div className="flex justify-between px-1 pt-1 pb-2">
+                        {quick.map((e) => (
+                            <button
+                                key={e}
+                                aria-label={`Reagir com ${e}`}
+                                className={round}
+                                onClick={close(() => act.react(m.id, e))}
+                            >
+                                {e}
+                            </button>
+                        ))}
+                        <EmojiPicker
+                            onPick={(e) => (act.react(m.id, e), onOpenChange(false))}
+                            trigger={<button aria-label="Mais emojis" className={round} />}
+                        >
+                            <SmilePlus className="size-5" />
+                        </EmojiPicker>
+                    </div>
+                )}
+                {!inThread &&
+                    item(
+                        Reply,
+                        'Responder',
+                        close(() => setReplying(m)),
+                    )}
+                {!inThread &&
+                    item(
+                        MessageSquareReply,
+                        'Responder na thread',
+                        close(() => setPanel(`thread:${m.id}`)),
+                    )}
+                {item(
+                    saved ? BookmarkCheck : Bookmark,
+                    saved ? 'Remover dos salvos' : 'Salvar',
+                    close(() => act.toggleSave(m.id)),
+                )}
+                {m.text && item(Copy, 'Copiar texto', copy(m.text, 'Texto copiado'))}
+                {item(Link2, 'Copiar link', copy(`${location.origin}${messagePath(s.ws, m)}`, 'Link copiado'))}
+                {s.can('pin_and_channel_mention') &&
+                    item(
+                        m.pinned ? PinOff : Pin,
+                        m.pinned ? 'Desafixar do canal' : 'Fixar no canal',
+                        close(() => act.togglePin(m.id)),
+                    )}
+                {mine && s.can('edit_own') && item(Pencil, 'Editar', close(onEdit))}
+                {mine && s.can('edit_own') && item(Trash2, 'Excluir mensagem', close(onRemove), true)}
+                {mine && !s.can('edit_own') && (
+                    <p className="px-3 py-2 text-xs text-muted-foreground">
+                        Editar e excluir estão desativados no seu perfil.
+                    </p>
+                )}
+            </SheetContent>
+        </Sheet>
+    );
+}
+
+export function MessageRow({
+    m,
+    compact,
+    inThread,
+    arriving = false,
+}: {
+    m: Message;
+    compact?: boolean;
+    inThread?: boolean;
+    arriving?: boolean;
+}) {
     const s = useWorkspace();
     const act = useWorkspaceActions();
     const author = s.user(m.userId);
@@ -454,28 +616,56 @@ export function MessageRow({ m, compact, inThread }: { m: Message; compact?: boo
     const [confirm, setConfirm] = useState(false);
     const [reacting, setReacting] = useState(false);
     const [menu, setMenu] = useState(false);
+    const [sheet, setSheet] = useState(false);
+    const press = useRef(0);
+    const from = useRef(0);
     const replies = s.messages.filter((r) => r.parentId === m.id);
     const mine = m.userId === s.me.id;
     const mentionsMe = m.text.includes(`@${s.me.name}`);
     const saved = s.saved.includes(m.id);
     const linked = linkedIn(m);
+    const held = () => act && !editing && isPhone();
 
     return (
         <motion.article
-            layout="position"
-            initial={{ opacity: 0, y: 4 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, height: 0 }}
+            initial={arriving && { opacity: 0, height: 0, overflow: 'hidden' }}
+            animate={{ opacity: 1, height: 'auto', transitionEnd: { overflow: 'visible' } }}
+            exit={{ opacity: 0, height: 0, overflow: 'hidden' }}
             transition={fast}
             tabIndex={0}
             id={`m-${m.id}`}
             aria-label={`${author.name}, ${hhmm(m.ts)}`}
             className={cn(
-                'group relative flex gap-2.5 px-4 outline-none hover:bg-accent/60 focus-visible:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset',
+                !editing && 'max-md:select-none max-md:[-webkit-touch-callout:none]',
+                'group relative flex shrink-0 gap-2.5 px-4 outline-none hover:bg-accent/60 focus-visible:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset',
                 compact ? 'py-0.5 comfortable:py-1.5' : 'pt-2 pb-1 comfortable:pt-3.5 comfortable:pb-2',
                 mentionsMe && 'bg-mention/70 shadow-[inset_3px_0_0_var(--primary)] hover:bg-mention',
                 m.pinned && !inThread && 'shadow-[inset_3px_0_0_var(--muted-foreground)]',
             )}
+            onPointerDown={(e) => {
+                if (e.pointerType !== 'touch' || !e.currentTarget.contains(e.target as Node) || !held()) return;
+                from.current = e.clientX;
+                press.current = window.setTimeout(() => {
+                    press.current = HELD;
+                    setSheet(true);
+                }, 450);
+            }}
+            onPointerMove={(e) =>
+                press.current !== HELD && Math.abs(e.clientX - from.current) > 8 && clearTimeout(press.current)
+            }
+            onPointerUp={() => press.current !== HELD && clearTimeout(press.current)}
+            onPointerCancel={() => clearTimeout(press.current)}
+            onClickCapture={(e) => {
+                if (press.current !== HELD || !e.currentTarget.contains(e.target as Node)) return;
+                press.current = 0;
+                e.preventDefault();
+                e.stopPropagation();
+            }}
+            onContextMenu={(e) => {
+                if (!e.currentTarget.contains(e.target as Node) || !held()) return;
+                e.preventDefault();
+                setSheet(true);
+            }}
             onKeyDown={(e) => {
                 if (e.target !== e.currentTarget) return;
                 if (e.key === 'e' && act && mine && s.can('edit_own')) {
@@ -556,7 +746,7 @@ export function MessageRow({ m, compact, inThread }: { m: Message; compact?: boo
                     </>
                 )}
                 {m.attachments?.map((a) => (
-                    <AttachmentCard key={a.id} a={a} m={m} sending={m.id.startsWith('local:')} />
+                    <AttachmentCard key={a.id} a={a} by={m} m={m} sending={m.id.startsWith('local:')} />
                 ))}
                 {m.status === 'erro' && act && (
                     <p className="mt-1 flex items-center gap-1.5 text-xs text-destructive" role="alert">
@@ -584,7 +774,7 @@ export function MessageRow({ m, compact, inThread }: { m: Message; compact?: boo
                                                 aria-label={`${r.emoji} ${r.users.length}`}
                                                 onClick={() => s.can('react') && act?.react(m.id, r.emoji)}
                                                 className={cn(
-                                                    'flex h-6 items-center gap-1 rounded-full border px-2 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                                                    'flex h-6 items-center gap-1 rounded-full border px-2 text-xs max-md:h-9 max-md:px-3 max-md:text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring',
                                                     on
                                                         ? 'border-primary bg-mention font-semibold text-primary'
                                                         : 'bg-muted text-muted-foreground hover:border-muted-foreground',
@@ -607,11 +797,11 @@ export function MessageRow({ m, compact, inThread }: { m: Message; compact?: boo
                                 trigger={
                                     <button
                                         aria-label="Adicionar reação"
-                                        className="flex size-6 items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+                                        className="flex size-6 items-center justify-center rounded-full max-md:size-9 text-muted-foreground outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
                                     />
                                 }
                             >
-                                <SmilePlus className="size-4" />
+                                <SmilePlus className="size-4 max-md:size-5" />
                             </EmojiPicker>
                         )}
                     </div>
@@ -619,7 +809,7 @@ export function MessageRow({ m, compact, inThread }: { m: Message; compact?: boo
                 {!inThread && replies.length > 0 && (
                     <button
                         onClick={() => setPanel(`thread:${m.id}`)}
-                        className="mt-1 flex items-center gap-2 rounded-md py-0.5 pr-2 text-left hover:bg-card focus-visible:ring-2 focus-visible:ring-ring outline-none"
+                        className="mt-1 flex items-center gap-2 rounded-md py-0.5 pr-2 text-left max-md:min-h-9 hover:bg-card focus-visible:ring-2 focus-visible:ring-ring outline-none"
                     >
                         <span className="flex -space-x-0.5">
                             {[...new Set(replies.map((r) => r.userId))].slice(0, 3).map((u) => (
@@ -637,7 +827,7 @@ export function MessageRow({ m, compact, inThread }: { m: Message; compact?: boo
             {!editing && act && (
                 <div
                     className={cn(
-                        'absolute top-1 right-4 z-20 hidden items-center rounded-lg border bg-popover p-0.5 shadow-sm group-focus-within:flex group-hover:flex',
+                        'absolute top-1 right-4 z-20 hidden items-center rounded-lg border bg-popover p-0.5 shadow-sm md:group-focus-within:flex md:group-hover:flex',
                         // An open menu or picker is anchored here: hiding the bar would send it to the corner.
                         (menu || reacting) && 'flex',
                     )}
@@ -720,6 +910,17 @@ export function MessageRow({ m, compact, inThread }: { m: Message; compact?: boo
                 </div>
             )}
 
+            {act && (
+                <MessageSheet
+                    m={m}
+                    inThread={inThread}
+                    open={sheet}
+                    onOpenChange={setSheet}
+                    onEdit={() => setEditing(true)}
+                    onRemove={() => setConfirm(true)}
+                />
+            )}
+
             <AlertDialog open={confirm} onOpenChange={setConfirm}>
                 <AlertDialogContent>
                     <AlertDialogHeader>
@@ -745,6 +946,10 @@ export function MessageRow({ m, compact, inThread }: { m: Message; compact?: boo
 
 export function MessageList({ list, inThread, unread = 0 }: { list: Message[]; inThread?: boolean; unread?: number }) {
     const firstNew = unread ? list.find((m) => Number(m.id) >= unread)?.id : undefined;
+    const last = useRef(Infinity);
+    useEffect(() => {
+        last.current = Date.parse(list.at(-1)?.ts ?? '') || 0;
+    });
     return (
         <AnimatePresence initial={false}>
             {list.map((m, i) => {
@@ -757,7 +962,7 @@ export function MessageList({ list, inThread, unread = 0 }: { list: Message[]; i
                     new Date(m.ts).getTime() - new Date(prev.ts).getTime() < 5 * 60e3 &&
                     !inThread;
                 return (
-                    <Fragment key={m.id}>
+                    <Fragment key={m.clientId ? `local:${m.clientId}` : m.id}>
                         {newDay && !inThread && (
                             <div
                                 className="sticky top-0 z-10 flex items-center gap-3 bg-background/95 px-4 py-2"
@@ -778,7 +983,12 @@ export function MessageList({ list, inThread, unread = 0 }: { list: Message[]; i
                                 <span className="h-px flex-1 bg-primary" />
                             </div>
                         )}
-                        <MessageRow m={m} compact={compact} inThread={inThread} />
+                        <MessageRow
+                            m={m}
+                            compact={compact}
+                            inThread={inThread}
+                            arriving={Date.parse(m.ts) > last.current}
+                        />
                     </Fragment>
                 );
             })}
@@ -931,7 +1141,11 @@ export function Composer({
                     e.preventDefault();
                     add([...e.dataTransfer.files]);
                 }}
-                className="relative rounded-lg border border-input bg-card max-md:flex max-md:flex-wrap max-md:items-end max-md:gap-1.5 max-md:border-0 max-md:bg-transparent max-md:focus-within:ring-0 focus-within:border-muted-foreground focus-within:ring-2 focus-within:ring-ring/25"
+                className={cn(
+                    'relative rounded-lg border border-input bg-card focus-within:border-muted-foreground focus-within:ring-2 focus-within:ring-ring/25',
+                    !compact &&
+                        'max-md:flex max-md:flex-wrap max-md:items-end max-md:gap-1.5 max-md:border-0 max-md:bg-transparent max-md:focus-within:ring-0',
+                )}
             >
                 {!compact && (
                     <div
@@ -1009,8 +1223,8 @@ export function Composer({
                         }
                     }}
                     className={cn(
-                        'block max-h-60 w-full resize-none bg-transparent px-3 py-2.5 text-[0.9375rem] outline-none placeholder:text-muted-foreground field-sizing-content',
-                        compact && 'pr-20',
+                        'block max-h-60 w-full resize-none bg-transparent px-3 py-2.5 text-base outline-none md:text-[0.9375rem] placeholder:text-muted-foreground field-sizing-content',
+                        compact && 'pr-20 max-md:pr-24',
                         !compact &&
                             'max-md:order-2 max-md:w-auto max-md:flex-1 max-md:rounded-3xl max-md:border max-md:border-input max-md:bg-card max-md:px-4',
                     )}
@@ -1029,6 +1243,7 @@ export function Composer({
                                 </span>
                                 <button
                                     aria-label={`Remover ${f.name}`}
+                                    className="max-md:-my-1 max-md:-mr-2 max-md:p-3"
                                     onClick={() => setFiles((x) => x.filter((y) => y.key !== f.key))}
                                 >
                                     <X className="size-3" />
@@ -1041,10 +1256,16 @@ export function Composer({
                     className={cn(
                         'flex items-center justify-between px-1.5 pb-1.5',
                         !compact && 'max-md:contents',
-                        compact && 'absolute right-1 bottom-0.5',
+                        compact && 'absolute right-1 bottom-0.5 max-md:pb-0',
                     )}
                 >
-                    <div className="flex gap-0.5 max-md:order-1 max-md:pb-1">
+                    <div
+                        className={cn(
+                            'flex gap-0.5 max-md:order-1',
+                            !compact && 'max-md:pb-0.5',
+                            !compact && canAttach && 'max-md:-ml-3',
+                        )}
+                    >
                         {canAttach && (
                             <IconAction label="Anexar arquivo" onClick={() => fileRef.current?.click()}>
                                 <Plus />
@@ -1074,7 +1295,7 @@ export function Composer({
                             }}
                         />
                     </div>
-                    <div className="flex gap-1.5 max-md:order-3">
+                    <div className={cn('flex gap-1.5 max-md:order-3', onCancel && 'max-md:w-full max-md:justify-end')}>
                         {onCancel && (
                             <Button variant="outline" size="sm" onClick={onCancel}>
                                 Cancelar
@@ -1093,7 +1314,7 @@ export function Composer({
                         ) : (
                             <Button
                                 size="sm"
-                                className="max-md:size-11 max-md:rounded-full"
+                                className={cn(submitLabel === 'Enviar' && 'max-md:size-11 max-md:rounded-full')}
                                 aria-label={submitLabel}
                                 onClick={submit}
                                 disabled={(!text.trim() && !files.length) || uploading}
@@ -1130,10 +1351,31 @@ export function EmptyState({
     );
 }
 
-export function PageHeader({ title, sub, children }: { title: string; sub?: string; children?: ReactNode }) {
+export function PageHeader({
+    title,
+    sub,
+    back,
+    children,
+}: {
+    title: string;
+    sub?: string;
+    back?: string;
+    children?: ReactNode;
+}) {
     return (
-        <header className="flex min-h-13 items-center gap-3 border-b px-4 py-2">
-            <div className="min-w-0 flex-1">
+        <header className="flex min-h-13 items-center gap-3 border-b px-4 py-2 max-md:min-h-14 max-md:flex-wrap max-md:gap-y-1.5 max-md:py-1.5">
+            {back && (
+                <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    className="-mr-1 -ml-2 md:hidden"
+                    aria-label="Voltar"
+                    render={<Link href={back} />}
+                >
+                    <ArrowLeft />
+                </Button>
+            )}
+            <div className="min-w-0 flex-1 max-md:basis-40">
                 <h1 className="truncate text-[0.95rem] font-bold">{title}</h1>
                 {sub && <p className="truncate text-xs text-muted-foreground">{sub}</p>}
             </div>

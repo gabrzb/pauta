@@ -9,12 +9,15 @@ import (
 	"unicode"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/broadcast"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+	"go.laravel.com/event"
 	"go.laravel.com/mail"
 	"go.laravel.com/model"
 	"go.laravel.com/str"
 
+	"app/events"
 	"app/mails"
 	"app/models"
 	"app/policies"
@@ -241,6 +244,9 @@ func Accept(ctx context.Context, user *models.User, code string) (*models.Worksp
 				db.Values{"conversation_id": general, "user_id": user.ID},
 				db.Values{"joined_at": date.Now(ctx)},
 			); err != nil {
+				return nil, err
+			}
+			if err := event.Dispatch(broadcast.ToOthers(ctx), events.MemberChanged{Workspace: ws.Slug, UserID: user.ID}); err != nil {
 				return nil, err
 			}
 		}

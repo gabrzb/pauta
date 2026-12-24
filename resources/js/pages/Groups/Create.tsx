@@ -90,7 +90,7 @@ export default function NewGroup({ groups, people, channels }: Props) {
                                 <div className="space-y-1.5">
                                     <Label htmlFor="g-handle">Identificador para menção</Label>
                                     <div className="relative">
-                                        <span className="absolute top-1.5 left-2.5 font-mono text-muted-foreground">
+                                        <span className="absolute top-1/2 left-2.5 -translate-y-1/2 font-mono text-muted-foreground">
                                             @
                                         </span>
                                         <Input
@@ -211,7 +211,7 @@ export default function NewGroup({ groups, people, channels }: Props) {
                             <legend className="sr-only">Pessoas</legend>
                             <h3 className="font-bold">Pessoas · {d.user_ids.length} selecionadas</h3>
                             <div className="relative">
-                                <Search className="absolute top-2 left-2.5 size-4 text-muted-foreground" />
+                                <Search className="absolute top-1/2 left-2.5 -translate-y-1/2 size-4 text-muted-foreground" />
                                 <Input
                                     aria-label="Buscar pessoas"
                                     placeholder="Nome ou cargo"
@@ -279,13 +279,14 @@ export default function NewGroup({ groups, people, channels }: Props) {
                                     .map((c) => (
                                         <span
                                             key={c.id}
-                                            className="inline-flex h-6.5 items-center gap-1 rounded-md border bg-muted px-2 text-xs font-semibold"
+                                            className="inline-flex h-6.5 items-center max-md:h-9 gap-1 rounded-md border bg-muted px-2 text-xs font-semibold"
                                         >
                                             <Hash className="size-3" />
                                             {c.name}
                                             <button
                                                 type="button"
                                                 aria-label={`Remover ${c.name}`}
+                                                className="max-md:-mr-2 max-md:p-2"
                                                 onClick={() =>
                                                     form.setData(
                                                         'channel_ids',
@@ -304,7 +305,7 @@ export default function NewGroup({ groups, people, channels }: Props) {
                                         e.target.value &&
                                         form.setData('channel_ids', [...d.channel_ids, Number(e.target.value)])
                                     }
-                                    className="h-6.5 rounded-md border border-dashed bg-transparent px-2 text-xs"
+                                    className="h-6.5 rounded-md border border-dashed bg-transparent px-2 text-xs max-md:text-base"
                                 >
                                     <option value="">+ Adicionar canal</option>
                                     {channels

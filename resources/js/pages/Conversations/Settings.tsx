@@ -28,14 +28,14 @@ export default function Settings({ conversation: c }: { conversation: Conversati
         form.errors.name ?? (valid ? undefined : 'Letras minúsculas, números e hífen, de 2 a 40 caracteres.');
     return (
         <>
-            <header className="flex h-13 items-center gap-2 border-b px-4">
+            <header className="flex h-13 max-md:h-14 shrink-0 items-center gap-2 border-b px-2 md:px-4">
                 <Button variant="ghost" size="icon-sm" aria-label="Voltar ao canal" render={<Link href={base} />}>
                     <ArrowLeft />
                 </Button>
                 <h1 className="font-bold">Configurar #{c.name}</h1>
             </header>
             <form
-                className="max-w-xl flex-1 space-y-5 overflow-y-auto p-6"
+                className="max-w-xl flex-1 space-y-5 overflow-y-auto p-4 md:p-6"
                 onSubmit={(e) => {
                     e.preventDefault();
                     if (valid) form.put(base, { preserveScroll: true });

@@ -50,7 +50,7 @@ export function CreateChannel({ trigger, children }: { trigger: ReactElement; ch
                     <div className="space-y-1.5">
                         <Label htmlFor="cn">Nome</Label>
                         <div className="relative">
-                            <Hash className="absolute top-2 left-2.5 size-4 text-muted-foreground" />
+                            <Hash className="absolute top-1/2 left-2.5 -translate-y-1/2 size-4 text-muted-foreground" />
                             <Input
                                 id="cn"
                                 autoFocus

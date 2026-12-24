@@ -2,12 +2,13 @@ import { useEffect, useState } from 'react';
 import { Popover } from '@base-ui/react/popover';
 import { Link, router, usePage } from '@inertiajs/react';
 import { Inbox } from 'lucide-react';
-import { Avatar, plain, when } from '@/components/chat';
+import { Avatar, hhmm, plain, shortDay, when } from '@/components/chat';
 import { RowsSkeleton } from '@/components/loading';
 import { Monogram } from '@/components/monogram';
 import { Button } from '@/components/ui/button';
 import { messagePath, useWorkspace } from '@/lib/workspace';
-import { cn } from '@/lib/utils';
+import { BackCloses } from '@/lib/back';
+import { cn, isPhone } from '@/lib/utils';
 import type { Note, WorkspaceProps } from '@/types';
 
 export const readMentions = (ws: string, notes: Note[]) =>
@@ -20,6 +21,7 @@ export const readMentions = (ws: string, notes: Note[]) =>
 export function NoteRow({ n, onOpen }: { n: Note; onOpen?: () => void }) {
     const { workspaces } = useWorkspace();
     const place = n.where || 'mensagem direta';
+    const day = shortDay(n.ts);
     return (
         <Link
             href={messagePath(n.workspace, n)}
@@ -41,9 +43,10 @@ export function NoteRow({ n, onOpen }: { n: Note; onOpen?: () => void }) {
                     </span>
                     <time
                         dateTime={n.ts}
+                        title={when(n.ts)}
                         className={cn('shrink-0 text-[11px]', n.new && 'font-semibold text-mention-foreground')}
                     >
-                        {when(n.ts).replace(/^hoje /, '')}
+                        {day === 'hoje' ? hhmm(n.ts) : day}
                     </time>
                     {n.new && <span className="sr-only">não lida</span>}
                 </span>
@@ -85,6 +88,7 @@ export function MentionsInbox() {
             <Popover.Portal>
                 <Popover.Positioner align="end" sideOffset={8} collisionPadding={16} className="z-50">
                     <Popover.Popup className="flex max-h-(--available-height) w-[420px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-xl outline-none">
+                        {isPhone() && <BackCloses />}
                         <div className="flex items-center gap-2 px-4 pt-3.5 pb-2.5">
                             <Popover.Title className="text-[15px] font-bold">Menções</Popover.Title>
                             {newMentions > 0 && (

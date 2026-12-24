@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { Popover } from '@base-ui/react/popover';
 import { Apple, Car, Clock, Flag, Hash, Lightbulb, PawPrint, Search, Smile, Trophy, Users } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { BackCloses } from '@/lib/back';
+import { cn, isPhone } from '@/lib/utils';
 
 interface Emoji {
     unicode: string;
@@ -26,7 +27,7 @@ const GROUPS = [
 const RECENT_KEY = 'pauta:emojis-recentes';
 const STARTERS = ['👍', '✅', '👀', '🙌', '😂', '🚀', '❤️', '🎉'];
 
-const recent = (): string[] => {
+export const recent = (): string[] => {
     try {
         return JSON.parse(localStorage.getItem(RECENT_KEY) ?? '') as string[];
     } catch {
@@ -67,6 +68,7 @@ export function EmojiPicker({
             <Popover.Portal>
                 <Popover.Positioner side="top" align="end" sideOffset={6} collisionPadding={8} className="z-50">
                     <Popover.Popup className="w-[22rem] max-w-[calc(100vw-1rem)] rounded-xl border bg-popover text-popover-foreground shadow-lg outline-none">
+                        {isPhone() && <BackCloses />}
                         {open && (
                             <Grid
                                 onPick={(e) => {
@@ -136,9 +138,9 @@ function Grid({ onPick }: { onPick: (emoji: string) => void }) {
             <div className="border-b p-2">
                 <label className="relative block">
                     <span className="sr-only">Buscar emoji</span>
-                    <Search className="absolute top-2 left-2.5 size-4 text-muted-foreground" />
+                    <Search className="absolute top-1/2 left-2.5 -translate-y-1/2 size-4 text-muted-foreground" />
                     <input
-                        autoFocus
+                        autoFocus={!isPhone()}
                         value={q}
                         onChange={(e) => setQ(e.target.value)}
                         onKeyDown={(e) => {
@@ -148,7 +150,7 @@ function Grid({ onPick }: { onPick: (emoji: string) => void }) {
                             }
                         }}
                         placeholder="Buscar emoji"
-                        className="h-8 w-full rounded-md border bg-background pr-2 pl-8 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="h-8 w-full rounded-md border bg-background pr-2 pl-8 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:h-10 md:text-sm"
                     />
                 </label>
             </div>

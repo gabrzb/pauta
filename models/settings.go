@@ -19,6 +19,7 @@ type Settings struct {
 	// MailPassword is encrypted. Only sending reads it, so a changed APP_KEY stops the e-mails and not every page.
 	MailPassword *string    `json:"-"`
 	MailFrom     *string    `json:"-"`
+	SetUpAt      *time.Time `json:"-"`
 	CreatedAt    *time.Time `json:"-"`
 	UpdatedAt    *time.Time `json:"-"`
 }

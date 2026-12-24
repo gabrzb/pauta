@@ -31,7 +31,7 @@ export default function Activity({ items }: { items: Note[] }) {
                 </Tabs>
             </PageHeader>
             {items.length ? (
-                <ul className="flex-1 space-y-0.5 overflow-y-auto p-2">
+                <ul className="flex-1 space-y-0.5 overflow-y-auto p-2 max-md:px-1.5">
                     {items.map((n) => (
                         <li key={n.id}>
                             <NoteRow n={n} />

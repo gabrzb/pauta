@@ -19,7 +19,10 @@ export default function Forgot() {
                     </>
                 }
             >
-                <Link href="/login" className="flex items-center gap-1 text-muted-foreground hover:text-foreground">
+                <Link
+                    href="/login"
+                    className="flex items-center gap-1 text-muted-foreground hover:text-foreground max-md:min-h-10"
+                >
                     <ArrowLeft className="size-4" />
                     Voltar para o login
                 </Link>
@@ -54,7 +57,10 @@ export default function Forgot() {
                     Enviar link
                 </Button>
             </form>
-            <Link href="/login" className="flex items-center gap-1 text-muted-foreground hover:text-foreground">
+            <Link
+                href="/login"
+                className="flex items-center gap-1 text-muted-foreground hover:text-foreground max-md:min-h-10"
+            >
                 <ArrowLeft className="size-4" />
                 Voltar para o login
             </Link>

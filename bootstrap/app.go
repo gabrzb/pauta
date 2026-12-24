@@ -28,11 +28,15 @@ import (
 )
 
 func Options() laravel.Options {
+	var proxies []string
+
 	return laravel.Options{
 		Routes: laravel.Routes{
-			Web:      routes.Web,
-			Channels: routes.Channels,
-			Health:   "/up",
+			Web:       routes.Web,
+			API:       routes.API,
+			APIPrefix: "/api/v1",
+			Channels:  routes.Channels,
+			Health:    "/up",
 		},
 		Configure: func(cfg *config.Config, env *config.Env) {
 			cfg.Session.HTTPOnly = true
@@ -42,8 +46,12 @@ func Options() laravel.Options {
 			}
 
 			delete(cfg.Filesystems.Disks, "public")
+			proxies = env.List("TRUSTED_PROXIES")
 		},
 		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
+			if len(proxies) > 0 {
+				m.Proxies = proxies
+			}
 			m.Global.Prepend(security.Headers{})
 
 			m.Web.Append(auth.Session[models.User]{}, security.SessionEpoch{})

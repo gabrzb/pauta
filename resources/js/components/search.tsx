@@ -44,7 +44,7 @@ function Filter<T extends string>({
     return (
         <label
             className={cn(
-                'flex h-7 items-center gap-1 rounded-md border px-2 text-xs focus-within:ring-2 focus-within:ring-ring',
+                'flex h-7 shrink-0 items-center gap-1 max-md:h-10 rounded-md border px-2 text-xs focus-within:ring-2 focus-within:ring-ring',
                 on ? 'border-primary bg-mention text-primary' : 'text-muted-foreground',
             )}
         >
@@ -127,7 +127,7 @@ export function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChan
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent
                 showCloseButton={false}
-                className="top-[12%] translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-2xl"
+                className="top-2 translate-y-0 md:top-[12%] gap-0 overflow-hidden p-0 sm:max-w-2xl"
             >
                 <DialogTitle className="sr-only">Buscar</DialogTitle>
                 <Command shouldFilter={false} className="rounded-none!">
@@ -137,7 +137,7 @@ export function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChan
                         placeholder="Buscar mensagens, arquivos, canais e pessoas"
                     />
                     <div
-                        className="flex flex-wrap items-center gap-2 border-b px-3 py-2"
+                        className="flex items-center gap-2 border-b px-3 py-2 max-md:overflow-x-auto md:flex-wrap"
                         role="group"
                         aria-label="Filtros"
                     >
@@ -146,7 +146,10 @@ export function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChan
                         <Filter label="Data" value={date} options={DATES} onChange={setDate} def="qualquer" />
                         <Filter label="Tipo" value={type} options={TYPES} onChange={setType} def="tudo" />
                         {any && (
-                            <button onClick={clear} className="text-xs font-semibold text-primary hover:underline">
+                            <button
+                                onClick={clear}
+                                className="shrink-0 text-xs font-semibold text-primary hover:underline max-md:h-10"
+                            >
                                 Limpar
                             </button>
                         )}
@@ -239,7 +242,7 @@ export function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChan
                         )}
                     </CommandList>
                     <div
-                        className="flex gap-4 border-t bg-muted px-4 py-2 font-mono text-[11px] text-muted-foreground"
+                        className="flex gap-4 border-t bg-muted max-md:hidden px-4 py-2 font-mono text-[11px] text-muted-foreground"
                         aria-hidden
                     >
                         <span>↑↓ navegar</span>

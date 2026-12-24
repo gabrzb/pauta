@@ -52,11 +52,15 @@ export default function Show({ conversation: c, access, older = 0, newer = false
     const replying = useReplying();
     const quote = replying?.convId === id ? replying : null;
 
+    const lastRange = useRef(0);
     const measure = () => {
         const el = log.current;
         if (!el) return;
         const left = el.scrollHeight - el.scrollTop - el.clientHeight;
-        atEnd.current = left < 80;
+        const range = el.scrollHeight - el.clientHeight;
+        if (left < 80) atEnd.current = true;
+        else if (range === lastRange.current) atEnd.current = false;
+        lastRange.current = range;
         setAway(left > 300);
         if (atEnd.current) setMissed(false);
     };
@@ -74,6 +78,7 @@ export default function Show({ conversation: c, access, older = 0, newer = false
             target.scrollIntoView({ block: 'center' });
             if (linked) linked.focus({ preventScroll: true });
             // Where it opens may take no scrolling, so no scroll event either.
+            atEnd.current = false;
             measure();
         } else end.current?.scrollIntoView({ block: 'end' });
         if (access === 'member' && id) lastConversation.set(s.ws, id);
@@ -87,6 +92,16 @@ export default function Show({ conversation: c, access, older = 0, newer = false
     }, [firstId]);
 
     const lastId = list.at(-1)?.id;
+    useEffect(() => {
+        if (!log.current) return;
+        const watch = new ResizeObserver(() => {
+            if (anchor.current) anchor.current.scrollIntoView({ block: 'center' });
+            else if (atEnd.current) end.current?.scrollIntoView({ block: 'end' });
+        });
+        [log.current, ...log.current.children].forEach((el) => watch.observe(el));
+        return () => watch.disconnect();
+    }, [id, lastId]);
+
     const newest = useRef(0);
     useEffect(() => {
         if (atEnd.current || lastId?.startsWith('local:')) toEnd();
@@ -121,7 +136,7 @@ export default function Show({ conversation: c, access, older = 0, newer = false
     const first = other ?? s.user(c.members.find((m) => m !== s.me.id) ?? '');
     return (
         <>
-            <header className="flex h-13 shrink-0 items-center gap-2 border-b px-2 md:px-4">
+            <header className="flex h-13 max-md:h-14 shrink-0 items-center gap-2 border-b px-2 md:px-4">
                 <Button
                     variant="ghost"
                     size="icon-sm"
@@ -131,12 +146,16 @@ export default function Show({ conversation: c, access, older = 0, newer = false
                 >
                     <ArrowLeft />
                 </Button>
-                <div className={c.kind === 'canal' ? 'min-w-0 shrink-0' : 'min-w-0'}>
+                <div className={c.kind === 'canal' ? 'min-w-0 sm:shrink-0' : 'min-w-0'}>
                     <h1 className="flex items-center gap-1 text-[0.95rem] font-bold">
                         {c.kind === 'canal' ? (
                             <>
-                                {c.private ? <Lock className="size-4" /> : <Hash className="size-4" />}
-                                {c.name}
+                                {c.private ? (
+                                    <Lock className="size-4 shrink-0" />
+                                ) : (
+                                    <Hash className="size-4 shrink-0" />
+                                )}
+                                <span className="truncate">{c.name}</span>
                             </>
                         ) : (
                             <button
@@ -150,7 +169,7 @@ export default function Show({ conversation: c, access, older = 0, newer = false
                         )}
                         {c.muted && <BellOff className="size-3.5 text-muted-foreground" aria-label="silenciado" />}
                     </h1>
-                    {c.kind !== 'dm' && (
+                    {c.kind === 'canal' && (
                         <p className="text-xs text-muted-foreground sm:hidden">{c.members.length} membros</p>
                     )}
                 </div>
@@ -220,14 +239,10 @@ export default function Show({ conversation: c, access, older = 0, newer = false
             )}
             <div
                 ref={log}
-                className="flex min-h-0 flex-1 flex-col overflow-y-auto [overflow-anchor:none]"
+                className="flex min-h-0 flex-1 touch-pan-y flex-col overflow-y-auto [overflow-anchor:none]"
                 role="log"
                 aria-label={`Mensagens em ${label}`}
                 onScroll={measure}
-                onLoadCapture={() => {
-                    if (anchor.current) anchor.current.scrollIntoView({ block: 'center' });
-                    else if (atEnd.current) end.current?.scrollIntoView({ block: 'end' });
-                }}
                 onWheel={() => (anchor.current = null)}
                 onPointerDown={() => (anchor.current = null)}
                 onKeyDown={() => (anchor.current = null)}
@@ -285,7 +300,7 @@ export default function Show({ conversation: c, access, older = 0, newer = false
                 )}
                 <div ref={end} className="h-2" />
             </div>
-            <div className="relative shrink-0 px-3 pb-3 md:px-4 md:pb-4">
+            <div className="relative shrink-0 px-4 pb-3 md:pb-4">
                 {!newer && (away || missed) && (
                     <Button
                         variant={missed ? 'default' : 'outline'}
@@ -345,7 +360,13 @@ export default function Show({ conversation: c, access, older = 0, newer = false
                             key={id}
                             convId={id}
                             draftKey={id}
-                            placeholder={c.kind === 'canal' ? `Mensagem em ${label}` : `Mensagem para ${label}`}
+                            placeholder={
+                                c.kind === 'canal'
+                                    ? `Mensagem em ${label}`
+                                    : other
+                                      ? `Mensagem para ${label}`
+                                      : 'Mensagem para o grupo'
+                            }
                             onSubmit={(t, f) => {
                                 const reply = quote
                                     ? { id: quote.id, userId: quote.userId, text: quote.text }

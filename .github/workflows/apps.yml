@@ -1,0 +1,72 @@
+name: Apps
+
+on:
+    push:
+        branches: ['**']
+        paths:
+            - client/**
+            - resources/css/**
+            - resources/js/**
+            - package.json
+            - package-lock.json
+            - .github/workflows/apps.yml
+    workflow_dispatch:
+
+concurrency:
+    group: apps-${{ github.ref }}
+    cancel-in-progress: true
+
+permissions:
+    contents: read
+
+jobs:
+    build:
+        name: ${{ matrix.name }}
+        runs-on: ${{ matrix.os }}
+        timeout-minutes: 30
+        strategy:
+            fail-fast: false
+            matrix:
+                include:
+                    - { name: Linux, os: ubuntu-latest, platform: 'linux/amd64,linux/arm64' }
+                    - { name: Windows, os: windows-latest, platform: 'windows/amd64,windows/arm64' }
+                    - { name: macOS, os: macos-latest, platform: darwin/universal }
+                    - { name: iOS, os: macos-latest, platform: ios }
+                    - { name: Android, os: ubuntu-latest, platform: android }
+        steps:
+            - uses: actions/checkout@v7
+            - uses: actions/setup-go@v7
+              with:
+                  go-version-file: client/go.mod
+                  cache-dependency-path: client/go.sum
+            - uses: actions/setup-node@v7
+              with:
+                  node-version: 24
+                  cache: npm
+            - uses: actions/setup-java@v6
+              if: matrix.name == 'Android'
+              with:
+                  distribution: temurin
+                  java-version: 17
+            - uses: android-actions/setup-android@v4
+              if: matrix.name == 'Android'
+              with:
+                  packages: platform-tools platforms;android-36
+            - run: npm ci
+            - run: npm run client:build -- -platform "${{ matrix.platform }}"
+            - run: go vet . && go test .
+              working-directory: client
+              shell: bash
+            - uses: actions/upload-artifact@v7
+              with:
+                  name: pauta-${{ matrix.name }}
+                  if-no-files-found: error
+                  retention-days: 14
+                  path: |
+                      client/build/*/*.deb
+                      client/build/*/*.rpm
+                      client/build/*/*.tar.gz
+                      client/build/*/*-setup-*.exe
+                      client/build/*/*.dmg
+                      client/build/*/*.ipa
+                      client/build/*/*.apk
