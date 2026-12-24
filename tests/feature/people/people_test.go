@@ -79,7 +79,7 @@ func TestTheAdminSendsAPasswordResetLink(t *testing.T) {
 	bruno, member := tests.Member(t, client, ws, models.RoleMember)
 
 	client.ActingAs(&owner).From("/w/atlas/admin").Post(memberPath(member)+"/password", nil).
-		AssertOK().AssertFlash("toast", "Senha de "+bruno.Name+" redefinida; link enviado por e-mail")
+		AssertOK().AssertFlash("toast", "Link para "+bruno.Name+" criar uma senha nova enviado por e-mail")
 
 	emails.AssertQueued(func(m mails.ResetPassword, email mail.QueuedEmail) bool {
 		return email.HasTo(bruno.Email) && strings.Contains(m.Link, "/reset-password/")

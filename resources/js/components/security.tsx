@@ -1,7 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { useForm } from '@inertiajs/react';
 import { QRCodeSVG } from 'qrcode.react';
-import { toast } from 'sonner';
 import { FormDialog } from '@/components/form-dialog';
 import { Row } from '@/components/setting-row';
 import { Button } from '@/components/ui/button';
@@ -14,6 +13,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Switch } from '@/components/ui/switch';
+import { copy } from '@/lib/clipboard';
 import { Field, FieldError } from '@/layouts/auth-layout';
 
 export interface SecurityMethods {
@@ -290,17 +290,7 @@ export function Copyable({ id, label, value }: { id: string; label: string; valu
                     onFocus={(e) => e.target.select()}
                 />
             </div>
-            <Button
-                type="button"
-                variant="outline"
-                className="h-9.5"
-                onClick={() =>
-                    void navigator.clipboard?.writeText(value).then(
-                        () => toast('Copiado'),
-                        () => toast.error('Não foi possível copiar'),
-                    )
-                }
-            >
+            <Button type="button" variant="outline" className="h-9.5" onClick={() => copy(value, 'Copiado')}>
                 Copiar
             </Button>
         </div>

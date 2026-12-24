@@ -662,7 +662,7 @@ export default function Shell({ children }: { children: ReactNode }) {
                 e.preventDefault();
                 const ids = s.convs.map((c) => c.id);
                 const cur = ids.indexOf(pathname.split('/c/')[1]?.split('/')[0]);
-                const next = ids[(cur + (e.key === 'ArrowDown' ? 1 : -1) + ids.length) % ids.length];
+                const next = e.key === 'ArrowDown' ? ids[(cur + 1) % ids.length] : ids.at(Math.max(cur, 0) - 1);
                 if (next) router.visit(`/w/${ws}/c/${next}`);
             }
         };

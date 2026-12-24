@@ -102,19 +102,21 @@ func Delete(ctx context.Context, actor *models.Actor, id int64) error {
 	if err != nil {
 		return err
 	}
-	_, err = model.Query[models.Message]().WhereNull("deleted_at").
-		WhereGroup(func(q *model.Builder[models.Message]) *model.Builder[models.Message] {
-			return q.WhereEq("id", msg.ID).OrWhereEq("parent_id", msg.ID)
-		}).
-		Update(ctx, db.Values{"deleted_at": date.Now(ctx)})
-	if err != nil {
-		return err
-	}
-	if err := files.Forget(ctx, msg.ID); err != nil {
-		return err
-	}
 
-	return changed(ctx, msg, events.MessageDeleted)
+	return db.Transaction(ctx, func(ctx context.Context) error {
+		if _, err := model.Query[models.Message]().WhereNull("deleted_at").
+			WhereGroup(func(q *model.Builder[models.Message]) *model.Builder[models.Message] {
+				return q.WhereEq("id", msg.ID).OrWhereEq("parent_id", msg.ID)
+			}).
+			Update(ctx, db.Values{"deleted_at": date.Now(ctx)}); err != nil {
+			return err
+		}
+		if err := files.Forget(ctx, msg.ID); err != nil {
+			return err
+		}
+
+		return changed(ctx, msg, events.MessageDeleted)
+	})
 }
 
 func React(ctx context.Context, actor *models.Actor, id int64, emoji string) error {

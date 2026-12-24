@@ -111,8 +111,11 @@ func GeneralPath(ctx context.Context, ws *models.Workspace) (string, error) {
 	return fmt.Sprintf("/w/%s/c/%d", ws.Slug, id), err
 }
 
+// GeneralChannelID is the workspace's first public channel: people may rename or archive #geral.
 func GeneralChannelID(ctx context.Context, workspaceID int64) (int64, error) {
-	conv, err := model.Query[models.Conversation]().WhereEq("workspace_id", workspaceID).WhereEq("name", GeneralChannel).First(ctx)
+	conv, err := model.Query[models.Conversation]().WhereEq("workspace_id", workspaceID).
+		WhereEq("kind", models.KindChannel).WhereEq("private", false).
+		OrderByRaw("archived_at is not null").OrderBy("id").First(ctx)
 	if err != nil {
 		return 0, err
 	}

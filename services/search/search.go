@@ -19,6 +19,7 @@ type Filters struct {
 	In    int64
 	Since string
 	Type  string
+	Zone  *time.Location
 }
 
 type Message struct {
@@ -199,7 +200,8 @@ func narrow(ctx context.Context, q *db.Query, table, author string, f Filters) *
 	now := date.Now(ctx)
 	switch f.Since {
 	case "hoje":
-		q = q.WhereGe(table+".created_at", time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location()))
+		today := now.In(f.Zone)
+		q = q.WhereGe(table+".created_at", time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, f.Zone))
 	case "7d":
 		q = q.WhereGe(table+".created_at", now.Add(-7*24*time.Hour))
 	case "30d":

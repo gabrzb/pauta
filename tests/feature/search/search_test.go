@@ -186,3 +186,19 @@ func TestSearchIsOnlyForTheWorkspacesMembers(t *testing.T) {
 	outsider := o.client.Create(factories.User)
 	o.client.ActingAs(&outsider).Get("/w/atlas/search?q=rota").AssertNotFound()
 }
+
+func TestTodayStartsAtThePersonsMidnight(t *testing.T) {
+	o := newOffice(t)
+	prefs := models.DefaultPreferences
+	prefs.Timezone = "Asia/Tokyo"
+	if err := model.Update(o.client.Context(), &o.carla, db.Values{"preferences": db.NewJSON(prefs)}); err != nil {
+		t.Fatal(err)
+	}
+	o.client.TravelTo(time.Date(2027, 1, 10, 14, 0, 0, 0, time.UTC))
+	o.say(t, o.rotas, &o.ana, "rota de ontem às 23h")
+	o.client.TravelTo(time.Date(2027, 1, 10, 23, 0, 0, 0, time.UTC))
+
+	if got := texts(o.search(t, &o.carla, url.Values{"q": {"rota"}, "data": {"hoje"}})); len(got) != 0 {
+		t.Errorf("found %q, sent the day before in Tokyo", got)
+	}
+}
