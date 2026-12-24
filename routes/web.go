@@ -84,7 +84,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/login/code/preview", codepreviews.Store)
 		route.Get("/login/code/password", codepasswords.Create).WithHead(head.Head{Title: "Crie sua senha"})
 		route.Post("/login/code/password", codepasswords.Store)
-		route.Get("/signup", registrations.Create).WithHead(head.Head{Title: "Criar sua conta"})
+		route.Get("/signup", registrations.Create).WithHead(head.Head{Title: "Criar sua conta"}).
+			Middleware(middleware.ThrottlePerMinute(30).WithBucket("invite"))
 		route.Post("/signup", registrations.Store).Middleware(middleware.ThrottlePerMinute(5).WithBucket("signup"))
 		route.Get("/verify", verifications.Show).WithHead(head.Head{Title: "Confira seu e-mail"})
 		route.Post("/verify", verifications.Store)
@@ -158,6 +159,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 			route.Patch("/messages/{message}", messages.Update)
 			route.Delete("/messages/{message}", messages.Destroy)
 			route.Post("/messages/{message}/reactions", reactions.Store)
+			route.Delete("/messages/{message}/reactions", reactions.Destroy)
 			route.Post("/messages/{message}/pin", pins.Store)
 			route.Delete("/messages/{message}/pin", pins.Destroy)
 			route.Post("/messages/{message}/save", savedmessages.Store)

@@ -17,12 +17,14 @@ import (
 type Broadcast struct {
 	UserIDs []int64 `json:"user_ids"`
 	Body    string  `json:"body"`
+	Key     string  `json:"key"`
 }
 
 func (f *Broadcast) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.UserIDs, rule.Required, rule.Max(500)),
 		rule.Field(&f.Body, rule.Required.Message("Escreva a mensagem."), rule.Max(4000)),
+		rule.Field(&f.Key, rule.Required, rule.Max(40)),
 	)
 }
 
@@ -40,7 +42,7 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	err = jobs.SendDirectMessages(r, actor, members, strings.TrimSpace(form.Body))
+	err = jobs.SendDirectMessages(r, actor, members, strings.TrimSpace(form.Body), form.Key)
 	if err != nil {
 		return web.Fail(err)
 	}

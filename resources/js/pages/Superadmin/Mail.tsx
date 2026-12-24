@@ -2,7 +2,7 @@ import { router } from '@inertiajs/react';
 import { Loader2 } from 'lucide-react';
 import { MailFromField, MailServerFields, STARTTLS, useMailForm } from '@/components/mail-form';
 import { Button } from '@/components/ui/button';
-import { Section } from '@/layouts/superadmin-layout';
+import { Section } from '@/components/setting-row';
 
 interface Props {
     mail: {

@@ -3,7 +3,6 @@ package messaging
 import (
 	"context"
 	"slices"
-	"strconv"
 	"time"
 
 	"go.laravel.com/db"
@@ -101,14 +100,13 @@ func Page(ctx context.Context, actor *models.Actor, convID, from int64) (*Window
 
 func Saved(ctx context.Context, actor *models.Actor) ([]string, error) {
 	ids, err := db.Table("saved_messages").Join("messages", "messages.id", "=", "saved_messages.message_id").
-		Join("conversations", "conversations.id", "=", "messages.conversation_id").
-		WhereEq("saved_messages.user_id", actor.UserID).WhereEq("conversations.workspace_id", actor.WorkspaceID).
+		WhereEq("saved_messages.user_id", actor.UserID).WhereIn("messages.conversation_id", conversations.ReadableBy(actor)).
 		WhereNull("messages.deleted_at").
 		OrderBy("saved_messages.created_at").
 		Pluck[int64](ctx, "saved_messages.message_id")
 	saved := make([]string, len(ids))
 	for i, id := range ids {
-		saved[i] = strconv.FormatInt(id, 10)
+		saved[i] = models.IDString(id)
 	}
 
 	return saved, err
@@ -133,7 +131,7 @@ func quotesFor(ctx context.Context, messages []models.Message) (map[int64]*Quote
 		Body   string
 	}](ctx)
 	for _, r := range rows {
-		quotes[r.ID] = &Quote{ID: strconv.FormatInt(r.ID, 10), UserID: strconv.FormatInt(r.UserID, 10), Text: r.Body}
+		quotes[r.ID] = &Quote{ID: models.IDString(r.ID), UserID: models.IDString(r.UserID), Text: r.Body}
 	}
 
 	return quotes, err
@@ -175,13 +173,13 @@ func describe(ctx context.Context, messages []models.Message) ([]Item, error) {
 		if i == len(list) {
 			list = append(list, Reaction{Emoji: r.Emoji})
 		}
-		list[i].Users = append(list[i].Users, strconv.FormatInt(r.UserID, 10))
+		list[i].Users = append(list[i].Users, models.IDString(r.UserID))
 		reactions[r.MessageID] = list
 	}
 
 	for i, m := range messages {
 		items[i] = Item{
-			ID: strconv.FormatInt(m.ID, 10), ConvID: strconv.FormatInt(m.ConversationID, 10), UserID: strconv.FormatInt(m.UserID, 10),
+			ID: models.IDString(m.ID), ConvID: models.IDString(m.ConversationID), UserID: models.IDString(m.UserID),
 			TS: m.CreatedAt, Text: m.Body, Edited: m.EditedAt != nil, Pinned: m.PinnedAt != nil,
 			Reactions: reactions[m.ID], Attachments: attachments[m.ID], ClientID: m.ClientID,
 		}
@@ -192,7 +190,7 @@ func describe(ctx context.Context, messages []models.Message) ([]Item, error) {
 			items[i].Attachments = []files.File{}
 		}
 		if m.ParentID != nil {
-			items[i].ParentID = strconv.FormatInt(*m.ParentID, 10)
+			items[i].ParentID = models.IDString(*m.ParentID)
 		}
 		if m.ReplyToID != nil {
 			items[i].ReplyTo = quotes[*m.ReplyToID]

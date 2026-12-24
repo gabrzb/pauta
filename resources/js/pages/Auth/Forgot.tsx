@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { Link, useForm, usePage } from '@inertiajs/react';
 import { ArrowLeft, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { AuthLayout, Field, emailOk } from '@/layouts/auth-layout';
+import { AuthLayout } from '@/layouts/auth-layout';
+import { Field } from '@/components/field';
+import { emailOk } from '@/lib/utils';
 
 export default function Forgot() {
     const form = useForm({ email: '' });
@@ -19,7 +21,10 @@ export default function Forgot() {
                     </>
                 }
             >
-                <Link href="/login" className="flex items-center gap-1 text-muted-foreground hover:text-foreground">
+                <Link
+                    href="/login"
+                    className="flex items-center gap-1 text-muted-foreground hover:text-foreground max-md:min-h-10"
+                >
                     <ArrowLeft className="size-4" />
                     Voltar para o login
                 </Link>
@@ -54,7 +59,10 @@ export default function Forgot() {
                     Enviar link
                 </Button>
             </form>
-            <Link href="/login" className="flex items-center gap-1 text-muted-foreground hover:text-foreground">
+            <Link
+                href="/login"
+                className="flex items-center gap-1 text-muted-foreground hover:text-foreground max-md:min-h-10"
+            >
                 <ArrowLeft className="size-4" />
                 Voltar para o login
             </Link>

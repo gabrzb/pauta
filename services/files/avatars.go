@@ -4,11 +4,11 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"errors"
 	"fmt"
 	"image"
-	_ "image/gif"
 	"image/jpeg"
-	_ "image/png"
+	"io/fs"
 	"time"
 
 	"go.laravel.com/db"
@@ -54,10 +54,14 @@ type ResizeAvatar struct {
 
 func (j ResizeAvatar) Handle(ctx context.Context) error {
 	raw, err := storage.Get(ctx, j.Original)
+	// An earlier run already finished the picture.
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
 	if err != nil {
 		return err
 	}
-	img, _, err := image.Decode(bytes.NewReader(raw))
+	img, err := picture.Decode(bytes.NewReader(raw))
 	if err != nil {
 		return storage.Delete(ctx, j.Original)
 	}

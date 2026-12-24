@@ -1,6 +1,6 @@
 import { router, usePage } from '@inertiajs/react';
 import { AtSign, CheckCheck } from 'lucide-react';
-import { EmptyState, PageHeader } from '@/components/chat';
+import { EmptyState, PageHeader } from '@/components/page';
 import { NoteRow, readMentions } from '@/components/mentions';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -31,7 +31,7 @@ export default function Activity({ items }: { items: Note[] }) {
                 </Tabs>
             </PageHeader>
             {items.length ? (
-                <ul className="flex-1 space-y-0.5 overflow-y-auto p-2">
+                <ul className="flex-1 space-y-0.5 overflow-y-auto p-2 max-md:px-1.5">
                     {items.map((n) => (
                         <li key={n.id}>
                             <NoteRow n={n} />

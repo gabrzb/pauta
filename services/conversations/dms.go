@@ -60,10 +60,8 @@ func OpenDM(ctx context.Context, actor *models.Actor, userIDs []int64) (int64, e
 		if err := model.Create(ctx, &conv); err != nil {
 			return 0, err
 		}
-		for _, id := range everyone {
-			if err := addMember(ctx, &conv, id); err != nil {
-				return 0, err
-			}
+		if err := Enroll(ctx, &conv, everyone...); err != nil {
+			return 0, err
 		}
 
 		return conv.ID, event.Dispatch(ctx, events.InboxChanged{UserIDs: others, ConversationID: conv.ID, Mentioned: []string{}})

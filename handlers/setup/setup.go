@@ -4,13 +4,13 @@ import (
 	"errors"
 	"strings"
 
-	"go.laravel.com/hash"
 	"go.laravel.com/inertia"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
 	"app/models"
+	"app/rules"
 	"app/security"
 	"app/services/platform"
 	"app/services/setup"
@@ -25,10 +25,8 @@ type Account struct {
 func (f *Account) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.Name, rule.Required.Message("Informe nome e sobrenome."), rule.Max(255)),
-		rule.Field(&f.Email,
-			rule.Required.Message("Digite um e-mail válido."), rule.Email.Message("Digite um e-mail válido."), rule.Max(255)),
-		rule.Field(&f.Password,
-			rule.Required.Message("Use pelo menos 8 caracteres."), rule.Min(8).Message("Use pelo menos 8 caracteres."), hash.Password),
+		rules.Email(&f.Email),
+		rules.NewPassword(&f.Password),
 	)
 }
 

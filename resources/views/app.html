@@ -3,9 +3,11 @@
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#fafaf9">
         <script nonce="{{cspNonce}}">
             var t = document.documentElement.dataset.theme;
             document.documentElement.classList.toggle('dark', t === 'escuro' || (t === 'sistema' && matchMedia('(prefers-color-scheme: dark)').matches));
+            if (document.documentElement.classList.contains('dark')) document.querySelector('[name=theme-color]').content = '#1c1917';
         </script>
         {{viteReactRefresh}}
         {{vite "resources/js/app.tsx" (print "resources/js/pages/" .Component ".tsx")}}

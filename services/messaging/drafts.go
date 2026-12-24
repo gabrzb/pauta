@@ -45,7 +45,7 @@ func SaveDraft(ctx context.Context, actor *models.Actor, convID int64, parentID 
 
 func Drafts(ctx context.Context, actor *models.Actor) (map[string]string, error) {
 	rows, err := model.Query[models.Draft]().WhereEq("user_id", actor.UserID).
-		WhereIn("conversation_id", db.Table("conversations").Select("id").WhereEq("workspace_id", actor.WorkspaceID)).
+		WhereIn("conversation_id", conversations.ReadableBy(actor)).
 		Get(ctx)
 	if err != nil {
 		return nil, err

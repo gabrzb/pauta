@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { router, useForm } from '@inertiajs/react';
-import { Copy, MoreHorizontal, Search, UserMinus, UserPlus } from 'lucide-react';
-import { toast } from 'sonner';
-import { Avatar } from '@/components/chat';
+import { Copy, MoreHorizontal, UserMinus, UserPlus } from 'lucide-react';
+import { Avatar } from '@/components/avatar';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -32,9 +31,11 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { ROLE_LABELS, initials, seenAgo, useWorkspace } from '@/lib/workspace';
-import { cn } from '@/lib/utils';
-import type { Role, User } from '@/types';
+import { copy } from '@/lib/clipboard';
+import { asUser, ROLE_LABELS, seenAgo, useWorkspace } from '@/lib/workspace';
+import { cn, emailOk } from '@/lib/utils';
+import type { Role } from '@/types';
+import { SearchInput } from '@/components/search-input';
 
 interface Member {
     id: number;
@@ -56,23 +57,13 @@ interface Props {
 const ROLES: Role[] = ['admin', 'member', 'guest', 'messages_only'];
 const DAY = 86_400_000;
 
-const asUser = (m: Member): User => ({
-    id: String(m.user_id),
-    name: m.name,
-    initials: initials(m.name),
-    title: m.title,
-    email: m.email,
-    presence: 'offline',
-    lastSeen: '',
-});
-
 function Invite({ link }: { link: string }) {
     const { workspace } = useWorkspace();
     const [open, setOpen] = useState(false);
     const form = useForm({ emails: [] as string[] });
     const [emails, setEmails] = useState('');
     const list = emails.split(/[\s,;]+/).filter(Boolean);
-    const bad = list.filter((e) => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e));
+    const bad = list.filter((e) => !emailOk(e));
     const send = () => {
         form.transform(() => ({ emails: list }));
         form.post(`/w/${workspace.id}/admin/invites`, {
@@ -111,11 +102,7 @@ function Invite({ link }: { link: string }) {
                 </div>
                 <div className="flex items-center gap-2 rounded-md border bg-muted px-3 py-2 text-xs">
                     <span className="flex-1 truncate font-mono">{link}</span>
-                    <Button
-                        variant="ghost"
-                        size="xs"
-                        onClick={() => (navigator.clipboard?.writeText(link), toast('Link copiado'))}
-                    >
+                    <Button variant="ghost" size="xs" onClick={() => copy(link, 'Link copiado')}>
                         <Copy />
                         Copiar
                     </Button>
@@ -155,18 +142,15 @@ export default function Members({ members, pendingInvites, inviteLink }: Props) 
                         </div>
                         <Invite link={inviteLink} />
                     </div>
-                    <div className="relative max-w-xs">
-                        <Search className="absolute top-2 left-2.5 size-4 text-muted-foreground" />
-                        <Input
-                            aria-label="Filtrar membros"
-                            placeholder="Filtrar por nome ou e-mail"
-                            className="pl-8"
-                            value={q}
-                            onChange={(e) => setQ(e.target.value)}
-                        />
-                    </div>
-                    <div className="overflow-x-auto rounded-lg border bg-card">
-                        <table className="w-full min-w-[640px] text-left">
+                    <SearchInput
+                        label="Filtrar membros"
+                        placeholder="Filtrar por nome ou e-mail"
+                        className="max-w-xs max-md:max-w-none"
+                        value={q}
+                        onChange={setQ}
+                    />
+                    <div className="relative overflow-x-auto rounded-lg border bg-card">
+                        <table className="stack-table w-full text-left md:min-w-[640px]">
                             <thead className="bg-muted text-xs text-muted-foreground">
                                 <tr>
                                     <th className="px-4 py-2 font-semibold">Nome</th>
@@ -185,7 +169,7 @@ export default function Members({ members, pendingInvites, inviteLink }: Props) 
                                         !!u.last_seen_at && Date.now() - new Date(u.last_seen_at).getTime() > 30 * DAY;
                                     return (
                                         <tr key={u.id} className="border-t">
-                                            <td className="px-4 py-2.5">
+                                            <td data-cell="main" className="px-4 py-2.5">
                                                 <div className="flex items-center gap-2.5">
                                                     <Avatar user={asUser(u)} size={30} />
                                                     <div>
@@ -194,9 +178,9 @@ export default function Members({ members, pendingInvites, inviteLink }: Props) 
                                                     </div>
                                                 </div>
                                             </td>
-                                            <td>
+                                            <td className="max-md:basis-full">
                                                 {locked ? (
-                                                    <span className="px-2">{ROLE_LABELS[u.role]}</span>
+                                                    <span className="md:px-2">{ROLE_LABELS[u.role]}</span>
                                                 ) : (
                                                     <select
                                                         aria-label={`Função de ${u.name}`}
@@ -208,7 +192,7 @@ export default function Members({ members, pendingInvites, inviteLink }: Props) 
                                                                 { preserveScroll: true },
                                                             )
                                                         }
-                                                        className="h-8 rounded-md border bg-background px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                                        className="h-8 rounded-md border bg-background px-2 outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                                     >
                                                         {ROLES.map((r) => (
                                                             <option key={r} value={r}>
@@ -218,11 +202,19 @@ export default function Members({ members, pendingInvites, inviteLink }: Props) 
                                                     </select>
                                                 )}
                                             </td>
-                                            <td className={cn(stale ? 'text-destructive' : 'text-muted-foreground')}>
+                                            <td
+                                                data-label="Último acesso"
+                                                className={cn(stale ? 'text-destructive' : 'text-muted-foreground')}
+                                            >
                                                 {seenAgo(u.last_seen_at)}
                                             </td>
-                                            <td className="font-mono text-xs">{u.messages}</td>
-                                            <td className="pr-3 text-right">
+                                            <td
+                                                data-label="Mensagens"
+                                                className="font-mono text-xs max-md:font-sans max-md:text-sm max-md:text-muted-foreground"
+                                            >
+                                                {u.messages}
+                                            </td>
+                                            <td data-cell="actions" className="pr-3 text-right">
                                                 {!locked && (
                                                     <DropdownMenu>
                                                         <DropdownMenuTrigger
@@ -236,7 +228,7 @@ export default function Members({ members, pendingInvites, inviteLink }: Props) 
                                                         >
                                                             <MoreHorizontal />
                                                         </DropdownMenuTrigger>
-                                                        <DropdownMenuContent align="end" className="w-48">
+                                                        <DropdownMenuContent align="end" className="w-auto">
                                                             <DropdownMenuItem
                                                                 onClick={() =>
                                                                     router.post(
@@ -274,8 +266,8 @@ export default function Members({ members, pendingInvites, inviteLink }: Props) 
                     <AlertDialogHeader>
                         <AlertDialogTitle>Remover {removing?.name} do workspace?</AlertDialogTitle>
                         <AlertDialogDescription>
-                            Perde acesso aos canais e às mensagens diretas. As {removing?.messages ?? 0} mensagens
-                            enviadas continuam visíveis com o nome. Para voltar, será preciso um novo convite.
+                            Perde acesso aos canais e às mensagens diretas. As mensagens enviadas continuam visíveis com
+                            o nome. Para voltar, será preciso um novo convite.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <div className="space-y-1.5">

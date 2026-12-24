@@ -4,14 +4,10 @@ import (
 	"context"
 	"crypto/hmac"
 	"crypto/rand"
-	"crypto/sha256"
-	"database/sql"
-	"encoding/hex"
 	"errors"
 	"regexp"
 	"strings"
 
-	"go.laravel.com/crypt"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
@@ -39,8 +35,8 @@ func IssueAccessCode(ctx context.Context, workspaceID, userID int64) (string, er
 			return "", err
 		}
 		for {
-			code := "AT-" + randomReadable(5)
-			hashed, err := accessCodeHash(ctx, code)
+			code := "AT-" + RandomReadable(5)
+			hashed, err := keyedHash(ctx, "access", code)
 			if err != nil {
 				return "", err
 			}
@@ -84,8 +80,9 @@ func RedeemAccessCode(ctx context.Context, raw string) (*models.AccessCode, erro
 			Update(ctx, db.Values{"access_state": models.AccessActive}); err != nil {
 			return nil, err
 		}
+		// The password of an unverified e-mail may be somebody else's.
 		_, err = model.Query[models.User]().WhereEq("id", row.UserID).WhereNull("email_verified_at").
-			Update(ctx, db.Values{"email_verified_at": date.Now(ctx)})
+			Update(ctx, db.Values{"password": nil, "email_verified_at": date.Now(ctx)})
 
 		return row, err
 	})
@@ -96,7 +93,7 @@ func findAccessCode(ctx context.Context, raw string, lock bool) (*models.AccessC
 	if !accessCodeForm.MatchString(code) {
 		return nil, ErrInvalidCode
 	}
-	expected, err := accessCodeHash(ctx, "AT-"+code)
+	expected, err := keyedHash(ctx, "access", "AT-"+code)
 	if err != nil {
 		return nil, err
 	}
@@ -105,7 +102,7 @@ func findAccessCode(ctx context.Context, raw string, lock bool) (*models.AccessC
 		query = query.LockForUpdate()
 	}
 	row, err := query.First(ctx)
-	if errors.Is(err, sql.ErrNoRows) || err == nil && !hmac.Equal([]byte(row.CodeHash), []byte(expected)) {
+	if db.IsNotFound(err) || err == nil && !hmac.Equal([]byte(row.CodeHash), []byte(expected)) {
 		return nil, ErrInvalidCode
 	}
 	if err != nil {
@@ -154,37 +151,13 @@ func normalizeAccessCode(raw string) string {
 	return code
 }
 
-func randomReadable(n int) string {
+func RandomReadable(n int) string {
 	b := make([]byte, n)
+	rand.Read(b)
 	for i := range b {
-		b[i] = accessAlphabet[randIndex(len(accessAlphabet))]
+		// The alphabet has 32 characters, so no value is favored.
+		b[i] = accessAlphabet[b[i]%32]
 	}
 
 	return string(b)
-}
-
-func randIndex(n int) int {
-	var buf [1]byte
-	for {
-		if _, err := rand.Read(buf[:]); err != nil {
-			panic(err)
-		}
-		// 256 is a multiple of 32, so no value is favored.
-		if int(buf[0]) < 256/n*n {
-			return int(buf[0]) % n
-		}
-	}
-}
-
-// accessCodeHash is an HMAC with the application key: 32^5 codes are too few
-// for a plain hash to hide one.
-func accessCodeHash(ctx context.Context, code string) (string, error) {
-	encrypter, err := crypt.From(ctx)
-	if err != nil {
-		return "", err
-	}
-	mac := hmac.New(sha256.New, encrypter.Keys()[0])
-	mac.Write([]byte("access\n" + code))
-
-	return hex.EncodeToString(mac.Sum(nil)), nil
 }

@@ -2,9 +2,7 @@ package workspaces
 
 import (
 	"context"
-	"crypto/rand"
 	"errors"
-	"math/big"
 	"strings"
 	"unicode"
 
@@ -22,12 +20,11 @@ import (
 	"app/models"
 	"app/policies"
 	"app/services/access"
+	"app/services/identity"
 	"app/services/platform"
 )
 
 var ErrInvalidInvite = errors.New("workspaces: invalid invite")
-
-const codeAlphabet = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
 
 type Preview struct {
 	Workspace models.Workspace
@@ -296,7 +293,11 @@ func startLink(ctx context.Context, ws *models.Workspace, admin *models.User) er
 	if err != nil || exists {
 		return err
 	}
-	if _, err := model.Query[models.Conversation]().WhereEq("workspace_id", ws.ID).WhereEq("name", GeneralChannel).
+	general, err := GeneralChannelID(ctx, ws.ID)
+	if err != nil {
+		return err
+	}
+	if _, err := model.Query[models.Conversation]().WhereEq("id", general).
 		Update(ctx, db.Values{"created_by": admin.ID}); err != nil {
 		return err
 	}
@@ -321,11 +322,7 @@ func createInvite(ctx context.Context, ws *models.Workspace, inviterID int64, em
 		return nil, err
 	}
 	for {
-		code, err := randomCode()
-		if err != nil {
-			return nil, err
-		}
-		code = codePrefix(ws) + "-" + code
+		code := codePrefix(ws) + "-" + identity.RandomReadable(5)
 		taken, err := model.Query[models.Invite]().WhereEq("code", code).Exists(ctx)
 		if err != nil {
 			return nil, err
@@ -351,19 +348,6 @@ func codePrefix(ws *models.Workspace) string {
 	}
 
 	return prefix
-}
-
-func randomCode() (string, error) {
-	b := make([]byte, 5)
-	for i := range b {
-		n, err := rand.Int(rand.Reader, big.NewInt(int64(len(codeAlphabet))))
-		if err != nil {
-			return "", err
-		}
-		b[i] = codeAlphabet[n.Int64()]
-	}
-
-	return string(b), nil
 }
 
 func PendingInvites(ctx context.Context, workspaceID int64) (int, error) {

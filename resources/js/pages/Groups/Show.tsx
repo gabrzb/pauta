@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { Link, router } from '@inertiajs/react';
-import { ArrowRightLeft, Hash, Search, Send, ShieldCheck, Trash2, UserMinus, UserPlus, Users } from 'lucide-react';
-import { Avatar, EmptyState } from '@/components/chat';
-import { GroupIcon, ProfileBadge, Trail, asUser, type Group, type Person } from '@/components/groups';
+import { ArrowRightLeft, Hash, Send, ShieldCheck, Trash2, UserMinus, UserPlus, Users } from 'lucide-react';
+import { Avatar } from '@/components/avatar';
+import { EmptyState } from '@/components/page';
+import { GroupIcon, ProfileBadge, Trail, type Group, type Person } from '@/components/groups';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import {
@@ -34,8 +34,9 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { ROLE_LABELS, seenAgo, useWorkspace } from '@/lib/workspace';
+import { asUser, ROLE_LABELS, seenAgo, useWorkspace } from '@/lib/workspace';
 import { cn } from '@/lib/utils';
+import { SearchInput } from '@/components/search-input';
 
 interface Props {
     group: Group;
@@ -46,7 +47,7 @@ interface Props {
 type Open = 'remover' | 'excluir' | 'mensagem' | 'adicionar' | null;
 
 const toolbarButton =
-    'flex h-7 items-center gap-1.5 rounded-md border border-background/30 px-2.5 text-xs font-semibold hover:bg-background/10';
+    'flex h-7 max-md:h-10 items-center gap-1.5 rounded-md border border-background/30 px-2.5 text-xs font-semibold hover:bg-background/10';
 
 export default function GroupDetail({ group: g, groups, people }: Props) {
     const { ws } = useWorkspace();
@@ -56,6 +57,7 @@ export default function GroupDetail({ group: g, groups, people }: Props) {
     const [notify, setNotify] = useState(true);
     const [q, setQ] = useState('');
     const [body, setBody] = useState('');
+    const [key, setKey] = useState('');
     const [adding, setAdding] = useState<string[]>([]);
     const path = `/w/${ws}/admin/groups/${g.id}`;
     const byId = new Map(people.map((p) => [String(p.user_id), p]));
@@ -73,7 +75,7 @@ export default function GroupDetail({ group: g, groups, people }: Props) {
             <Trail ws={ws}>{g.name}</Trail>
             <div className="flex flex-wrap items-center gap-3.5">
                 <GroupIcon g={g} size={48} />
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 max-md:basis-[calc(100%-62px)]">
                     <h2 className="flex flex-wrap items-center gap-2.5 text-xl font-bold">
                         {g.name}
                         <ProfileBadge profile={g.profile} />
@@ -106,7 +108,7 @@ export default function GroupDetail({ group: g, groups, people }: Props) {
                         aria-selected={tab === k}
                         onClick={() => setTab(k)}
                         className={cn(
-                            '-mb-px border-b-2 px-0.5 pb-2.5 outline-none focus-visible:text-primary',
+                            '-mb-px border-b-2 md:px-0.5 pb-2.5 max-md:pt-2 outline-none focus-visible:text-primary',
                             tab === k
                                 ? 'border-primary font-bold'
                                 : 'border-transparent text-muted-foreground hover:text-foreground',
@@ -157,32 +159,31 @@ export default function GroupDetail({ group: g, groups, people }: Props) {
                                     </DropdownMenuContent>
                                 </DropdownMenu>
                             )}
-                            <button onClick={() => (setBody(''), setOpen('mensagem'))} className={toolbarButton}>
+                            <button
+                                onClick={() => (setBody(''), setKey(crypto.randomUUID()), setOpen('mensagem'))}
+                                className={toolbarButton}
+                            >
                                 <Send className="size-3.5" />
                                 Enviar mensagem
                             </button>
                             <button
                                 onClick={() => setOpen('remover')}
-                                className="flex h-7 items-center gap-1.5 rounded-md border border-[#FDA4AF] px-2.5 text-xs font-semibold text-[#FDA4AF] hover:bg-[#FDA4AF]/10 dark:border-destructive dark:text-destructive"
+                                className="flex h-7 max-md:h-10 items-center gap-1.5 rounded-md border border-[#FDA4AF] px-2.5 text-xs font-semibold text-[#FDA4AF] hover:bg-[#FDA4AF]/10 dark:border-destructive dark:text-destructive"
                             >
                                 <UserMinus className="size-3.5" />
                                 Remover do grupo
                             </button>
                         </div>
                     ) : (
-                        <div className="relative max-w-xs">
-                            <Search className="absolute top-2 left-2.5 size-4 text-muted-foreground" />
-                            <Input
-                                aria-label="Buscar no grupo"
-                                placeholder="Buscar no grupo"
-                                className="pl-8"
-                                value={q}
-                                onChange={(e) => setQ(e.target.value)}
-                            />
-                        </div>
+                        <SearchInput
+                            label="Buscar no grupo"
+                            className="max-w-xs max-md:max-w-none"
+                            value={q}
+                            onChange={setQ}
+                        />
                     )}
-                    <div className="overflow-x-auto rounded-lg border bg-card">
-                        <table className="w-full min-w-[640px] text-left">
+                    <div className="relative overflow-x-auto rounded-lg border bg-card">
+                        <table className="stack-table w-full text-left md:min-w-[640px]">
                             <thead className="bg-muted text-xs text-muted-foreground">
                                 <tr>
                                     <th className="w-10 px-4 py-2">
@@ -217,7 +218,7 @@ export default function GroupDetail({ group: g, groups, people }: Props) {
                                                     }
                                                 />
                                             </td>
-                                            <td>
+                                            <td data-cell="main">
                                                 <span className="flex items-center gap-2.5">
                                                     <Avatar user={asUser(p)} size={30} />
                                                     <span className="font-semibold">{p.name}</span>
@@ -225,6 +226,7 @@ export default function GroupDetail({ group: g, groups, people }: Props) {
                                             </td>
                                             <td className="text-muted-foreground">{ROLE_LABELS[p.role]}</td>
                                             <td
+                                                data-label="Último acesso"
                                                 className={
                                                     p.last_seen_at ? 'text-muted-foreground' : 'text-destructive'
                                                 }
@@ -275,7 +277,7 @@ export default function GroupDetail({ group: g, groups, people }: Props) {
             {tab === 'perfil' && (
                 <div className="max-w-xl space-y-3 rounded-lg border bg-card p-4">
                     <p>
-                        Todas as pessoas deste grupo usam o perfil <ProfileBadge profile={g.profile} />.
+                        Perfil de todas as pessoas deste grupo: <ProfileBadge profile={g.profile} />
                     </p>
                     <p className="text-muted-foreground">
                         Para mudar o que esse perfil permite, edite em Perfis de acesso. A mudança vale para todos os
@@ -289,11 +291,11 @@ export default function GroupDetail({ group: g, groups, people }: Props) {
             )}
 
             <div className="flex flex-wrap items-center gap-3 rounded-lg border px-4 py-3.5">
-                <div className="flex-1">
+                <div className="flex-1 max-md:basis-60">
                     <p className="font-bold">Excluir grupo</p>
                     <p className="text-xs text-muted-foreground">
-                        As {g.members.length} pessoas continuam no workspace e nos canais, mas perdem o perfil do grupo
-                        e voltam para “sem grupo”.
+                        As pessoas do grupo continuam no workspace e nos canais, mas perdem o perfil do grupo e voltam
+                        para “sem grupo”.
                     </p>
                 </div>
                 <Button variant="destructive" onClick={() => setOpen('excluir')}>
@@ -312,7 +314,7 @@ export default function GroupDetail({ group: g, groups, people }: Props) {
                         </AlertDialogTitle>
                         <AlertDialogDescription>
                             {open === 'excluir'
-                                ? `@${g.handle} deixa de funcionar. As ${g.members.length} pessoas continuam no workspace, sem grupo.`
+                                ? `@${g.handle} deixa de funcionar. As pessoas do grupo continuam no workspace, sem grupo.`
                                 : `${names.join(', ')} ${picked.length === 1 ? 'sai' : 'saem'} dos canais do grupo${
                                       g.channels.length ? ` (${g.channels.map((c) => `#${c.name}`).join(', ')})` : ''
                                   }, a não ser que outro grupo as mantenha lá. Continuam no workspace.`}
@@ -373,7 +375,7 @@ export default function GroupDetail({ group: g, groups, people }: Props) {
                             onClick={() =>
                                 router.post(
                                     `${path}/messages`,
-                                    { user_ids: ids, body },
+                                    { user_ids: ids, body, key },
                                     { preserveScroll: true, onSuccess: done },
                                 )
                             }

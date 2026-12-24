@@ -105,19 +105,27 @@ func Membership(ctx context.Context, slug string, userID int64) (*models.Workspa
 	return &ws, &member, nil
 }
 
+// GeneralPath leads to the workspace itself when it has no open public channel.
 func GeneralPath(ctx context.Context, ws *models.Workspace) (string, error) {
-	id, err := GeneralChannelID(ctx, ws.ID)
+	conv, err := general(ctx, ws.ID)
+	if db.IsNotFound(err) || err == nil && conv.ArchivedAt != nil {
+		return "/w/" + ws.Slug, nil
+	}
 
-	return fmt.Sprintf("/w/%s/c/%d", ws.Slug, id), err
+	return fmt.Sprintf("/w/%s/c/%d", ws.Slug, conv.ID), err
 }
 
 func GeneralChannelID(ctx context.Context, workspaceID int64) (int64, error) {
-	conv, err := model.Query[models.Conversation]().WhereEq("workspace_id", workspaceID).WhereEq("name", GeneralChannel).First(ctx)
-	if err != nil {
-		return 0, err
-	}
+	conv, err := general(ctx, workspaceID)
 
-	return conv.ID, nil
+	return conv.ID, err
+}
+
+// general is the first public channel: people may rename or archive #geral.
+func general(ctx context.Context, workspaceID int64) (models.Conversation, error) {
+	return model.Query[models.Conversation]().WhereEq("workspace_id", workspaceID).
+		WhereEq("kind", models.KindChannel).WhereEq("private", false).
+		OrderByRaw("archived_at is not null").OrderBy("id").First(ctx)
 }
 
 func Slug(name string) string {

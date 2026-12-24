@@ -50,7 +50,7 @@ function beep() {
 
 export function Realtime() {
     const s = useWorkspace();
-    const openId = s.url.split('?')[0].match(/\/c\/(\d+)/)?.[1];
+    const openId = s.openId;
 
     useEcho<Inbox>(
         `users.${s.me.id}`,

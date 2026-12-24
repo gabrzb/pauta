@@ -57,6 +57,9 @@ func TestSavedAndDraftsShowOnlyWhatIStillRead(t *testing.T) {
 	r.client.ActingAs(&r.carla).Get("/w/atlas/drafts").AssertOK().
 		AssertProp("items.0.convId", fmt.Sprint(r.conv.ID)).AssertProp("items.0.text", "pela metade").AssertPropMissing("items.1")
 
+	r.client.ActingAs(&r.carla).Get("/w/atlas/activity").
+		AssertProp("saved", []any{fmt.Sprint(msg.ID)}).AssertProp("drafts", map[string]any{fmt.Sprint(r.conv.ID): "pela metade"})
+
 	r.client.ActingAs(&r.carla).From("/w/atlas/drafts").PostJSON("/w/atlas/drafts", map[string]any{"conversation_id": r.conv.ID, "body": ""})
 	r.client.ActingAs(&r.carla).Get("/w/atlas/drafts").AssertProp("items", []any{})
 }

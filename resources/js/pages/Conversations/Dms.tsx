@@ -1,5 +1,5 @@
 import { MessagesSquare } from 'lucide-react';
-import { EmptyState } from '@/components/chat';
+import { EmptyState } from '@/components/page';
 
 export default function Dms() {
     return (

@@ -61,6 +61,22 @@ const removedUser = (id: string): User => ({
     lastSeen: '',
 });
 
+const conversationIn = (url: string) => url.match(/\/c\/(\d+)/)?.[1];
+
+export const convLabel = (c: Pick<Conversation, 'kind' | 'name'>) => (c.kind === 'canal' ? `#${c.name}` : c.name);
+
+export const isChannelName = (name: string) => /^[a-z0-9-]{2,40}$/.test(name);
+
+export const asUser = (p: { user_id: number; name: string; email: string; title?: string }): User => ({
+    id: String(p.user_id),
+    name: p.name,
+    initials: initials(p.name),
+    title: p.title ?? '',
+    email: p.email,
+    presence: 'offline',
+    lastSeen: '',
+});
+
 export function useWorkspace() {
     const { props, url } = usePage<WorkspaceProps>();
     const ws = url.match(/^\/w\/([^/?#]+)/)?.[1] ?? '';
@@ -82,9 +98,7 @@ export function useWorkspace() {
         presence: 'online' as const,
         role: props.role,
     };
-    // The open conversation is being read: the sidebar was counted before the server marked it.
-    const open = url.match(/\/c\/(\d+)/)?.[1];
-    const convs = (props.conversations ?? []).map((c) => (c.id === open ? { ...c, unread: 0, mentions: 0 } : c));
+    const convs = props.conversations ?? [];
     const others = props.otherChannels ?? [];
     const all = [...convs, ...others];
 
@@ -104,7 +118,6 @@ export function useWorkspace() {
         convs,
         others,
         messages: [...(props.messages ?? []), ...outgoing],
-        myGroup: props.myGroup,
         drafts: props.drafts ?? {},
         saved: props.saved ?? [],
         groupHandles: props.groupHandles ?? [],
@@ -114,6 +127,8 @@ export function useWorkspace() {
         can: (k: PermKey) => props.can?.[k] ?? false,
         user: (id: string) => members.find((u) => u.id === id) ?? removedUser(id),
         conv: (id: string): Conversation | undefined => all.find((c) => c.id === id),
+        openId: conversationIn(url),
+        unreadDms: (props.workspaces ?? []).reduce((n, w) => n + (w.unreadDms ?? 0), 0),
         unread: (convId: string) => all.find((c) => c.id === convId)?.unread ?? 0,
     };
 }
@@ -235,7 +250,10 @@ export function serverActions(ws: string, me: string, messages: Message[], saved
             saved.includes(id)
                 ? router.delete(`${message(id)}/save`, quiet)
                 : router.post(`${message(id)}/save`, {}, quiet),
-        react: (id, emoji) => router.post(`${message(id)}/reactions`, { emoji }, quiet),
+        react: (id, emoji) =>
+            messages.find((m) => m.id === id)?.reactions.some((r) => r.emoji === emoji && r.users.includes(me))
+                ? router.delete(`${message(id)}/reactions`, { ...quiet, data: { emoji } })
+                : router.post(`${message(id)}/reactions`, { emoji }, quiet),
         setDraft: (key, text) => {
             const parent = key.startsWith('thread:') ? key.slice('thread:'.length) : null;
             const convId = parent ? messages.find((m) => m.id === parent)?.convId : key;

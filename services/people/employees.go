@@ -195,6 +195,9 @@ func Block(ctx context.Context, actor *models.Actor, id int64) (*models.User, er
 		if err != nil {
 			return nil, err
 		}
+		if member.AccessState == models.AccessBlocked {
+			return user, nil
+		}
 		if err := model.Update(ctx, member, db.Values{"access_state": models.AccessBlocked, "blocked_at": date.Now(ctx)}); err != nil {
 			return nil, err
 		}
@@ -218,6 +221,9 @@ func Unblock(ctx context.Context, actor *models.Actor, id int64) (*models.User, 
 		if err != nil {
 			return nil, err
 		}
+		if member.AccessState != models.AccessBlocked {
+			return user, nil
+		}
 		state := models.AccessActive
 		if member.LastSeenAt == nil {
 			state = models.AccessWaiting
@@ -239,7 +245,7 @@ func findEmployee(ctx context.Context, actor *models.Actor, id int64) (*models.W
 		return nil, nil, auth.DenyAsNotFound()
 	}
 
-	return member, user, auth.AuthorizeFor(ctx, actor, policies.ManageAccess(member))
+	return member, user, auth.AuthorizeFor(ctx, actor, policies.ManageMember(member))
 }
 
 func issue(ctx context.Context, ws *models.Workspace, member *models.WorkspaceMember, user *models.User) error {
@@ -270,15 +276,26 @@ func checkLines(ctx context.Context, workspaceID int64, lines []NewEmployee) ([]
 		numbers = append(numbers, line.EmployeeNumber)
 		emails = append(emails, line.Email)
 	}
-	// A removed member keeps their number: the unique index counts them.
-	taken, err := model.Query[models.WorkspaceMember]().WhereEq("workspace_id", workspaceID).WhereIn("employee_number", numbers).
-		Pluck[string](ctx, "employee_number")
+	// A removed member keeps their number, for when they come back: the unique index counts them.
+	taken, err := db.Table("workspace_members").Join("users", "users.id", "=", "workspace_members.user_id").
+		WhereEq("workspace_members.workspace_id", workspaceID).WhereIn("workspace_members.employee_number", numbers).
+		Select("workspace_members.employee_number", "users.email", "workspace_members.removed_at").
+		Get[struct {
+		EmployeeNumber string
+		Email          string
+		RemovedAt      *time.Time
+	}](ctx)
 	if err != nil {
 		return nil, nil, err
 	}
 	seen := map[string]bool{}
-	for _, n := range taken {
-		seen[n] = true
+	returning := map[string]string{}
+	for _, t := range taken {
+		if t.RemovedAt != nil {
+			returning[t.EmployeeNumber] = t.Email
+		} else {
+			seen[t.EmployeeNumber] = true
+		}
 	}
 	here, err := db.Table("users").Join("workspace_members", "workspace_members.user_id", "=", "users.id").
 		WhereEq("workspace_members.workspace_id", workspaceID).WhereNull("workspace_members.removed_at").
@@ -311,7 +328,7 @@ func checkLines(ctx context.Context, workspaceID int64, lines []NewEmployee) ([]
 			message = "E-mail inválido."
 		case slices.Contains(superadmins, line.Email):
 			message = "Este e-mail não pode ser usado."
-		case seen[line.EmployeeNumber]:
+		case seen[line.EmployeeNumber], returning[line.EmployeeNumber] != "" && returning[line.EmployeeNumber] != line.Email:
 			message = "Matrícula já cadastrada."
 		case present[line.Email]:
 			message = "Já faz parte do workspace."

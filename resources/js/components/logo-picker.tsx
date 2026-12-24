@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { router } from '@inertiajs/react';
 import { Button } from '@/components/ui/button';
-import { Logo } from '@/layouts/auth-layout';
+import { Logo } from '@/components/logo';
 import { usePlatform } from '@/lib/platform';
 
 export function LogoPicker() {

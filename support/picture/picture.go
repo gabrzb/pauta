@@ -1,9 +1,43 @@
 package picture
 
 import (
+	"errors"
 	"image"
 	"image/color"
+	_ "image/gif"
+	_ "image/jpeg"
+	_ "image/png"
+	"io"
 )
+
+const maxPixels = 50_000_000
+
+var ErrTooBig = errors.New("picture: too many pixels")
+
+// Check reads only the header: a small file can unfold into gigabytes.
+func Check(file io.Reader) error {
+	size, _, err := image.DecodeConfig(file)
+	if err != nil {
+		return err
+	}
+	if size.Width < 1 || size.Height < 1 || size.Width > maxPixels/size.Height {
+		return ErrTooBig
+	}
+
+	return nil
+}
+
+func Decode(file io.ReadSeeker) (image.Image, error) {
+	if err := Check(file); err != nil {
+		return nil, err
+	}
+	if _, err := file.Seek(0, io.SeekStart); err != nil {
+		return nil, err
+	}
+	img, _, err := image.Decode(file)
+
+	return img, err
+}
 
 func Scale(img image.Image, from image.Rectangle, w, h int) image.Image {
 	dst := image.NewRGBA(image.Rect(0, 0, w, h))

@@ -1,4 +1,4 @@
-export type Presence = 'online' | 'ausente' | 'offline';
+export type Presence = 'online' | 'offline';
 export type Role = 'owner' | 'admin' | 'member' | 'guest' | 'messages_only';
 export type PermKey =
     | 'attachments'
@@ -105,12 +105,6 @@ export interface Message {
     status?: 'fila' | 'erro';
 }
 
-export interface Group {
-    id: string;
-    name: string;
-    owner: string;
-}
-
 export interface Prefs {
     theme: 'claro' | 'escuro' | 'sistema';
     density: 'compacta' | 'confortavel';
@@ -131,7 +125,6 @@ export type WorkspaceProps = {
     conversations?: Conversation[];
     otherChannels?: Conversation[];
     messages?: Message[];
-    myGroup?: Group;
     drafts?: Record<string, string>;
     saved?: string[];
     role?: Role;

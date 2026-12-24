@@ -3,7 +3,6 @@ package identity
 import (
 	"cmp"
 	"context"
-	"database/sql"
 	"errors"
 	"strings"
 
@@ -28,7 +27,7 @@ func Register(ctx context.Context, name, email, password string) (*models.User, 
 	}
 
 	return db.TransactionValue(ctx, func(ctx context.Context) (*models.User, error) {
-		existing, err := model.Query[models.User]().Where("email", "=", email).First(ctx)
+		existing, err := model.Query[models.User]().WhereEq("email", email).First(ctx)
 		if err == nil {
 			brand, err := platform.Brand(ctx)
 			if err != nil {
@@ -37,7 +36,7 @@ func Register(ctx context.Context, name, email, password string) (*models.User, 
 
 			return nil, mail.To(&existing).Queue(ctx, mails.AccountExists{Brand: brand})
 		}
-		if !errors.Is(err, sql.ErrNoRows) {
+		if !db.IsNotFound(err) {
 			return nil, err
 		}
 
@@ -60,11 +59,11 @@ func MarkEmailVerified(ctx context.Context, user *models.User) error {
 
 func UserFromProfile(ctx context.Context, profile *social.Profile, mayCreate bool) (*models.User, error) {
 	linked, err := model.Query[models.User]().
-		Where("provider", "=", profile.Provider).Where("provider_id", "=", profile.ID).First(ctx)
+		WhereEq("provider", profile.Provider).WhereEq("provider_id", profile.ID).First(ctx)
 	if err == nil {
 		return &linked, nil
 	}
-	if !errors.Is(err, sql.ErrNoRows) {
+	if !db.IsNotFound(err) {
 		return nil, err
 	}
 
@@ -73,8 +72,8 @@ func UserFromProfile(ctx context.Context, profile *social.Profile, mayCreate boo
 		return nil, nil
 	}
 
-	user, err := model.Query[models.User]().Where("email", "=", email).First(ctx)
-	if errors.Is(err, sql.ErrNoRows) {
+	user, err := model.Query[models.User]().WhereEq("email", email).First(ctx)
+	if db.IsNotFound(err) {
 		if !mayCreate {
 			return nil, ErrSignUpClosed
 		}

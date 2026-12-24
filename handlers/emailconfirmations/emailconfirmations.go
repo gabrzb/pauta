@@ -12,8 +12,7 @@ import (
 )
 
 type Form struct {
-	Enabled         bool   `json:"enabled"`
-	CurrentPassword string `json:"current_password"`
+	Enabled bool `json:"enabled"`
 }
 
 func Update(r *web.Request) *web.Response {
@@ -21,7 +20,7 @@ func Update(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := security.ConfirmPassword(r, form.CurrentPassword); err != nil {
+	if err := security.ConfirmPassword(r); err != nil {
 		return web.Fail(err)
 	}
 	user, message := models.CurrentUser(r), "Código por e-mail desativado"

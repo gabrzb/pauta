@@ -3,7 +3,6 @@ package messaging
 import (
 	"context"
 	"slices"
-	"strconv"
 
 	"go.laravel.com/broadcast"
 	"go.laravel.com/db"
@@ -49,7 +48,7 @@ func posted(ctx context.Context, actor *models.Actor, conv *models.Conversation,
 	mentioned := []string{}
 	for _, id := range members {
 		if mentions(list, id) || slices.Contains(inGroups, id) {
-			mentioned = append(mentioned, strconv.FormatInt(id, 10))
+			mentioned = append(mentioned, models.IDString(id))
 		}
 	}
 

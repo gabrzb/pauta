@@ -23,7 +23,26 @@ type Post struct {
 	AttachmentIDs []int64
 }
 
+// Send may be repeated with the same ClientID: the message goes out once, and
+// the retry finds it even if the conversation changed since.
 func Send(ctx context.Context, actor *models.Actor, convID int64, p Post) (*models.Message, error) {
+	if sent, err := sentBefore(ctx, actor, p.ClientID); sent != nil || err != nil {
+		return sent, err
+	}
+	msg, err := send(ctx, actor, convID, p)
+	if err != nil {
+		// A retry that raced the first send finds it now.
+		if sent, _ := sentBefore(ctx, actor, p.ClientID); sent != nil {
+			return sent, nil
+		}
+
+		return nil, err
+	}
+
+	return msg, nil
+}
+
+func send(ctx context.Context, actor *models.Actor, convID int64, p Post) (*models.Message, error) {
 	conv, err := conversations.Member(ctx, actor, convID)
 	if err != nil {
 		return nil, err
@@ -42,9 +61,6 @@ func Send(ctx context.Context, actor *models.Actor, convID int64, p Post) (*mode
 			WhereNull("deleted_at").Find(ctx, *p.ReplyToID); err != nil {
 			return nil, err
 		}
-	}
-	if sent, err := sentBefore(ctx, actor, p.ClientID); sent != nil || err != nil {
-		return sent, err
 	}
 	if err := files.Check(ctx, actor, conv.ID, p.AttachmentIDs); err != nil {
 		return nil, err
@@ -68,10 +84,6 @@ func Send(ctx context.Context, actor *models.Actor, convID int64, p Post) (*mode
 
 		return posted(ctx, actor, conv, &msg, mentions)
 	})
-	// A retry that raced the first send finds it now.
-	if db.IsUniqueViolation(err) {
-		return sentBefore(ctx, actor, p.ClientID)
-	}
 
 	return &msg, err
 }
@@ -102,22 +114,25 @@ func Delete(ctx context.Context, actor *models.Actor, id int64) error {
 	if err != nil {
 		return err
 	}
-	_, err = model.Query[models.Message]().WhereNull("deleted_at").
-		WhereGroup(func(q *model.Builder[models.Message]) *model.Builder[models.Message] {
-			return q.WhereEq("id", msg.ID).OrWhereEq("parent_id", msg.ID)
-		}).
-		Update(ctx, db.Values{"deleted_at": date.Now(ctx)})
-	if err != nil {
-		return err
-	}
-	if err := files.Forget(ctx, msg.ID); err != nil {
-		return err
-	}
 
-	return changed(ctx, msg, events.MessageDeleted)
+	return db.Transaction(ctx, func(ctx context.Context) error {
+		n, err := model.Query[models.Message]().WhereNull("deleted_at").
+			WhereGroup(func(q *model.Builder[models.Message]) *model.Builder[models.Message] {
+				return q.WhereEq("id", msg.ID).OrWhereEq("parent_id", msg.ID)
+			}).
+			Update(ctx, db.Values{"deleted_at": date.Now(ctx)})
+		if err != nil || n == 0 {
+			return err
+		}
+		if err := files.Forget(ctx, msg.ID); err != nil {
+			return err
+		}
+
+		return changed(ctx, msg, events.MessageDeleted)
+	})
 }
 
-func React(ctx context.Context, actor *models.Actor, id int64, emoji string) error {
+func React(ctx context.Context, actor *models.Actor, id int64, emoji string, on bool) error {
 	msg, conv, err := Visible(ctx, actor, id)
 	if err != nil {
 		return err
@@ -129,18 +144,16 @@ func React(ctx context.Context, actor *models.Actor, id int64, emoji string) err
 		return conversations.ErrArchived
 	}
 
-	reactions := db.Table("reactions").WhereEq("message_id", msg.ID).WhereEq("user_id", actor.UserID).WhereEq("emoji", emoji)
-	taken, err := reactions.Delete(ctx)
-	if err != nil {
-		return err
-	}
-	if taken == 0 {
-		_, err = db.Table("reactions").InsertOrIgnore(ctx, db.Values{
+	var n int64
+	if on {
+		n, err = db.Table("reactions").InsertOrIgnore(ctx, db.Values{
 			"message_id": msg.ID, "user_id": actor.UserID, "emoji": emoji, "created_at": date.Now(ctx),
 		})
-		if err != nil {
-			return err
-		}
+	} else {
+		n, err = db.Table("reactions").WhereEq("message_id", msg.ID).WhereEq("user_id", actor.UserID).WhereEq("emoji", emoji).Delete(ctx)
+	}
+	if err != nil || n == 0 {
+		return err
 	}
 
 	return changed(ctx, msg, events.MessageReacted)
@@ -156,6 +169,9 @@ func Pin(ctx context.Context, actor *models.Actor, id int64, pinned bool) error 
 	}
 	if conv.ArchivedAt != nil {
 		return conversations.ErrArchived
+	}
+	if (msg.PinnedAt != nil) == pinned {
+		return nil
 	}
 	values := db.Values{"pinned_at": nil, "pinned_by": nil}
 	if pinned {

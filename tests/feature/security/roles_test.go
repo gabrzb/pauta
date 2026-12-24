@@ -33,18 +33,18 @@ func TestRoleEscalation(t *testing.T) {
 	}{
 		{"owner promotes a member", owner, policies.ChangeRole(&member, models.RoleAdmin), true},
 		{"admin promotes a member", admin, policies.ChangeRole(&member, models.RoleAdmin), true},
-		{"admin removes a member", admin, policies.RemoveMember(&member), true},
+		{"admin removes a member", admin, policies.ManageMember(&member), true},
 		{"admin demotes the owner", admin, policies.ChangeRole(&owner, models.RoleMember), false},
-		{"admin removes the owner", admin, policies.RemoveMember(&owner), false},
+		{"admin removes the owner", admin, policies.ManageMember(&owner), false},
 		{"admin makes a second owner", admin, policies.ChangeRole(&member, models.RoleOwner), false},
 		{"owner hands over ownership", owner, policies.ChangeRole(&member, models.RoleOwner), false},
 		{"admin changes their own role", admin, policies.ChangeRole(&admin, models.RoleOwner), false},
 		{"owner changes their own role", owner, policies.ChangeRole(&owner, models.RoleMember), false},
 		{"member promotes themselves", member, policies.ChangeRole(&member, models.RoleAdmin), false},
 		{"member demotes the admin", member, policies.ChangeRole(&admin, models.RoleGuest), false},
-		{"member removes someone", member, policies.RemoveMember(&admin), false},
+		{"member removes someone", member, policies.ManageMember(&admin), false},
 		{"owner changes another workspace's member", owner, policies.ChangeRole(&elsewhere, models.RoleGuest), false},
-		{"owner removes another workspace's member", owner, policies.RemoveMember(&elsewhere), false},
+		{"owner removes another workspace's member", owner, policies.ManageMember(&elsewhere), false},
 	}
 	for _, c := range cases {
 		ok, err := auth.Allows(ctx, actor(c.by), c.ability)

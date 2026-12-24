@@ -142,7 +142,7 @@ func Delete(ctx context.Context, actor *models.Actor, id int64) (*models.Group, 
 	}
 
 	return group, db.Transaction(ctx, func(ctx context.Context) error {
-		if _, err := model.Query[models.Group]().WhereEq("id", group.ID).Delete(ctx); err != nil {
+		if n, err := model.Query[models.Group]().WhereEq("id", group.ID).Delete(ctx); err != nil || n == 0 {
 			return err
 		}
 
@@ -196,10 +196,15 @@ func join(ctx context.Context, group *models.Group, userIDs []int64) error {
 			return err
 		}
 	}
-	for _, id := range userIDs {
-		if _, err := db.Table("group_members").InsertOrIgnore(ctx, db.Values{"group_id": group.ID, "user_id": id}); err != nil {
-			return err
-		}
+	if len(userIDs) == 0 {
+		return nil
+	}
+	rows := make([]db.Values, len(userIDs))
+	for i, id := range userIDs {
+		rows[i] = db.Values{"group_id": group.ID, "user_id": id}
+	}
+	if _, err := db.Table("group_members").InsertOrIgnore(ctx, rows...); err != nil {
+		return err
 	}
 	channels, err := model.Query[models.Conversation]().
 		WhereIn("id", db.Table("group_channels").Select("conversation_id").WhereEq("group_id", group.ID)).Get(ctx)
@@ -207,7 +212,7 @@ func join(ctx context.Context, group *models.Group, userIDs []int64) error {
 		return err
 	}
 	for _, c := range channels {
-		if err := conversations.Enroll(ctx, &c, userIDs); err != nil {
+		if err := conversations.Enroll(ctx, &c, userIDs...); err != nil {
 			return err
 		}
 	}
@@ -219,24 +224,15 @@ func leave(ctx context.Context, group *models.Group, userIDs []int64) error {
 	if _, err := db.Table("group_members").WhereEq("group_id", group.ID).WhereIn("user_id", userIDs).Delete(ctx); err != nil {
 		return err
 	}
-	channels, err := db.Table("group_channels").WhereEq("group_id", group.ID).Pluck[int64](ctx, "conversation_id")
-	if err != nil || len(channels) == 0 {
-		return err
-	}
-	for _, user := range userIDs {
-		kept, err := db.Table("group_channels").Join("group_members", "group_members.group_id", "=", "group_channels.group_id").
-			WhereEq("group_members.user_id", user).WhereIn("group_channels.conversation_id", channels).
-			Pluck[int64](ctx, "group_channels.conversation_id")
-		if err != nil {
-			return err
-		}
-		gone := slices.DeleteFunc(slices.Clone(channels), func(c int64) bool { return slices.Contains(kept, c) })
-		if err := conversations.Unenroll(ctx, gone, []int64{user}); err != nil {
-			return err
-		}
-	}
+	// Another group of theirs may keep them in the channel.
+	_, err := db.Table("conversation_members").WhereIn("user_id", userIDs).
+		WhereIn("conversation_id", db.Table("group_channels").Select("conversation_id").WhereEq("group_id", group.ID)).
+		WhereNotExists(db.Table("group_channels").Join("group_members", "group_members.group_id", "=", "group_channels.group_id").
+			WhereColumn("group_channels.conversation_id", "=", "conversation_members.conversation_id").
+			WhereColumn("group_members.user_id", "=", "conversation_members.user_id")).
+		Delete(ctx)
 
-	return nil
+	return err
 }
 
 func ownChannel(ctx context.Context, actor *models.Actor, group *models.Group) (*models.Conversation, error) {

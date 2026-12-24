@@ -30,6 +30,11 @@ test('a message from one tab shows up in the other without a reload, and offline
     await expect(other.getByRole('log').getByText('Bom dia, pessoal')).toBeVisible();
     await expect(page.getByRole('log').getByText('Bom dia, pessoal')).toHaveCount(1);
 
+    await page.getByPlaceholder(/^Mensagem em/).fill('Uma vez só');
+    await page.getByPlaceholder(/^Mensagem em/).press('Control+Enter');
+    await expect(other.getByRole('log').getByText('Uma vez só')).toBeVisible();
+    await expect(other.getByRole('log').getByText('Uma vez só')).toHaveCount(1);
+
     await context.setOffline(true);
     await send(page, 'Chegando no pátio');
     await expect(page.getByText('Na fila, sai quando a conexão voltar')).toBeVisible();

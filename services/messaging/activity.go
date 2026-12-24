@@ -2,7 +2,6 @@ package messaging
 
 import (
 	"context"
-	"strconv"
 	"time"
 
 	"go.laravel.com/db"
@@ -40,7 +39,8 @@ type Author struct {
 	Avatar   string `json:"avatar"`
 }
 
-const isNew = `messages.created_at >= cm.joined_at and messages.id > greatest(coalesce(me.read_mention_id, 0),
+// IsNew needs the tables of reached, under the same names.
+const IsNew = `messages.created_at >= cm.joined_at and messages.id > greatest(coalesce(me.read_mention_id, 0),
 	coalesce(case when messages.parent_id is null then cm.last_read_message_id else tr.last_read_message_id end, 0))`
 
 func reached(userID int64) *db.Query {
@@ -85,7 +85,7 @@ func Activity(ctx context.Context, userID int64, kind string, limit int) ([]Note
 	rows, err := q.Join("workspaces as w", "w.id", "=", "c.workspace_id").Join("users as a", "a.id", "=", "messages.user_id").
 		Select("messages.id", "messages.conversation_id", "messages.parent_id", "messages.body", "messages.created_at").
 		SelectRaw("c.name as channel, w.slug as workspace, a.id as author_id, a.name as author, a.avatar_path").
-		SelectRaw("(" + isNew + ") as is_new").
+		SelectRaw("(" + IsNew + ") as is_new").
 		OrderByDesc("messages.id").Limit(limit).
 		Get[struct {
 		ID             int64
@@ -119,10 +119,10 @@ func Activity(ctx context.Context, userID int64, kind string, limit int) ([]Note
 	notes := make([]Note, len(rows))
 	for i, r := range rows {
 		notes[i] = Note{
-			ID: strconv.FormatInt(r.ID, 10), ConvID: strconv.FormatInt(r.ConversationID, 10),
+			ID: models.IDString(r.ID), ConvID: models.IDString(r.ConversationID),
 			TS: r.CreatedAt, Text: r.Body, Kind: KindReply, New: r.IsNew, Workspace: r.Workspace,
 			Author: Author{
-				ID: strconv.FormatInt(r.AuthorID, 10), Name: r.Author,
+				ID: models.IDString(r.AuthorID), Name: r.Author,
 				Initials: models.Initials(r.Author), Avatar: models.AvatarVersion(r.AvatarPath),
 			},
 		}
@@ -130,7 +130,7 @@ func Activity(ctx context.Context, userID int64, kind string, limit int) ([]Note
 			notes[i].Kind = KindMention
 		}
 		if r.ParentID != nil {
-			notes[i].ParentID = strconv.FormatInt(*r.ParentID, 10)
+			notes[i].ParentID = models.IDString(*r.ParentID)
 		}
 		if r.Channel != nil {
 			notes[i].Where = "#" + *r.Channel
@@ -141,7 +141,7 @@ func Activity(ctx context.Context, userID int64, kind string, limit int) ([]Note
 }
 
 func NewMentions(ctx context.Context, userID int64) (int, error) {
-	return reached(userID).WhereIn("messages.id", mentionsOf(userID)).WhereRaw(isNew).Count(ctx)
+	return reached(userID).WhereIn("messages.id", mentionsOf(userID)).WhereRaw(IsNew).Count(ctx)
 }
 
 func ReadMentions(ctx context.Context, userID, until int64) error {

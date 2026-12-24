@@ -1,19 +1,13 @@
 package memberpasswords
 
 import (
-	"context"
-
 	"go.laravel.com/auth"
 	"go.laravel.com/inertia"
-	"go.laravel.com/mail"
 	"go.laravel.com/web"
 
-	"app/mails"
-	"app/models"
 	"app/policies"
 	"app/security"
 	"app/services/people"
-	"app/services/platform"
 )
 
 func Store(r *web.Request) *web.Response {
@@ -26,22 +20,15 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := auth.AuthorizeFor(r, actor, policies.ResetPassword(member)); err != nil {
+	if err := auth.AuthorizeFor(r, actor, policies.ManageMember(member)); err != nil {
 		return web.Fail(err)
 	}
 
-	err = auth.SendResetLinkWith(r, user.Email, func(ctx context.Context, user *models.User, link string) error {
-		brand, err := platform.Brand(ctx)
-		if err != nil {
-			return err
-		}
-
-		return mail.To(user).Queue(ctx, mails.ResetPassword{Brand: brand, Link: link})
-	})
+	err = security.SendPasswordLink(r, user.Email)
 	if err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "toast", "Senha de "+user.Name+" redefinida; link enviado por e-mail")
+	inertia.Flash(r, "toast", "Link para "+user.Name+" criar uma senha nova enviado por e-mail")
 
 	return web.Back()
 }

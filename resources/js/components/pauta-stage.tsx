@@ -10,7 +10,7 @@ function Seal({ name, initials }: { name: string; initials: string }) {
             viewBox="0 0 190 190"
             role="img"
             aria-label={name}
-            className="absolute top-0 right-0 size-28 rotate-8 rounded-full bg-white shadow-[0_10px_28px_#7F1D1D40] lg:top-auto lg:right-auto lg:bottom-[calc(26*var(--u))] lg:left-[calc(-29*var(--u))] lg:size-[calc(190*var(--u))]"
+            className="absolute top-0 right-0 size-28 max-[22.4rem]:size-20 rotate-8 rounded-full bg-white shadow-[0_10px_28px_#7F1D1D40] lg:top-auto lg:right-auto lg:bottom-[calc(26*var(--u))] lg:left-[calc(-29*var(--u))] lg:size-[calc(190*var(--u))]"
         >
             <path id="seal-ring" d="M95 31a64 64 0 1 1-.01 0" fill="none" />
             <text className="font-mono text-[11px]" fill="#0F2A4A">

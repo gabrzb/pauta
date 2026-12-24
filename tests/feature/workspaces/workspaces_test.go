@@ -9,6 +9,7 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/mailtest"
+	"go.laravel.com/model"
 
 	"app/database/factories"
 	"app/models"
@@ -162,4 +163,19 @@ func TestTheSwitcherListsEveryWorkspaceOfTheUser(t *testing.T) {
 			AssertProp("workspaces.1.initials", "FV").
 			AssertPropMissing("workspaces.2")
 	}
+}
+
+func TestInvitesWorkAfterTheGeneralChannelIsRenamed(t *testing.T) {
+	client := tests.New(t)
+	ana := client.Create(factories.User)
+	ws := tests.Workspace(t, client, &ana, "Atlas")
+	carla := client.Create(factories.User)
+	general, err := model.Query[models.Conversation]().WhereEq("workspace_id", ws.ID).First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := fmt.Sprintf("/w/atlas/c/%d", general.ID)
+	client.ActingAs(&ana).PutJSON(path, map[string]any{"name": "todos", "topic": "", "description": ""}).AssertValid()
+
+	client.ActingAs(&carla).WithoutRedirects().Post("/invite/"+tests.LinkCode(t, client, ws), nil).AssertRedirect(path)
 }

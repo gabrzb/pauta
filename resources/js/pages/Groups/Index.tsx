@@ -1,19 +1,20 @@
 import { useState } from 'react';
 import { Link, router } from '@inertiajs/react';
-import { Copy, Hash, Info, MoreHorizontal, Pencil, Plus, Search, UserPlus, UsersRound } from 'lucide-react';
-import { toast } from 'sonner';
-import { Avatar, EmptyState } from '@/components/chat';
-import { GroupIcon, ProfileBadge, PROFILES, asUser, type Group, type Person } from '@/components/groups';
+import { Copy, Hash, Info, MoreHorizontal, Pencil, Plus, UserPlus, UsersRound } from 'lucide-react';
+import { Avatar } from '@/components/avatar';
+import { EmptyState } from '@/components/page';
+import { GroupIcon, ProfileBadge, PROFILES, type Group, type Person } from '@/components/groups';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Input } from '@/components/ui/input';
 import {
     DropdownMenu,
     DropdownMenuContent,
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { ROLE_LABELS, seenAgo, useWorkspace } from '@/lib/workspace';
+import { copy } from '@/lib/clipboard';
+import { asUser, ROLE_LABELS, seenAgo, useWorkspace } from '@/lib/workspace';
+import { SearchInput } from '@/components/search-input';
 
 interface Props {
     groups: Group[];
@@ -55,21 +56,17 @@ export default function Groups({ groups, ungrouped, people }: Props) {
                 </Button>
             </div>
             <div className="flex flex-wrap gap-2">
-                <div className="relative w-full max-w-xs">
-                    <Search className="absolute top-2 left-2.5 size-4 text-muted-foreground" />
-                    <Input
-                        aria-label="Filtrar grupos"
-                        placeholder="Filtrar grupos"
-                        className="pl-8"
-                        value={q}
-                        onChange={(e) => setQ(e.target.value)}
-                    />
-                </div>
+                <SearchInput
+                    label="Filtrar grupos"
+                    className="w-full max-w-xs max-md:max-w-none"
+                    value={q}
+                    onChange={setQ}
+                />
                 <select
                     aria-label="Perfil de acesso"
                     value={profile}
                     onChange={(e) => setProfile(e.target.value)}
-                    className="h-8 rounded-md border bg-card px-2 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="h-8 rounded-md border bg-card px-2 outline-none max-md:flex-1 focus-visible:ring-2 focus-visible:ring-ring"
                 >
                     <option value="">Perfil: todos</option>
                     {PROFILES.map((p) => (
@@ -79,8 +76,8 @@ export default function Groups({ groups, ungrouped, people }: Props) {
                     ))}
                 </select>
             </div>
-            <div className="overflow-x-auto rounded-lg border bg-card">
-                <table className="w-full min-w-[760px] text-left">
+            <div className="relative overflow-x-auto rounded-lg border bg-card">
+                <table className="stack-table w-full text-left md:min-w-[760px]">
                     <thead className="bg-muted text-xs text-muted-foreground">
                         <tr>
                             <th className="px-4 py-2 font-semibold">Grupo</th>
@@ -95,7 +92,7 @@ export default function Groups({ groups, ungrouped, people }: Props) {
                     <tbody>
                         {list.map((g) => (
                             <tr key={g.id} className="border-t hover:bg-accent/50">
-                                <td className="px-4 py-2.5">
+                                <td data-cell="main" className="px-4 py-2.5">
                                     <Link
                                         href={`/w/${ws}/admin/groups/${g.id}`}
                                         className="flex items-center gap-2.5 outline-none focus-visible:underline"
@@ -143,7 +140,7 @@ export default function Groups({ groups, ungrouped, people }: Props) {
                                         ))}
                                     </span>
                                 </td>
-                                <td className="pr-3 text-right">
+                                <td data-cell="actions" className="pr-3 text-right">
                                     <DropdownMenu>
                                         <DropdownMenuTrigger
                                             render={
@@ -156,19 +153,14 @@ export default function Groups({ groups, ungrouped, people }: Props) {
                                         >
                                             <MoreHorizontal />
                                         </DropdownMenuTrigger>
-                                        <DropdownMenuContent align="end" className="w-48">
+                                        <DropdownMenuContent align="end" className="w-auto max-w-72">
                                             <DropdownMenuItem
                                                 onClick={() => router.visit(`/w/${ws}/admin/groups/${g.id}`)}
                                             >
                                                 <Pencil />
                                                 Abrir e editar
                                             </DropdownMenuItem>
-                                            <DropdownMenuItem
-                                                onClick={() => (
-                                                    navigator.clipboard?.writeText(`@${g.handle}`),
-                                                    toast('Menção copiada')
-                                                )}
-                                            >
+                                            <DropdownMenuItem onClick={() => copy(`@${g.handle}`, 'Menção copiada')}>
                                                 <Copy />
                                                 Copiar @{g.handle}
                                             </DropdownMenuItem>
@@ -214,7 +206,7 @@ export default function Groups({ groups, ungrouped, people }: Props) {
                                 aria-label="Grupo de destino"
                                 value={target}
                                 onChange={(e) => setTarget(e.target.value)}
-                                className="h-7 rounded-md border bg-background px-2 text-sm"
+                                className="h-7 min-w-0 rounded-md border bg-background px-2"
                             >
                                 <option value="">Escolher grupo…</option>
                                 {groups.map((g) => (

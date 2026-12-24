@@ -5,8 +5,9 @@ import { LogoPicker } from '@/components/logo-picker';
 import { MailFromField, MailServerFields, STARTTLS, useMailForm } from '@/components/mail-form';
 import { Copyable } from '@/components/security';
 import { Button } from '@/components/ui/button';
-import { AuthLayout, Field } from '@/layouts/auth-layout';
+import { AuthLayout } from '@/layouts/auth-layout';
 import { days, usePlatform } from '@/lib/platform';
+import { Field } from '@/components/field';
 
 interface Settings {
     name: string;

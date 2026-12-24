@@ -2,11 +2,13 @@ import { useRef } from 'react';
 import { Link, router, useForm } from '@inertiajs/react';
 import { toast } from 'sonner';
 import { LogOut, Settings } from 'lucide-react';
-import { Avatar, PageHeader } from '@/components/chat';
+import { Avatar } from '@/components/avatar';
+import { PageHeader } from '@/components/page';
 import { PersonalLinks } from '@/components/shell';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { cn } from '@/lib/utils';
 import { initials, useWorkspace } from '@/lib/workspace';
 
 interface Props {
@@ -16,54 +18,68 @@ interface Props {
 const SHORTCUTS = ['Em reunião', 'Foco até 15h', 'Almoçando', 'De férias'];
 
 export default function Profile({ profile }: Props) {
-    const { ws, workspace, me } = useWorkspace();
+    const { ws, workspace, me, url } = useWorkspace();
     const photo = useRef<HTMLInputElement>(null);
     const form = useForm({ name: profile.name, title: profile.title, status: profile.status });
     const { name, title, status } = form.data;
+    const editing = url.includes('?editar');
+    const person = {
+        id: me.id,
+        avatar: profile.avatar,
+        name,
+        initials: initials(name),
+        title,
+        email: profile.email,
+        presence: 'online' as const,
+        lastSeen: '',
+    };
+    const row =
+        'flex h-11 items-center gap-2.5 rounded-md px-2.5 text-base text-muted-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring';
     return (
         <>
-            <PageHeader title="Seu perfil" sub={`Visível para todos em ${workspace.name}`} />
+            <div className={cn('contents', !editing && 'max-md:hidden')}>
+                <PageHeader
+                    title="Seu perfil"
+                    sub={`Visível para todos em ${workspace.name}`}
+                    back={`/w/${ws}/profile`}
+                />
+            </div>
             <div className="flex-1 overflow-y-auto">
-                <nav aria-label="Você" className="flex flex-col border-b p-2 md:hidden">
-                    <PersonalLinks />
-                    <Link
-                        href={`/w/${ws}/preferences`}
-                        className="flex h-11 items-center gap-2.5 rounded-md px-2.5 text-base text-muted-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                        <Settings className="size-5" aria-hidden />
-                        Preferências
-                    </Link>
-                    <button
-                        type="button"
-                        onClick={() => router.post('/logout')}
-                        className="flex h-11 items-center gap-2.5 rounded-md px-2.5 text-base text-muted-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                        <LogOut className="size-5" aria-hidden />
-                        Sair
-                    </button>
-                </nav>
+                <div className={cn('md:hidden', editing && 'hidden')}>
+                    <div className="flex items-center gap-3.5 border-b px-4 py-5">
+                        <Avatar user={{ ...person, ...profile }} size={56} className="text-lg" />
+                        <div className="min-w-0 flex-1">
+                            <h1 className="truncate text-lg font-bold">{profile.name}</h1>
+                            <p className="truncate text-muted-foreground">{profile.title || profile.email}</p>
+                            {profile.status && <p className="truncate text-muted-foreground">{profile.status}</p>}
+                        </div>
+                        <Button variant="outline" size="sm" render={<Link href={`/w/${ws}/profile?editar`} />}>
+                            Editar
+                        </Button>
+                    </div>
+                    <nav aria-label="Você" className="flex flex-col px-1.5 py-2">
+                        <PersonalLinks />
+                        <div className="-mx-1.5 mt-2 flex flex-col border-t px-1.5 pt-2">
+                            <Link href={`/w/${ws}/preferences`} className={row}>
+                                <Settings className="size-5" aria-hidden />
+                                Preferências
+                            </Link>
+                            <button type="button" onClick={() => router.post('/logout')} className={row}>
+                                <LogOut className="size-5" aria-hidden />
+                                Sair
+                            </button>
+                        </div>
+                    </nav>
+                </div>
                 <form
-                    className="space-y-5 p-6 md:max-w-xl"
+                    className={cn('space-y-5 p-4 md:max-w-xl md:p-6', !editing && 'max-md:hidden')}
                     onSubmit={(e) => {
                         e.preventDefault();
                         form.patch(`/w/${ws}/profile`, { preserveScroll: true });
                     }}
                 >
                     <div className="flex items-center gap-4">
-                        <Avatar
-                            user={{
-                                id: me.id,
-                                avatar: profile.avatar,
-                                name,
-                                initials: initials(name),
-                                title,
-                                email: profile.email,
-                                presence: 'online',
-                                lastSeen: '',
-                            }}
-                            size={72}
-                            className="text-2xl"
-                        />
+                        <Avatar user={person} size={72} className="text-2xl" />
                         <Button type="button" variant="outline" size="sm" onClick={() => photo.current?.click()}>
                             Trocar foto
                         </Button>
@@ -126,7 +142,7 @@ export default function Profile({ profile }: Props) {
                         <Label>E-mail</Label>
                         <p className="text-muted-foreground">{profile.email} · definido pelo administrador</p>
                     </div>
-                    <Button type="submit" disabled={form.processing}>
+                    <Button type="submit" disabled={form.processing} className="max-md:w-full">
                         Salvar perfil
                     </Button>
                 </form>

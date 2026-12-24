@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { router } from '@inertiajs/react';
 import { FileText, Hash, MessageSquare, SearchX, User as UserIcon } from 'lucide-react';
+import { plain } from '@/components/rich-text';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
-import { messagePath, openDm, useWorkspace } from '@/lib/workspace';
+import { convLabel, messagePath, openDm, useWorkspace } from '@/lib/workspace';
 import { cn } from '@/lib/utils';
-import { when } from '@/components/chat';
+import { when } from '@/lib/dates';
 import { RowsSkeleton } from '@/components/loading';
 import { formatSize } from '@/lib/uploads';
 
@@ -44,7 +45,7 @@ function Filter<T extends string>({
     return (
         <label
             className={cn(
-                'flex h-7 items-center gap-1 rounded-md border px-2 text-xs focus-within:ring-2 focus-within:ring-ring',
+                'flex h-7 shrink-0 items-center gap-1 max-md:h-10 rounded-md border px-2 text-xs focus-within:ring-2 focus-within:ring-ring',
                 on ? 'border-primary bg-mention text-primary' : 'text-muted-foreground',
             )}
         >
@@ -73,10 +74,7 @@ export function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChan
     const [date, setDate] = useState<keyof typeof DATES>('qualquer');
     const [type, setType] = useState<keyof typeof TYPES>('tudo');
     const people = Object.fromEntries([['todos', 'Qualquer pessoa'], ...s.members.map((u) => [u.id, u.name])]);
-    const chans = Object.fromEntries([
-        ['todos', 'Qualquer lugar'],
-        ...s.convs.map((c) => [c.id, c.kind === 'canal' ? `#${c.name}` : c.name]),
-    ]);
+    const chans = Object.fromEntries([['todos', 'Qualquer lugar'], ...s.convs.map((c) => [c.id, convLabel(c)])]);
 
     const [r, setR] = useState<Results>(EMPTY);
     const [searching, setSearching] = useState(true);
@@ -127,7 +125,7 @@ export function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChan
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent
                 showCloseButton={false}
-                className="top-[12%] translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-2xl"
+                className="top-2 translate-y-0 md:top-[12%] gap-0 overflow-hidden p-0 sm:max-w-2xl"
             >
                 <DialogTitle className="sr-only">Buscar</DialogTitle>
                 <Command shouldFilter={false} className="rounded-none!">
@@ -137,7 +135,7 @@ export function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChan
                         placeholder="Buscar mensagens, arquivos, canais e pessoas"
                     />
                     <div
-                        className="flex flex-wrap items-center gap-2 border-b px-3 py-2"
+                        className="flex items-center gap-2 border-b px-3 py-2 max-md:overflow-x-auto md:flex-wrap"
                         role="group"
                         aria-label="Filtros"
                     >
@@ -146,7 +144,10 @@ export function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChan
                         <Filter label="Data" value={date} options={DATES} onChange={setDate} def="qualquer" />
                         <Filter label="Tipo" value={type} options={TYPES} onChange={setType} def="tudo" />
                         {any && (
-                            <button onClick={clear} className="text-xs font-semibold text-primary hover:underline">
+                            <button
+                                onClick={clear}
+                                className="shrink-0 text-xs font-semibold text-primary hover:underline max-md:h-10"
+                            >
                                 Limpar
                             </button>
                         )}
@@ -170,12 +171,11 @@ export function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChan
                                             <MessageSquare />
                                             <span className="min-w-0 flex-1">
                                                 <span className="block truncate">
-                                                    <Hi text={m.text.replace(/```[\s\S]*?```/g, '[código]')} />
+                                                    <Hi text={plain(m.text.replace(/```[\s\S]*?```/g, '[código]'))} />
                                                 </span>
                                                 <span className="text-xs text-muted-foreground">
                                                     {s.user(m.userId).name}
-                                                    {c && <> em {c.kind === 'canal' ? `#${c.name}` : c.name}</>} ·{' '}
-                                                    {when(m.ts)}
+                                                    {c && <> em {convLabel(c)}</>} · {when(m.ts)}
                                                 </span>
                                             </span>
                                         </CommandItem>
@@ -214,7 +214,7 @@ export function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChan
                                         </span>
                                         <span className="text-xs text-muted-foreground">
                                             {c.archived ? 'arquivado · ' : ''}
-                                            {c.members} membros
+                                            {c.members} {c.members === 1 ? 'membro' : 'membros'}
                                         </span>
                                     </CommandItem>
                                 ))}
@@ -239,7 +239,7 @@ export function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChan
                         )}
                     </CommandList>
                     <div
-                        className="flex gap-4 border-t bg-muted px-4 py-2 font-mono text-[11px] text-muted-foreground"
+                        className="flex gap-4 border-t bg-muted max-md:hidden px-4 py-2 font-mono text-[11px] text-muted-foreground"
                         aria-hidden
                     >
                         <span>↑↓ navegar</span>

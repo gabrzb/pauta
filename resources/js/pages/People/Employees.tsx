@@ -12,13 +12,13 @@ import {
     MoreHorizontal,
     Plus,
     RefreshCw,
-    Search,
     Trash2,
     Upload,
     User as UserIcon,
     UserPlus,
 } from 'lucide-react';
-import { Avatar, EmptyState } from '@/components/chat';
+import { Avatar } from '@/components/avatar';
+import { EmptyState } from '@/components/page';
 import type { Group } from '@/components/groups';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -42,8 +42,9 @@ import {
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet';
-import { initials, seenAgo, useWorkspace } from '@/lib/workspace';
+import { asUser, seenAgo, useWorkspace } from '@/lib/workspace';
 import { cn } from '@/lib/utils';
+import { SearchInput } from '@/components/search-input';
 
 type Access = 'ativo' | 'aguardando' | 'expirado' | 'bloqueado';
 
@@ -148,7 +149,7 @@ function AddEmployees({
 
     return (
         <Sheet open={open} onOpenChange={(v) => (onOpenChange(v), !v && reset())}>
-            <SheetContent className="w-full gap-0 p-0 sm:max-w-md">
+            <SheetContent className="gap-0 p-0 data-[side=right]:w-full data-[side=right]:sm:max-w-md">
                 <SheetHeader className="border-b p-5">
                     <SheetTitle>Adicionar funcionários</SheetTitle>
                     <SheetDescription>
@@ -345,7 +346,7 @@ export default function Employees({ employees, groups }: { employees: Employee[]
                         corporativo.
                     </p>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                     <Button variant="outline" onClick={() => add(true)}>
                         <Upload />
                         Importar planilha
@@ -356,7 +357,7 @@ export default function Employees({ employees, groups }: { employees: Employee[]
                     </Button>
                 </div>
             </div>
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid grid-cols-3 gap-2 sm:gap-3">
                 {(
                     [
                         ['ativo', 'Ativos', 'já entraram com o código'],
@@ -369,32 +370,28 @@ export default function Employees({ employees, groups }: { employees: Employee[]
                         onClick={() => setStatus(status === k ? 'todos' : k)}
                         aria-pressed={status === k}
                         className={cn(
-                            'rounded-lg border bg-card px-4 py-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                            'flex flex-col rounded-lg border bg-card px-4 py-3 text-left max-sm:px-3 outline-none focus-visible:ring-2 focus-visible:ring-ring',
                             status === k && 'border-primary bg-sidebar-accent',
                         )}
                     >
                         <span className="block text-2xl font-bold">{count(k)}</span>
-                        <span className="block font-semibold">{l}</span>
-                        <span className="text-xs text-muted-foreground">{d}</span>
+                        <span className="block font-semibold max-sm:text-xs">{l}</span>
+                        <span className="text-xs text-muted-foreground max-sm:hidden">{d}</span>
                     </button>
                 ))}
             </div>
             <div className="flex flex-wrap gap-2">
-                <div className="relative w-full max-w-xs">
-                    <Search className="absolute top-2 left-2.5 size-4 text-muted-foreground" />
-                    <Input
-                        aria-label="Nome ou matrícula"
-                        placeholder="Nome ou matrícula"
-                        className="pl-8"
-                        value={q}
-                        onChange={(e) => setQ(e.target.value)}
-                    />
-                </div>
+                <SearchInput
+                    label="Nome ou matrícula"
+                    className="w-full max-w-xs max-md:max-w-none"
+                    value={q}
+                    onChange={setQ}
+                />
                 <select
                     aria-label="Grupo"
                     value={group}
                     onChange={(e) => setGroup(e.target.value)}
-                    className="h-8 rounded-md border bg-card px-2"
+                    className="h-8 rounded-md border bg-card px-2 max-md:min-w-0 max-md:flex-1"
                 >
                     <option value="todos">Grupo: todos</option>
                     {groups.map((g) => (
@@ -407,7 +404,7 @@ export default function Employees({ employees, groups }: { employees: Employee[]
                     aria-label="Status"
                     value={status}
                     onChange={(e) => setStatus(e.target.value as typeof status)}
-                    className="h-8 rounded-md border bg-card px-2"
+                    className="h-8 rounded-md border bg-card px-2 max-md:min-w-0 max-md:flex-1"
                 >
                     <option value="todos">Status: todos</option>
                     {Object.entries(ACCESS).map(([k, v]) => (
@@ -417,8 +414,8 @@ export default function Employees({ employees, groups }: { employees: Employee[]
                     ))}
                 </select>
             </div>
-            <div className="overflow-x-auto rounded-lg border bg-card">
-                <table className="w-full min-w-[720px] text-left">
+            <div className="relative overflow-x-auto rounded-lg border bg-card">
+                <table className="stack-table w-full text-left md:min-w-[720px]">
                     <thead className="bg-muted text-xs text-muted-foreground">
                         <tr>
                             <th className="px-4 py-2 font-semibold">Nome</th>
@@ -434,20 +431,9 @@ export default function Employees({ employees, groups }: { employees: Employee[]
                             const a = ACCESS[u.access_state];
                             return (
                                 <tr key={u.id} className="border-t">
-                                    <td className="px-4 py-2.5">
+                                    <td data-cell="main" className="px-4 py-2.5">
                                         <span className="flex items-center gap-2.5">
-                                            <Avatar
-                                                user={{
-                                                    id: String(u.user_id),
-                                                    name: u.name,
-                                                    initials: initials(u.name),
-                                                    title: 'Funcionário',
-                                                    email: u.email,
-                                                    presence: 'offline',
-                                                    lastSeen: '',
-                                                }}
-                                                size={30}
-                                            />
+                                            <Avatar user={asUser(u)} size={30} />
                                             <span>
                                                 <span className="block font-semibold">{u.name}</span>
                                                 <span className="text-[11px] text-muted-foreground">
@@ -465,7 +451,7 @@ export default function Employees({ employees, groups }: { employees: Employee[]
                                             {note(u)}
                                         </span>
                                     </td>
-                                    <td className="pr-3 text-right">
+                                    <td data-cell="actions" className="pr-3 text-right">
                                         <span className="inline-flex items-center gap-1">
                                             {(u.access_state === 'aguardando' || u.access_state === 'expirado') && (
                                                 <Button size="xs" variant="outline" onClick={() => newCode(u)}>

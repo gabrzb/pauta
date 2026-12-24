@@ -5,12 +5,11 @@ import (
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
-	"database/sql"
 	"encoding/hex"
 	"errors"
 	"fmt"
 	"math/big"
-	"strconv"
+	"strings"
 	"time"
 
 	"go.laravel.com/crypt"
@@ -45,12 +44,12 @@ var (
 
 func ResendCode(ctx context.Context, user *models.User, purpose Purpose, deviceID string) error {
 	last, err := model.Query[models.AuthCode]().
-		Where("user_id", "=", user.ID).Where("purpose", "=", string(purpose)).
+		WhereEq("user_id", user.ID).WhereEq("purpose", string(purpose)).
 		Latest("created_at").First(ctx)
 	if err == nil && date.Now(ctx).Sub(last.CreatedAt) < ResendAfter {
 		return ErrResendTooSoon
 	}
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+	if err != nil && !db.IsNotFound(err) {
 		return err
 	}
 
@@ -70,7 +69,7 @@ func SendCode(ctx context.Context, user *models.User, purpose Purpose, deviceID 
 	if err != nil {
 		return err
 	}
-	hashed, err := codeHash(ctx, user.ID, purpose, code)
+	hashed, err := keyedHash(ctx, string(purpose), models.IDString(user.ID), code)
 	if err != nil {
 		return err
 	}
@@ -82,7 +81,7 @@ func SendCode(ctx context.Context, user *models.User, purpose Purpose, deviceID 
 
 	return db.Transaction(ctx, func(ctx context.Context) error {
 		if _, err := model.Query[models.AuthCode]().
-			Where("user_id", "=", user.ID).Where("purpose", "=", string(purpose)).WhereNull("used_at").
+			WhereEq("user_id", user.ID).WhereEq("purpose", string(purpose)).WhereNull("used_at").
 			Update(ctx, db.Values{"used_at": now}); err != nil {
 			return err
 		}
@@ -100,16 +99,16 @@ func SendCode(ctx context.Context, user *models.User, purpose Purpose, deviceID 
 }
 
 func ConfirmCode(ctx context.Context, userID int64, purpose Purpose, deviceID, code string) error {
-	expected, err := codeHash(ctx, userID, purpose, code)
+	expected, err := keyedHash(ctx, string(purpose), models.IDString(userID), code)
 	if err != nil {
 		return err
 	}
 
 	ok, err := db.TransactionValue(ctx, func(ctx context.Context) (bool, error) {
 		row, err := model.Query[models.AuthCode]().
-			Where("user_id", "=", userID).Where("purpose", "=", string(purpose)).WhereNull("used_at").
+			WhereEq("user_id", userID).WhereEq("purpose", string(purpose)).WhereNull("used_at").
 			Latest("created_at").LockForUpdate().First(ctx)
-		if errors.Is(err, sql.ErrNoRows) {
+		if db.IsNotFound(err) {
 			return false, nil
 		}
 		if err != nil {
@@ -149,15 +148,15 @@ func randomCode() (string, error) {
 	return fmt.Sprintf("%06d", n.Int64()), nil
 }
 
-// codeHash is an HMAC with the application key: a 6-digit code has too few
+// keyedHash is an HMAC with the application key: a short code has too few
 // values for a plain hash to hide it.
-func codeHash(ctx context.Context, userID int64, purpose Purpose, code string) (string, error) {
+func keyedHash(ctx context.Context, parts ...string) (string, error) {
 	encrypter, err := crypt.From(ctx)
 	if err != nil {
 		return "", err
 	}
 	mac := hmac.New(sha256.New, encrypter.Keys()[0])
-	mac.Write([]byte(string(purpose) + "\n" + strconv.FormatInt(userID, 10) + "\n" + code))
+	mac.Write([]byte(strings.Join(parts, "\n")))
 
 	return hex.EncodeToString(mac.Sum(nil)), nil
 }

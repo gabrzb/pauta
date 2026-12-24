@@ -6,10 +6,10 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
-	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
 	"app/models"
+	"app/rules"
 	"app/security"
 )
 
@@ -18,11 +18,7 @@ type NewPassword struct {
 }
 
 func (f *NewPassword) Rules() validation.Rules {
-	return validation.For(f, rule.Field(&f.Password,
-		rule.Required.Message("Use pelo menos 8 caracteres."),
-		rule.Min(8).Message("Use pelo menos 8 caracteres."),
-		hash.Password,
-		rule.Confirmed.Message("As senhas não conferem.")))
+	return validation.For(f, rules.NewPasswordTwice(&f.Password))
 }
 
 func Create(r *web.Request) *web.Response {

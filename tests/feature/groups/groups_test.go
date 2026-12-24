@@ -135,8 +135,9 @@ func TestAnIndividualAdminIsNeverDemotedByAGroup(t *testing.T) {
 func TestMovingPeopleBetweenGroups(t *testing.T) {
 	tm := newTeam(t)
 	rafa, _ := tests.Member(t, tm.client, tm.ws, models.RoleMessagesOnly)
-	from := tm.create(t, "Turno A", models.RoleMessagesOnly, []int64{rafa.ID}, tm.rota.ID)
-	to := tm.create(t, "Turno B", models.RoleMessagesOnly, []int64{tm.owner.ID}, tm.frota.ID)
+	both := tests.Channel(t, tm.client, tm.ws, "todos-os-turnos", false, &tm.owner)
+	from := tm.create(t, "Turno A", models.RoleMessagesOnly, []int64{rafa.ID}, tm.rota.ID, both.ID)
+	to := tm.create(t, "Turno B", models.RoleMessagesOnly, []int64{tm.owner.ID}, tm.frota.ID, both.ID)
 
 	tm.client.ActingAs(&tm.owner).From(tm.path(from, "")).
 		PostJSON(tm.path(from, "/moves"), map[string]any{"user_ids": []int64{rafa.ID}, "to": to.ID}).AssertOK()
@@ -145,6 +146,9 @@ func TestMovingPeopleBetweenGroups(t *testing.T) {
 	tm.client.AssertDatabaseHas("group_members", db.Values{"group_id": to.ID, "user_id": rafa.ID})
 	if tm.inChannel(t, rafa, tm.rota) || !tm.inChannel(t, rafa, tm.frota) {
 		t.Error("rafa should have moved from #rotas to #avisos-frota")
+	}
+	if !tm.inChannel(t, rafa, both) {
+		t.Error("the new group should keep rafa in #todos-os-turnos")
 	}
 }
 
@@ -169,9 +173,12 @@ func TestABulkMessageGoesAsADMToEachSelectedMember(t *testing.T) {
 	outsider, _ := tests.Member(t, tm.client, tm.ws, models.RoleMember)
 	g := tm.create(t, "Motoristas", models.RoleMessagesOnly, []int64{rafa.ID, edu.ID})
 
-	tm.client.ActingAs(&tm.owner).From(tm.path(g, "")).PostJSON(tm.path(g, "/messages"), map[string]any{
-		"user_ids": []int64{rafa.ID, edu.ID, outsider.ID}, "body": "Chuva forte na BR-277, reduzam a velocidade.",
-	}).AssertOK()
+	// The second is a double click or a retry of the same dialog.
+	for range 2 {
+		tm.client.ActingAs(&tm.owner).From(tm.path(g, "")).PostJSON(tm.path(g, "/messages"), map[string]any{
+			"user_ids": []int64{rafa.ID, edu.ID, outsider.ID}, "body": "Chuva forte na BR-277, reduzam a velocidade.", "key": "k1",
+		}).AssertOK()
+	}
 
 	dms, err := model.Query[models.Message]().WhereEq("body", "Chuva forte na BR-277, reduzam a velocidade.").Get(tm.client.Context())
 	if err != nil || len(dms) != 2 || dms[0].ConversationID == dms[1].ConversationID {
@@ -238,7 +245,7 @@ func TestGroupsDontReachAnotherWorkspace(t *testing.T) {
 	as.PostJSON(other+"/members", pick).AssertNotFound()
 	as.DeleteJSON(other+"/members", pick).AssertNotFound()
 	as.PostJSON(other+"/moves", map[string]any{"user_ids": []int64{rafa.ID}, "to": mine.ID}).AssertNotFound()
-	as.PostJSON(other+"/messages", map[string]any{"user_ids": []int64{rafa.ID}, "body": "oi"}).AssertNotFound()
+	as.PostJSON(other+"/messages", map[string]any{"user_ids": []int64{rafa.ID}, "body": "oi", "key": "k1"}).AssertNotFound()
 	tm.client.ActingAs(&tm.owner).PostJSON(tm.path(mine, "/members"), map[string]any{"user_ids": []int64{stranger.ID}}).AssertNotFound()
 
 	tm.client.AssertDatabaseHas("groups", db.Values{"id": mine.ID})

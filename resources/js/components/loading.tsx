@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { router, usePage } from '@inertiajs/react';
 import { Skeleton } from '@/components/ui/skeleton';
+import { isListPath } from '@/lib/slide';
 import { cn } from '@/lib/utils';
 
 export function usePendingPath() {
@@ -28,8 +29,6 @@ export function usePendingPath() {
     return pending?.from === url ? pending.path : null;
 }
 
-export const isListPath = (path: string) => /^\/w\/[^/]+(\/dms)?\/?$/.test(path);
-
 const WIDTHS = ['w-3/5', 'w-4/5', 'w-2/5', 'w-1/2', 'w-2/3'];
 
 export function RowsSkeleton({ rows = 5, className }: { rows?: number; className?: string }) {
@@ -52,7 +51,7 @@ export function RowsSkeleton({ rows = 5, className }: { rows?: number; className
 function ConversationSkeleton() {
     return (
         <>
-            <div className="flex h-13 shrink-0 items-center border-b px-4">
+            <div className="flex h-13 max-md:h-14 shrink-0 items-center border-b px-4">
                 <Skeleton className="h-4 w-36" />
             </div>
             <RowsSkeleton rows={7} className="flex min-h-0 flex-1 flex-col justify-end overflow-hidden px-4" />
@@ -66,7 +65,7 @@ function ConversationSkeleton() {
 function ListSkeleton() {
     return (
         <>
-            <div className="flex h-13 shrink-0 items-center border-b px-4">
+            <div className="flex h-13 max-md:h-14 shrink-0 items-center border-b px-4">
                 <Skeleton className="h-4 w-36" />
             </div>
             <RowsSkeleton rows={8} className="p-4" />
@@ -123,7 +122,7 @@ export function PageLoading({ path }: { path: string | null }) {
     return (
         <div
             className={cn(
-                'absolute inset-0 z-20 flex animate-in flex-col overflow-hidden bg-background duration-150 fade-in-0',
+                'absolute inset-0 z-20 flex animate-in flex-col overflow-hidden bg-background duration-150 fade-in-0 max-md:animate-none',
                 isListPath(path) && 'max-md:hidden',
             )}
         >

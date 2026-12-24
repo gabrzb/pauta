@@ -9,6 +9,7 @@ import (
 
 	"app/security"
 	"app/services/files"
+	"app/support/picture"
 )
 
 type NewAvatar struct {
@@ -27,6 +28,14 @@ func Store(r *web.Request) *web.Response {
 	form, err := r.Validate[NewAvatar]()
 	if err != nil {
 		return web.Fail(err)
+	}
+	file, err := form.Avatar.Open()
+	if err != nil {
+		return web.Fail(err)
+	}
+	defer file.Close()
+	if err := picture.Check(file); err != nil {
+		return web.Invalid("avatar", "Não foi possível usar esta foto. Envie uma imagem menor.")
 	}
 	actor := security.CurrentActor(r)
 	original, err := form.Avatar.Store(r, storage.From(r), files.AvatarsDir(actor.UserID)+"/originals")

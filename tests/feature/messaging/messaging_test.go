@@ -2,14 +2,17 @@ package messaging_test
 
 import (
 	"fmt"
+	"net/http"
 	"testing"
 	"time"
 
+	"go.laravel.com/broadcasttest"
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 
 	"app/database/factories"
+	"app/events"
 	"app/models"
 	"app/services/messaging"
 	"app/tests"
@@ -151,6 +154,54 @@ func TestEditingTakesEditOwn(t *testing.T) {
 	r.client.ActingAs(&roberto).Delete(msgPath(msg, "")).AssertForbidden()
 }
 
+func TestADeleteThatFailsHalfwayKeepsTheMessage(t *testing.T) {
+	r := newRoom(t)
+	root := tests.Message(t, r.client, r.conv, &r.carla, nil)
+	tests.Message(t, r.client, r.conv, &r.owner, &root)
+	broadcasts := broadcasttest.New(r.client)
+	// Looking for the files comes after deleting the messages, and now fails.
+	if _, err := db.Exec(r.client.Context(), "alter table attachments rename to attachments_gone"); err != nil {
+		t.Fatal(err)
+	}
+
+	r.client.ActingAs(&r.carla).From(r.convPath()).Delete(msgPath(root, "")).AssertStatus(http.StatusInternalServerError)
+
+	if n, err := model.Query[models.Message]().WhereNotNull("deleted_at").Count(r.client.Context()); n != 0 || err != nil {
+		t.Errorf("%d messages were deleted (%v)", n, err)
+	}
+	broadcasts.AssertNotBroadcasted[events.ConversationChanged]()
+}
+
+func TestDeletingAMessageAgainChangesNothing(t *testing.T) {
+	r := newRoom(t)
+	msg := tests.Message(t, r.client, r.conv, &r.carla, nil)
+	broadcasts := broadcasttest.New(r.client)
+	r.client.ActingAs(&r.carla).From(r.convPath()).Delete(msgPath(msg, "")).AssertOK()
+	deleted := last(t, r.client)
+
+	r.client.Travel(time.Minute)
+	r.client.ActingAs(&r.carla).From(r.convPath()).Delete(msgPath(msg, "")).AssertNotFound()
+
+	if again := last(t, r.client); !again.DeletedAt.Equal(*deleted.DeletedAt) {
+		t.Errorf("deleted at %v, then at %v", deleted.DeletedAt, again.DeletedAt)
+	}
+	broadcasts.AssertBroadcastedTimes[events.ConversationChanged](1)
+}
+
+func TestARetriedSendSucceedsEvenIfTheConversationChanged(t *testing.T) {
+	r := newRoom(t)
+	root := tests.Message(t, r.client, r.conv, &r.owner, nil)
+	reply := map[string]any{"body": "Sim", "parent_id": root.ID, "client_id": "c-1"}
+	r.send(&r.carla, reply)
+
+	r.client.ActingAs(&r.owner).From(r.convPath()).Delete(msgPath(root, "")).AssertOK()
+	r.send(&r.carla, reply)
+	r.client.ActingAs(&r.owner).From(r.convPath()).Post(r.convPath()+"/archive", nil).AssertOK()
+	r.send(&r.carla, reply)
+
+	r.client.AssertDatabaseCount("messages", 2)
+}
+
 func TestDeletingAMessageTakesItsThread(t *testing.T) {
 	r := newRoom(t)
 	r.send(&r.carla, map[string]any{"body": "Deploy hoje?"})
@@ -170,7 +221,7 @@ func TestDeletingAMessageTakesItsThread(t *testing.T) {
 	r.client.ActingAs(&r.carla).Get(r.convPath()).AssertProp("messages.0.id", fmt.Sprint(other.ID))
 }
 
-func TestReactingToggles(t *testing.T) {
+func TestReactingTwiceIsOneReaction(t *testing.T) {
 	r := newRoom(t)
 	msg := tests.Message(t, r.client, r.conv, &r.owner, nil)
 
@@ -181,6 +232,11 @@ func TestReactingToggles(t *testing.T) {
 		AssertProp("messages.0.reactions.0.users", []any{fmt.Sprint(r.carla.ID), fmt.Sprint(r.owner.ID)})
 
 	r.client.ActingAs(&r.carla).From(r.convPath()).PostJSON(msgPath(msg, "/reactions"), map[string]any{"emoji": "👍"}).AssertOK()
+	r.client.AssertDatabaseCount("reactions", 2)
+
+	for range 2 {
+		r.client.ActingAs(&r.carla).From(r.convPath()).DeleteJSON(msgPath(msg, "/reactions"), map[string]any{"emoji": "👍"}).AssertOK()
+	}
 	r.client.AssertDatabaseMissing("reactions", db.Values{"message_id": msg.ID, "user_id": r.carla.ID})
 
 	if _, err := model.Query[models.RolePermission]().WhereEq("workspace_id", r.ws.ID).WhereEq("role", models.RoleMember).
@@ -285,4 +341,25 @@ func TestAReplyQuotesAMessageOfTheSameConversation(t *testing.T) {
 	other := tests.Message(t, r.client, elsewhere, &r.owner, nil)
 	r.client.ActingAs(&r.carla).From(r.convPath()).
 		PostJSON(r.convPath()+"/messages", map[string]any{"body": "Oi", "reply_to_id": other.ID}).AssertNotFound()
+}
+
+func TestAMentionCallsOnlyTheWholeName(t *testing.T) {
+	r := newRoom(t)
+	ana := r.client.Create(factories.User, func(u *models.User) { u.Name = "Ana" })
+	anaPaula := r.client.Create(factories.User, func(u *models.User) { u.Name = "Ana Paula" })
+	for _, u := range []models.User{ana, anaPaula} {
+		if err := model.Create(r.client.Context(), &models.WorkspaceMember{WorkspaceID: r.ws.ID, UserID: u.ID, Role: models.RoleMember}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	r.send(&r.owner, map[string]any{"body": "@Ana Paula, pode ver?"})
+	msg := last(t, r.client)
+	r.client.AssertDatabaseHas("message_mentions", db.Values{"message_id": msg.ID, "user_id": anaPaula.ID})
+	r.client.AssertDatabaseMissing("message_mentions", db.Values{"message_id": msg.ID, "user_id": ana.ID})
+
+	r.send(&r.owner, map[string]any{"body": "@Anabela e @Ana"})
+	r.client.AssertDatabaseHas("message_mentions", db.Values{"message_id": last(t, r.client).ID, "user_id": ana.ID})
+	r.send(&r.owner, map[string]any{"body": "@Anabela"})
+	r.client.AssertDatabaseMissing("message_mentions", db.Values{"message_id": last(t, r.client).ID, "user_id": ana.ID})
 }

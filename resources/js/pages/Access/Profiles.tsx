@@ -195,7 +195,7 @@ export default function Profiles({ profiles, counts, groups }: Props) {
                                     <>
                                         <CircleAlert className="size-3.5" />
                                         {changes} {changes === 1 ? 'alteração não salva' : 'alterações não salvas'} ·
-                                        vale para {affected} pessoas na hora
+                                        vale para {affected} {affected === 1 ? 'pessoa' : 'pessoas'} na hora
                                     </>
                                 ) : (
                                     <span className="font-normal text-muted-foreground">Sem alterações</span>

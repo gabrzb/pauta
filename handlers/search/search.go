@@ -3,6 +3,7 @@ package search
 import (
 	"go.laravel.com/web"
 
+	"app/models"
 	"app/security"
 	"app/services/search"
 )
@@ -34,7 +35,9 @@ func Index(r *web.Request) *web.Response {
 	if runes := []rune(p.Q); len(runes) > 200 {
 		p.Q = string(runes[:200])
 	}
-	res, err := search.Search(r, security.CurrentActor(r), search.Filters{Q: p.Q, From: p.From, In: p.In, Since: p.Since, Type: p.Type})
+	res, err := search.Search(r, security.CurrentActor(r), search.Filters{
+		Q: p.Q, From: p.From, In: p.In, Since: p.Since, Type: p.Type, Zone: models.CurrentUser(r).Prefs().Location(),
+	})
 	if err != nil {
 		return web.Fail(err)
 	}

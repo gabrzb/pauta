@@ -21,6 +21,7 @@ import (
 	"go.laravel.com/rate"
 
 	"app/models"
+	"app/services/access"
 )
 
 type Method string
@@ -70,8 +71,8 @@ func NeedsSecondStep(ctx context.Context, user *models.User, deviceID string, by
 	if user.Superadmin {
 		return true, nil
 	}
-	administers, err := models.AdmittedMembers().WhereEq("user_id", user.ID).
-		WhereIn("role", []models.Role{models.RoleOwner, models.RoleAdmin}).Exists(ctx)
+	administers, err := access.Administrators().WhereEq("workspace_members.user_id", user.ID).
+		WhereIn("workspace_members.workspace_id", models.EnterableWorkspaces(user.ID)).Exists(ctx)
 	if err != nil || administers {
 		return administers, err
 	}
@@ -146,7 +147,7 @@ func EnableAuthenticator(ctx context.Context, user *models.User, secret, code st
 }
 
 func IssueLoginKey(ctx context.Context, user *models.User) (string, error) {
-	key := randomReadable(20)
+	key := RandomReadable(20)
 	if err := model.Update(ctx, user, db.Values{"login_key_hash": loginKeyHash(key)}); err != nil {
 		return "", err
 	}

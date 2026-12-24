@@ -11,16 +11,8 @@ import (
 	"app/services/identity"
 )
 
-type Form struct {
-	CurrentPassword string `json:"current_password"`
-}
-
 func Store(r *web.Request) *web.Response {
-	form, err := r.Validate[Form]()
-	if err != nil {
-		return web.Fail(err)
-	}
-	if err := security.ConfirmPassword(r, form.CurrentPassword); err != nil {
+	if err := security.ConfirmPassword(r); err != nil {
 		return web.Fail(err)
 	}
 	key, err := identity.IssueLoginKey(r, models.CurrentUser(r))
@@ -34,14 +26,10 @@ func Store(r *web.Request) *web.Response {
 }
 
 func Destroy(r *web.Request) *web.Response {
-	form, err := r.Validate[Form]()
-	if err != nil {
+	if err := security.ConfirmPassword(r); err != nil {
 		return web.Fail(err)
 	}
-	if err := security.ConfirmPassword(r, form.CurrentPassword); err != nil {
-		return web.Fail(err)
-	}
-	err = identity.TurnOff(r, models.CurrentUser(r).ID, identity.ByKey)
+	err := identity.TurnOff(r, models.CurrentUser(r).ID, identity.ByKey)
 	if errors.Is(err, identity.ErrLastMethod) {
 		return web.Invalid("method", err.Error())
 	}

@@ -27,7 +27,8 @@ import {
     ArrowLeftRight,
 } from 'lucide-react';
 import { WorkspaceActionsContext, lastWorkspace, serverActions, usePanel, useWorkspace } from '@/lib/workspace';
-import { PageLoading, isListPath, usePendingPath } from '@/components/loading';
+import { PageLoading, usePendingPath } from '@/components/loading';
+import { useSlide } from '@/lib/slide';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -40,19 +41,21 @@ import {
     DropdownMenuGroup,
     DropdownMenuLabel,
 } from '@/components/ui/dropdown-menu';
-import { Avatar, PresenceDot, fast } from '@/components/chat';
+import { Avatar, PresenceDot } from '@/components/avatar';
+import { BackToWorkspace, SideMenu } from '@/components/side-menu';
+import { isListPath } from '@/lib/slide';
+import { fast } from '@/lib/utils';
 import { CreateChannel } from '@/components/channels';
 import { DmList } from '@/components/dms';
 import { NewMessage } from '@/components/people-picker';
 import { SearchDialog } from '@/components/search';
 import { RightPanel } from '@/components/panel';
 import { Realtime } from '@/components/realtime';
-import { BackToWorkspace, SideMenu } from '@/layouts/admin-layout';
 import { echoIsConfigured } from '@laravel/echo-react';
 import type { WorkspaceProps } from '@/types';
 
 function inDms(s: ReturnType<typeof useWorkspace>) {
-    const open = s.conv(s.url.match(/\/c\/(\d+)/)?.[1] ?? '');
+    const open = s.conv(s.openId ?? '');
     return !s.isRestricted && (isCurrent(s.url, `/w/${s.ws}/dms`) || (!!open && open.kind !== 'canal'));
 }
 
@@ -142,7 +145,7 @@ function SettingsMenu() {
 function Rail() {
     const s = useWorkspace();
     const dms = inDms(s);
-    const unreadDms = s.workspaces.reduce((n, w) => n + (w.unreadDms ?? 0), 0);
+    const unreadDms = s.unreadDms;
     return (
         <nav
             aria-label="Workspaces"
@@ -289,7 +292,7 @@ function Item({
             {!!count && (
                 <span
                     className="min-w-[18px] rounded-full bg-primary px-1.5 text-center text-[11px] leading-[18px] font-bold text-primary-foreground"
-                    aria-label={`${count} não lidas`}
+                    aria-label={`${count} ${count === 1 ? 'não lida' : 'não lidas'}`}
                 >
                     {count}
                 </span>
@@ -331,12 +334,12 @@ export function SidebarContent({ onSearch }: { onSearch: () => void }) {
     );
     return (
         <>
-            <div className="flex h-13 shrink-0 items-center justify-between border-b border-sidebar-border px-3.5">
+            <div className="flex h-13 shrink-0 items-center justify-between border-b border-sidebar-border px-3.5 max-md:h-14 max-md:pr-4 max-md:pl-3">
                 {!s.isRestricted && (
                     <DropdownMenu>
                         <DropdownMenuTrigger
                             render={
-                                <button className="flex items-center gap-1.5 rounded-md px-1 text-[0.95rem] font-bold outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring md:hidden" />
+                                <button className="flex items-center gap-1.5 rounded-md px-1 text-[0.95rem] font-bold outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring max-md:h-11 md:hidden" />
                             }
                         >
                             {name}
@@ -394,7 +397,7 @@ export function SidebarContent({ onSearch }: { onSearch: () => void }) {
             </div>
             <nav
                 aria-label="Navegação do workspace"
-                className="flex min-h-0 flex-1 flex-col gap-px overflow-y-auto px-2 py-2.5"
+                className="flex min-h-0 flex-1 flex-col gap-px overflow-y-auto px-2 py-2.5 max-md:px-1.5"
             >
                 <button
                     onClick={onSearch}
@@ -414,23 +417,29 @@ export function SidebarContent({ onSearch }: { onSearch: () => void }) {
                 </div>
                 <Section
                     title="Canais"
-                    note={s.isRestricted && s.myGroup ? `Definidos pelo grupo ${s.myGroup.name}` : undefined}
                     action={
                         s.can('create_channels') && (
                             <CreateChannel
                                 trigger={
                                     <button
                                         aria-label="Criar canal"
-                                        className="rounded p-0.5 hover:bg-accent hover:text-foreground"
+                                        className="rounded p-0.5 hover:bg-accent hover:text-foreground max-md:-my-3 max-md:-mr-3 max-md:p-3"
                                     />
                                 }
                             >
-                                <Plus className="size-3.5" />
+                                <Plus className="size-3.5 max-md:size-5" />
                             </CreateChannel>
                         )
                     }
                 />
                 {s.can('browse_channels') && <Item to={`${base}/channels`} icon={Compass} label="Explorar canais" />}
+                {!channels.length && (
+                    <p className="px-2.5 py-1.5 text-muted-foreground">
+                        {s.can('browse_channels')
+                            ? 'Você ainda não está em nenhum canal.'
+                            : 'Você ainda não está em nenhum canal. Peça ao seu responsável para incluir você em um grupo.'}
+                    </p>
+                )}
                 {channels.map((c) => (
                     <Item
                         key={c.id}
@@ -447,11 +456,11 @@ export function SidebarContent({ onSearch }: { onSearch: () => void }) {
                             trigger={
                                 <button
                                     aria-label="Nova mensagem direta"
-                                    className="rounded p-0.5 hover:bg-accent hover:text-foreground"
+                                    className="rounded p-0.5 hover:bg-accent hover:text-foreground max-md:-my-3 max-md:-mr-3 max-md:p-3"
                                 />
                             }
                         >
-                            <Plus className="size-3.5" />
+                            <Plus className="size-3.5 max-md:size-5" />
                         </NewMessage>
                     }
                 />
@@ -520,14 +529,13 @@ export function SidebarContent({ onSearch }: { onSearch: () => void }) {
         </>
     );
 }
-function Section({ title, action, note }: { title: string; action?: ReactNode; note?: string }) {
+function Section({ title, action }: { title: string; action?: ReactNode }) {
     return (
         <div className="px-2.5 pt-3.5 pb-1 text-xs text-muted-foreground">
             <div className="flex items-center justify-between font-semibold">
                 <h2>{title}</h2>
                 {action}
             </div>
-            {note && <p className="mt-0.5 text-[11px]">{note}</p>}
         </div>
     );
 }
@@ -536,7 +544,7 @@ function BottomNav({ onSearch }: { onSearch: () => void }) {
     const s = useWorkspace();
     const ws = s.ws;
     const mentions = usePage<WorkspaceProps>().props.newMentions ?? 0;
-    const dmUnread = s.workspaces.reduce((n, w) => n + (w.unreadDms ?? 0), 0);
+    const dmUnread = s.unreadDms;
     const tabs = [
         {
             to: `/w/${ws}`,
@@ -547,7 +555,7 @@ function BottomNav({ onSearch }: { onSearch: () => void }) {
         ...(s.isRestricted ? [] : [{ to: `/w/${ws}/dms`, icon: MessageCircle, label: 'DMs', count: dmUnread }]),
         { to: `/w/${ws}/activity`, icon: Bell, label: 'Atividade', count: mentions },
     ];
-    const open = s.convs.find((c) => c.id === s.url.match(/\/c\/(\d+)/)?.[1]);
+    const open = s.convs.find((c) => c.id === s.openId);
     const current = (t: (typeof tabs)[number]) =>
         isCurrent(s.url, t.to, t.end) ||
         (!!open && (open.kind === 'canal' || s.isRestricted ? t.end : t.label === 'DMs'));
@@ -559,7 +567,7 @@ function BottomNav({ onSearch }: { onSearch: () => void }) {
     return (
         <nav
             aria-label="Navegação principal"
-            className="flex shrink-0 border-t bg-sidebar pb-[max(env(safe-area-inset-bottom),10px)] md:hidden"
+            className="flex shrink-0 border-t bg-sidebar pb-[max(env(safe-area-inset-bottom),10px)] md:hidden [@media(max-height:40rem)]:group-has-[textarea:focus]/shell:hidden"
         >
             {tabs.map((t) => (
                 <Link
@@ -640,7 +648,8 @@ export default function Shell({ children }: { children: ReactNode }) {
     const dms = inDms(s);
     const settings = SETTINGS.some((i) => isCurrent(s.url, `/w/${ws}${i.to}`));
     const pending = usePendingPath();
-    const home = isListPath(pathname) && (!pending || isListPath(pending));
+    const slide = useSlide(pathname, `/w/${ws}${dms ? '/dms' : ''}`, !!panel);
+    const home = isListPath(pathname) && !slide.entering && (!pending || isListPath(pending));
 
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
@@ -653,7 +662,7 @@ export default function Shell({ children }: { children: ReactNode }) {
                 e.preventDefault();
                 const ids = s.convs.map((c) => c.id);
                 const cur = ids.indexOf(pathname.split('/c/')[1]?.split('/')[0]);
-                const next = ids[(cur + (e.key === 'ArrowDown' ? 1 : -1) + ids.length) % ids.length];
+                const next = e.key === 'ArrowDown' ? ids[(cur + 1) % ids.length] : ids.at(Math.max(cur, 0) - 1);
                 if (next) router.visit(`/w/${ws}/c/${next}`);
             }
         };
@@ -668,7 +677,7 @@ export default function Shell({ children }: { children: ReactNode }) {
 
     return (
         <WorkspaceActionsContext.Provider value={actions}>
-            <div className="flex h-dvh flex-col">
+            <div className="group/shell flex h-dvh flex-col">
                 <a
                     href="#conteudo"
                     className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:m-2 focus:rounded focus:bg-primary focus:px-3 focus:py-1.5 focus:text-primary-foreground"
@@ -677,7 +686,7 @@ export default function Shell({ children }: { children: ReactNode }) {
                 </a>
                 {ws && echoIsConfigured() && <Realtime />}
                 <OfflineBanner />
-                <div className="flex min-h-0 flex-1">
+                <div className="relative flex min-h-0 flex-1 max-md:overflow-hidden">
                     {settings ? (
                         <SettingsMenu />
                     ) : (
@@ -685,8 +694,8 @@ export default function Shell({ children }: { children: ReactNode }) {
                             <Rail />
                             <aside
                                 className={cn(
-                                    'w-full shrink-0 flex-col border-r border-sidebar-border bg-sidebar md:flex md:w-66',
-                                    home ? 'flex' : 'hidden',
+                                    'w-full shrink-0 flex-col border-sidebar-border bg-sidebar md:flex md:w-66 md:border-r',
+                                    home || slide.open ? 'flex' : 'hidden',
                                 )}
                             >
                                 {dms ? <DmList /> : <SidebarContent onSearch={() => setSearch(true)} />}
@@ -695,10 +704,15 @@ export default function Shell({ children }: { children: ReactNode }) {
                     )}
                     <main
                         id="conteudo"
-                        className={cn('relative min-w-0 flex-1 flex-col md:flex', home || panel ? 'hidden' : 'flex')}
+                        {...slide.page}
+                        className={cn(
+                            'min-w-0 flex-1 touch-pan-y flex-col bg-background max-md:absolute max-md:inset-0 max-md:z-20 md:relative',
+                            panel ? 'hidden lg:flex' : home ? 'hidden md:flex' : 'flex',
+                            slide.open && 'max-md:shadow-xl',
+                        )}
                     >
                         {children}
-                        <PageLoading path={pending} />
+                        <PageLoading path={pending ?? slide.entering} />
                     </main>
                     <AnimatePresence mode="wait">
                         {panel && (
@@ -710,8 +724,8 @@ export default function Shell({ children }: { children: ReactNode }) {
                                 transition={fast}
                                 aria-label="Painel lateral"
                                 className={cn(
-                                    'flex w-full shrink-0 flex-col border-l bg-background',
-                                    dms ? 'md:w-75' : 'md:w-80 xl:w-96',
+                                    'flex w-full shrink-0 flex-col bg-background md:w-auto md:min-w-0 md:flex-1 lg:flex-none lg:border-l',
+                                    dms ? 'lg:w-75' : 'lg:w-80 xl:w-96',
                                 )}
                             >
                                 <RightPanel spec={panel} onClose={() => setPanel(null)} />
