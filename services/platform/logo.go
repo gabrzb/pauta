@@ -5,8 +5,6 @@ import (
 	"context"
 	"crypto/rand"
 	"errors"
-	"image"
-	_ "image/jpeg"
 	"image/png"
 	"io"
 
@@ -28,21 +26,17 @@ func SetLogo(ctx context.Context, user *models.User, file io.ReadSeeker) error {
 	if err := auth.AuthorizeFor(ctx, user, policies.ManageWorkspaces()); err != nil {
 		return err
 	}
-	// The size is checked before decoding: a small file can unfold into gigabytes.
-	size, _, err := image.DecodeConfig(file)
-	if err != nil || size.Width < 1 || size.Height < 1 || size.Width > 4000 || size.Height > 4000 || size.Width > 8*size.Height {
-		return ErrBadLogo
-	}
-	if _, err := file.Seek(0, io.SeekStart); err != nil {
-		return err
-	}
-	img, _, err := image.Decode(file)
+	img, err := picture.Decode(file)
 	if err != nil {
 		return ErrBadLogo
 	}
-	height := min(logoHeight, size.Height)
+	size := img.Bounds().Size()
+	if size.X > 4000 || size.Y > 4000 || size.X > 8*size.Y {
+		return ErrBadLogo
+	}
+	height := min(logoHeight, size.Y)
 	var out bytes.Buffer
-	if err := png.Encode(&out, picture.Scale(img, img.Bounds(), max(1, size.Width*height/size.Height), height)); err != nil {
+	if err := png.Encode(&out, picture.Scale(img, img.Bounds(), max(1, size.X*height/size.Y), height)); err != nil {
 		return err
 	}
 	path := "platform/" + rand.Text() + ".png"

@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/db"
 	"go.laravel.com/hash"
 	"go.laravel.com/inertia"
 	"go.laravel.com/mail"
@@ -99,11 +100,16 @@ func Update(r *web.Request) *web.Response {
 		return web.Invalid("password", "Use uma senha diferente da anterior.")
 	}
 
-	user, err := auth.ResetPassword[models.User](r, form.Email, form.Token, form.Password)
+	user, err := db.TransactionValue(r, func(ctx context.Context) (*models.User, error) {
+		user, err := auth.ResetPassword[models.User](r.WithContext(ctx), form.Email, form.Token, form.Password)
+		if err != nil {
+			return nil, err
+		}
+		_, err = identity.InvalidateSessions(ctx, user.ID)
+
+		return user, err
+	})
 	if err != nil {
-		return web.Fail(err)
-	}
-	if _, err := identity.InvalidateSessions(r, user.ID); err != nil {
 		return web.Fail(err)
 	}
 	r.Session().Regenerate()

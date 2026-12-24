@@ -21,9 +21,6 @@ func Store(r *web.Request) *web.Response {
 	if err := codelogins.Refusal(err); err != nil {
 		return web.Fail(err)
 	}
-	if err := identity.ClearAccessCodeAttempts(r, r.IP()); err != nil {
-		return web.Fail(err)
-	}
 	preview, err := workspaces.PreviewCode(r, code)
 	if err != nil {
 		return web.Fail(err)

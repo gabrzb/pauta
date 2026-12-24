@@ -157,3 +157,12 @@ func signedOnly(uri string) bool {
 }
 
 var param = regexp.MustCompile(`\{[^}]+\}`)
+
+func TestInviteCodesCantBeGuessedThroughTheSignUpPage(t *testing.T) {
+	client := tests.New(t)
+	for range 30 {
+		client.Get("/signup?invite=AT-ZZZZZ").AssertOK()
+	}
+
+	client.Get("/signup?invite=AT-ZZZZZ").AssertStatus(http.StatusTooManyRequests)
+}
