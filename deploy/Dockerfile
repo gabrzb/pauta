@@ -20,7 +20,7 @@ RUN apk add --no-cache ca-certificates tzdata \
     && install -d -o pauta /srv/storage/app/private /srv/storage/framework/sessions /srv/storage/logs
 WORKDIR /srv
 COPY --from=binary /pauta ./app
-COPY public/favicon.svg public/
+COPY public/email-logo.png public/favicon.svg public/
 COPY --from=assets /src/public/build public/build
 # The pauta script takes the files of the same version from here.
 COPY deploy/compose.yml deploy/Caddyfile deploy/pauta deploy/

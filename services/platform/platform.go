@@ -47,6 +47,9 @@ func Brand(ctx context.Context) (mails.Brand, error) {
 	brand := mails.Brand{Name: Name(ctx, settings)}
 	if logo := LogoPath(settings); logo != "" {
 		brand.Logo = urls.To(ctx, logo)
+	} else if brand.Name == "Pauta" {
+		// Mail clients don't show SVG.
+		brand.Logo = urls.To(ctx, "/email-logo.png")
 	}
 
 	return brand, nil
