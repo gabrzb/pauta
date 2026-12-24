@@ -17,6 +17,7 @@
 !public/favicon.svg
 !resources
 !routes
+!rules
 !security
 !services
 !support
