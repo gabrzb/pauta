@@ -101,8 +101,7 @@ func Page(ctx context.Context, actor *models.Actor, convID, from int64) (*Window
 
 func Saved(ctx context.Context, actor *models.Actor) ([]string, error) {
 	ids, err := db.Table("saved_messages").Join("messages", "messages.id", "=", "saved_messages.message_id").
-		Join("conversations", "conversations.id", "=", "messages.conversation_id").
-		WhereEq("saved_messages.user_id", actor.UserID).WhereEq("conversations.workspace_id", actor.WorkspaceID).
+		WhereEq("saved_messages.user_id", actor.UserID).WhereIn("messages.conversation_id", readable(actor)).
 		WhereNull("messages.deleted_at").
 		OrderBy("saved_messages.created_at").
 		Pluck[int64](ctx, "saved_messages.message_id")

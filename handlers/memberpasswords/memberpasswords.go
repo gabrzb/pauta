@@ -41,7 +41,7 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "toast", "Senha de "+user.Name+" redefinida; link enviado por e-mail")
+	inertia.Flash(r, "toast", "Link para "+user.Name+" criar uma senha nova enviado por e-mail")
 
 	return web.Back()
 }

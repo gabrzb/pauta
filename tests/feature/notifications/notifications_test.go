@@ -196,3 +196,27 @@ func TestQuietHoursMayCrossMidnight(t *testing.T) {
 		}
 	}
 }
+
+func TestTheDigestCountsAsNewWhatTheInboxDoes(t *testing.T) {
+	r := newRoom(t)
+	r.wantDigest("00:00", "00:00")
+	r.mention(r.conv, "marcada como lida")
+	seen, err := model.Query[models.Message]().Latest("id").First(r.client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.client.ActingAs(&r.carla).From("/w/atlas/activity").PostJSON("/w/atlas/mentions/read", map[string]any{"until": seen.ID})
+	r.client.Travel(2 * time.Hour)
+	if got := r.digest(t); len(got) != 0 {
+		t.Fatalf("Carla marked the mention as read, got %+v", got)
+	}
+
+	path := fmt.Sprintf("/w/atlas/c/%d", r.conv.ID)
+	r.client.ActingAs(&r.owner).From(path).PostJSON(path+"/messages", map[string]any{"body": "@" + r.carla.Name + " na thread", "parent_id": seen.ID}).AssertOK()
+	r.client.ActingAs(&r.owner).From(path).PostJSON(path+"/messages", map[string]any{"body": "depois"}).AssertOK()
+	r.client.ActingAs(&r.carla).Get(path).AssertOK()
+	r.client.Travel(2 * time.Hour)
+	if got := r.digest(t); len(got) != 1 || got[0].Total != 1 {
+		t.Fatalf("Carla never opened the thread, got %+v", got)
+	}
+}

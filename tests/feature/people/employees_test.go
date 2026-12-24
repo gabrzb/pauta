@@ -1,6 +1,7 @@
 package people_test
 
 import (
+	"fmt"
 	"net/url"
 	"strconv"
 	"strings"
@@ -290,3 +291,20 @@ func TestTheCodeLoginPageTakesTheCode(t *testing.T) {
 }
 
 func itoa(id int64) string { return strconv.FormatInt(id, 10) }
+
+func TestARemovedEmployeeComesBackWithTheSameNumber(t *testing.T) {
+	d := newDepot(t)
+	roberto := people.NewEmployee{Name: "Roberto Nunes", EmployeeNumber: "20431", Email: "roberto@gmail.com"}
+	d.add(t, roberto)
+	d.client.ActingAs(&d.owner).From("/w/atlas/admin/employees").Delete(fmt.Sprintf("/w/atlas/admin/members/%d", d.member(t, "20431").ID))
+
+	if codes := d.add(t, people.NewEmployee{Name: "Outra Pessoa", EmployeeNumber: "20431", Email: "outra@gmail.com"}); len(codes) != 0 {
+		t.Error("the number went to someone else")
+	}
+	if codes := d.add(t, roberto); len(codes) != 1 {
+		t.Fatal("Roberto got no code")
+	}
+	if m := d.member(t, "20431"); m.RemovedAt != nil {
+		t.Errorf("Roberto is still removed: %+v", m)
+	}
+}

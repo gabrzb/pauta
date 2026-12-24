@@ -286,3 +286,24 @@ func TestAReplyQuotesAMessageOfTheSameConversation(t *testing.T) {
 	r.client.ActingAs(&r.carla).From(r.convPath()).
 		PostJSON(r.convPath()+"/messages", map[string]any{"body": "Oi", "reply_to_id": other.ID}).AssertNotFound()
 }
+
+func TestAMentionCallsOnlyTheWholeName(t *testing.T) {
+	r := newRoom(t)
+	ana := r.client.Create(factories.User, func(u *models.User) { u.Name = "Ana" })
+	anaPaula := r.client.Create(factories.User, func(u *models.User) { u.Name = "Ana Paula" })
+	for _, u := range []models.User{ana, anaPaula} {
+		if err := model.Create(r.client.Context(), &models.WorkspaceMember{WorkspaceID: r.ws.ID, UserID: u.ID, Role: models.RoleMember}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	r.send(&r.owner, map[string]any{"body": "@Ana Paula, pode ver?"})
+	msg := last(t, r.client)
+	r.client.AssertDatabaseHas("message_mentions", db.Values{"message_id": msg.ID, "user_id": anaPaula.ID})
+	r.client.AssertDatabaseMissing("message_mentions", db.Values{"message_id": msg.ID, "user_id": ana.ID})
+
+	r.send(&r.owner, map[string]any{"body": "@Anabela e @Ana"})
+	r.client.AssertDatabaseHas("message_mentions", db.Values{"message_id": last(t, r.client).ID, "user_id": ana.ID})
+	r.send(&r.owner, map[string]any{"body": "@Anabela"})
+	r.client.AssertDatabaseMissing("message_mentions", db.Values{"message_id": last(t, r.client).ID, "user_id": ana.ID})
+}

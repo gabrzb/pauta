@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Link, router } from '@inertiajs/react';
 import { Copy, Hash, Info, MoreHorizontal, Pencil, Plus, Search, UserPlus, UsersRound } from 'lucide-react';
-import { toast } from 'sonner';
 import { Avatar, EmptyState } from '@/components/chat';
 import { GroupIcon, ProfileBadge, PROFILES, asUser, type Group, type Person } from '@/components/groups';
 import { Button } from '@/components/ui/button';
@@ -13,6 +12,7 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { copy } from '@/lib/clipboard';
 import { ROLE_LABELS, seenAgo, useWorkspace } from '@/lib/workspace';
 
 interface Props {
@@ -163,12 +163,7 @@ export default function Groups({ groups, ungrouped, people }: Props) {
                                                 <Pencil />
                                                 Abrir e editar
                                             </DropdownMenuItem>
-                                            <DropdownMenuItem
-                                                onClick={() => (
-                                                    navigator.clipboard?.writeText(`@${g.handle}`),
-                                                    toast('Menção copiada')
-                                                )}
-                                            >
+                                            <DropdownMenuItem onClick={() => copy(`@${g.handle}`, 'Menção copiada')}>
                                                 <Copy />
                                                 Copiar @{g.handle}
                                             </DropdownMenuItem>

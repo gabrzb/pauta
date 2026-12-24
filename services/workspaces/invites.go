@@ -296,7 +296,11 @@ func startLink(ctx context.Context, ws *models.Workspace, admin *models.User) er
 	if err != nil || exists {
 		return err
 	}
-	if _, err := model.Query[models.Conversation]().WhereEq("workspace_id", ws.ID).WhereEq("name", GeneralChannel).
+	general, err := GeneralChannelID(ctx, ws.ID)
+	if err != nil {
+		return err
+	}
+	if _, err := model.Query[models.Conversation]().WhereEq("id", general).
 		Update(ctx, db.Values{"created_by": admin.ID}); err != nil {
 		return err
 	}

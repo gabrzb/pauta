@@ -50,6 +50,7 @@ import { BackCloses } from '@/lib/back';
 import { inApp, inPhoneApp, newTab, usePlatform } from '@/lib/platform';
 import { formatSize, upload } from '@/lib/uploads';
 import type { Attachment, Message, User } from '@/types';
+import { copy } from '@/lib/clipboard';
 import { cn, isPhone } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
@@ -204,12 +205,22 @@ export function shortDay(ts: string) {
 export const plain = (text: string) => text.replace(/[`*_~]/g, '').trim();
 export const when = (ts: string) => `${dayLabel(ts).toLowerCase()} ${hhmm(ts)}`;
 
+const escaped = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+// Longest names first, as on the server: "@Ana Paula" doesn't call "Ana".
+function mentionPattern(users: User[], handles: string[]) {
+    const names = users
+        .map((u) => u.name)
+        .filter(Boolean)
+        .sort((a, b) => b.length - a.length)
+        .map((name) => `${escaped(name)}(?![\\p{L}\\p{Nd}])`);
+    return `@(?:${[...names, `(?:${['canal', ...handles].join('|')})(?![a-z0-9-])`].join('|')})`;
+}
+
 function inline(text: string, users: User[], meName: string, handles: string[]): ReactNode[] {
-    const names = users.map((u) => u.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
-    const groups = ['canal', ...handles].join('|');
     const re = new RegExp(
-        `(\\*\\*[^*]+\\*\\*|_[^_]+_|~[^~]+~|\`[^\`]+\`|@(?:${names}|(?:${groups})(?![a-z0-9-]))|https?://\\S+)`,
-        'g',
+        `(\\*\\*[^*]+\\*\\*|_[^_]+_|~[^~]+~|\`[^\`]+\`|${mentionPattern(users, handles)}|https?://\\S+)`,
+        'gu',
     );
     return text.split(re).map((p, i) => {
         if (!p) return null;
@@ -292,7 +303,7 @@ export function ImageViewer({ a, by, m, onClose }: { a: Attachment; by: Sent; m?
     const share = (m: Message) => {
         const url = `${location.origin}${messagePath(s.ws, m)}`;
         if (navigator.share) navigator.share({ title: a.name, url }).catch(() => {});
-        else void navigator.clipboard?.writeText(url).then(() => toast('Link copiado'));
+        else copy(url, 'Link copiado');
     };
     const tool =
         'flex h-10 items-center gap-2 rounded-lg bg-white/10 px-3 text-sm font-semibold text-white outline-none hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-white/70';
@@ -516,8 +527,7 @@ function MessageSheet({
     const mine = m.userId === s.me.id;
     const quick = useMemo(() => recent().slice(0, 5), [open]);
     const close = (run: () => void) => () => (onOpenChange(false), run());
-    const copy = (text: string, done: string) =>
-        close(() => void navigator.clipboard?.writeText(text).then(() => toast(done)));
+    const copyAnd = (text: string, done: string) => close(() => copy(text, done));
     const item = (Icon: typeof Bold, label: string, run: () => void, danger = false) => (
         <button
             onClick={run}
@@ -577,8 +587,8 @@ function MessageSheet({
                     saved ? 'Remover dos salvos' : 'Salvar',
                     close(() => act.toggleSave(m.id)),
                 )}
-                {m.text && item(Copy, 'Copiar texto', copy(m.text, 'Texto copiado'))}
-                {item(Link2, 'Copiar link', copy(`${location.origin}${messagePath(s.ws, m)}`, 'Link copiado'))}
+                {m.text && item(Copy, 'Copiar texto', copyAnd(m.text, 'Texto copiado'))}
+                {item(Link2, 'Copiar link', copyAnd(`${location.origin}${messagePath(s.ws, m)}`, 'Link copiado'))}
                 {s.can('pin_and_channel_mention') &&
                     item(
                         m.pinned ? PinOff : Pin,
@@ -621,7 +631,20 @@ export function MessageRow({
     const from = useRef(0);
     const replies = s.messages.filter((r) => r.parentId === m.id);
     const mine = m.userId === s.me.id;
-    const mentionsMe = m.text.includes(`@${s.me.name}`);
+    const me = `@${s.me.name}`;
+    const mentionsMe =
+        m.text.includes(me) &&
+        !!m.text
+            .match(
+                new RegExp(
+                    mentionPattern(
+                        s.members,
+                        s.groupHandles.map((g) => g.handle),
+                    ),
+                    'gu',
+                ),
+            )
+            ?.includes(me);
     const saved = s.saved.includes(m.id);
     const linked = linkedIn(m);
     const held = () => act && !editing && isPhone();
@@ -878,11 +901,7 @@ export function MessageRow({
                                 </DropdownMenuItem>
                             )}
                             <DropdownMenuItem
-                                onClick={() =>
-                                    void navigator.clipboard
-                                        ?.writeText(`${location.origin}${messagePath(s.ws, m)}`)
-                                        .then(() => toast('Link copiado'))
-                                }
+                                onClick={() => copy(`${location.origin}${messagePath(s.ws, m)}`, 'Link copiado')}
                             >
                                 <Link2 />
                                 Copiar link
@@ -1205,11 +1224,7 @@ export function Composer({
                             if (e.key === 'Escape') return setMention(null);
                         }
                         if (e.key === 'Escape' && onCancel) return onCancel();
-                        if (e.key === 'Enter' && !e.shiftKey && s.prefs.enterSends) {
-                            e.preventDefault();
-                            submit();
-                        }
-                        if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                        if (e.key === 'Enter' && (e.ctrlKey || e.metaKey || (!e.shiftKey && s.prefs.enterSends))) {
                             e.preventDefault();
                             submit();
                         }
