@@ -91,11 +91,7 @@ function Profile({ id, onClose }: { id: string; onClose: () => void }) {
                     <p>{[u.title, s.workspace.name].filter(Boolean).join(' · ')}</p>
                     <p className="mt-1 flex items-center gap-1.5">
                         <PresenceDot presence={u.presence} />
-                        {u.presence === 'online'
-                            ? 'Ativo'
-                            : u.presence === 'ausente'
-                              ? 'Ausente'
-                              : `Visto ${u.lastSeen}`}
+                        {u.presence === 'online' ? 'Ativo' : `Visto ${u.lastSeen}`}
                     </p>
                     {u.status && <p className="mt-1">{u.status}</p>}
                 </div>
@@ -321,7 +317,6 @@ function Details({ id, onClose }: { id: string; onClose: () => void }) {
 
 function AccessCard() {
     const s = useWorkspace();
-    const owner = s.myGroup ? s.user(s.myGroup.owner) : null;
     const rules: [boolean, string][] = [
         [true, 'Enviar e responder mensagens'],
         [s.can('attachments'), 'Enviar fotos e arquivos'],
@@ -348,9 +343,6 @@ function AccessCard() {
                     </li>
                 ))}
             </ul>
-            {owner && (
-                <p className="text-xs font-semibold text-primary">Precisa de mais acesso? Fale com {owner.name}.</p>
-            )}
         </section>
     );
 }

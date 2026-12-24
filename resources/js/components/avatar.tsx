@@ -49,11 +49,7 @@ export function PresenceDot({ presence, className }: { presence: User['presence'
             data-presence={presence}
             className={cn(
                 'inline-block size-2 shrink-0 rounded-full',
-                presence === 'online'
-                    ? 'bg-success'
-                    : presence === 'ausente'
-                      ? 'border-[1.5px] border-success'
-                      : 'border-[1.5px] border-muted-foreground',
+                presence === 'online' ? 'bg-success' : 'border-[1.5px] border-muted-foreground',
                 className,
             )}
         />
