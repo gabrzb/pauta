@@ -1,0 +1,100 @@
+# Development
+
+## Set up
+
+You need Go 1.27, Node 24, Docker with Compose and the [Laravel CLI](https://laravel.com/go/docs/installation). Without the CLI, `go run . <command>` runs the app's own commands, and `npm run dev` replaces `laravel dev`.
+
+```bash
+docker compose up -d      # Postgres, RustFS (private "pauta" bucket) and Mailpit
+cp .env.example .env
+laravel key:generate
+npm install
+laravel migrate
+laravel dev               # app, queue worker and Vite
+laravel reverb:start      # WebSockets, in another terminal
+```
+
+| Address | What is there |
+| --- | --- |
+| http://127.0.0.1:8000 | The app |
+| http://127.0.0.1:8025 | Mailpit, where every e-mail arrives |
+| http://127.0.0.1:9001 | RustFS (user `pauta`, password `pauta-secret`) |
+
+Mention digests and the cleanup of uploads need `laravel schedule:work` too.
+
+With Podman on SELinux, every host folder mounted into a container needs `:Z`.
+
+## Sample data
+
+`laravel db:seed` fills an empty database with a company, its channels, messages, groups and employees. Every account's password is `senha-forte-dev`:
+
+- `gabriel@atlaslog.com.br` owns the workspaces;
+- `carla@atlaslog.com.br` is a member;
+- `superadmin@pauta.app` is the superadmin.
+
+It is for development only. To start over, `laravel migrate:fresh` **erases the database** and runs every migration; seed it again after.
+
+## Superadmin without the sample data
+
+Only a superadmin creates workspaces. Sign up at `/signup`, confirm the e-mail and run:
+
+```bash
+laravel superadmin you@example.com            # --revoke takes it away
+```
+
+The account can't be in a workspace. A self-hosted server creates its superadmin in `/setup` instead.
+
+## Test
+
+```bash
+go vet ./... && go test ./...                 # needs Postgres running
+go test ./tests/feature/messaging -run Delete # one package, filtered by name
+npm run check                                 # format and lint; check:fix corrects
+npm run types:check
+(cd client && go vet . && go test .)
+```
+
+Go tests use their own databases (`pauta_test_1` and so on), never yours.
+
+The end-to-end tests drive a browser against their own `pauta_e2e` database, rebuilt on every run, and read e-mails from Mailpit:
+
+```bash
+npx playwright install chromium               # once
+npm run test:e2e
+npx playwright test e2e/chat.spec.ts          # one file
+```
+
+They build the assets with their own Reverb key. If you serve the built assets, run `npm run build` afterwards.
+
+Behavior goes in a feature test under `tests/feature/<domain>`. Use end-to-end tests for whole journeys and for what only a browser shows.
+
+## Make a change
+
+Read [Architecture](architecture.md) first. [`AGENTS.md`](../AGENTS.md) has the code conventions, and `.agents/skills/` has a guide for each area.
+
+A new action on a resource usually touches:
+
+1. `routes/web.go`, for the route;
+2. `handlers/<resource>`, to validate the input and answer;
+3. `services/<domain>`, for the rule;
+4. `policies/`, if not everyone may do it;
+5. `resources/js/pages/<Domain>`, for the screen;
+6. `tests/feature/<domain>`.
+
+For a table change, run `laravel make:migration` and write a new migration. Never edit one that has shipped.
+
+Interface text is in Brazilian Portuguese; code, documentation, commits and branches are in English.
+
+## Release
+
+Pushing a tag such as `v1.2.0` tests, builds and publishes both images to the GitHub Container Registry, for x86-64 and ARM64. After the first release, make the `pauta` and `pauta-reverb` packages public on GitHub, or no server can download them.
+
+A tag with a hyphen, such as `v1.2.0-rc.1`, is only installed by name: `./pauta update 1.2.0-rc.1`.
+
+To try the install script itself, with both images built locally:
+
+```bash
+docker build -f deploy/Dockerfile -t localhost/pauta:test .
+docker build -t localhost/pauta-reverb:test deploy/reverb
+deploy/test.sh
+```
