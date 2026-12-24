@@ -182,7 +182,7 @@ export default function GroupDetail({ group: g, groups, people }: Props) {
                             onChange={setQ}
                         />
                     )}
-                    <div className="overflow-x-auto rounded-lg border bg-card">
+                    <div className="relative overflow-x-auto rounded-lg border bg-card">
                         <table className="stack-table w-full text-left md:min-w-[640px]">
                             <thead className="bg-muted text-xs text-muted-foreground">
                                 <tr>
@@ -277,7 +277,7 @@ export default function GroupDetail({ group: g, groups, people }: Props) {
             {tab === 'perfil' && (
                 <div className="max-w-xl space-y-3 rounded-lg border bg-card p-4">
                     <p>
-                        Todas as pessoas deste grupo usam o perfil <ProfileBadge profile={g.profile} />.
+                        Perfil de todas as pessoas deste grupo: <ProfileBadge profile={g.profile} />
                     </p>
                     <p className="text-muted-foreground">
                         Para mudar o que esse perfil permite, edite em Perfis de acesso. A mudança vale para todos os

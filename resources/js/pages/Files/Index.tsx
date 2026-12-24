@@ -17,7 +17,10 @@ export default function Page({ files }: Props) {
     const list = files.filter((f) => f.name.toLowerCase().includes(q.toLowerCase()));
     return (
         <>
-            <PageHeader title="Arquivos" sub={`${list.length} arquivos compartilhados`}>
+            <PageHeader
+                title="Arquivos"
+                sub={`${list.length} ${list.length === 1 ? 'arquivo compartilhado' : 'arquivos compartilhados'}`}
+            >
                 <SearchInput
                     label="Filtrar arquivos"
                     placeholder="Filtrar por nome"
@@ -31,7 +34,7 @@ export default function Page({ files }: Props) {
                     {list.map((f) => {
                         const c = s.conv(f.convId);
                         return (
-                            <li key={f.id}>
+                            <li key={f.id} className="min-w-0">
                                 <AttachmentCard a={f} by={f} />
                                 <p className="mt-1 mb-2 text-xs text-muted-foreground">
                                     {s.user(f.userId).name} em {c && convLabel(c)} · {when(f.ts)}

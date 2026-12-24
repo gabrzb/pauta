@@ -4,7 +4,12 @@ import { useWorkspace } from '@/lib/workspace';
 import type { User } from '@/types';
 import { newTab } from '@/lib/platform';
 
-export const plain = (text: string) => text.replace(/[`*_~]/g, '').trim();
+export const plain = (text: string) =>
+    text
+        .replace(/```\n?([\s\S]*?)\n?```|`([^`]+)`|\*\*([^*]+)\*\*|_([^_]+)_|~([^~]+)~/g, (_, ...found) =>
+            found.slice(0, 5).find((inner) => inner !== undefined),
+        )
+        .trim();
 
 const escaped = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 

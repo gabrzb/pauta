@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { X } from 'lucide-react';
 import { Avatar } from '@/components/avatar';
+import { plain } from '@/components/rich-text';
 import { cn } from '@/lib/utils';
 import { useWorkspace } from '@/lib/workspace';
 import type { Message } from '@/types';
@@ -40,7 +41,7 @@ export function Quote({ q, onClose }: { q: NonNullable<Message['replyTo']>; onCl
                     }
                 >
                     <span className="line-clamp-3 text-muted-foreground">
-                        {q.text ? q.text.replace(/[`*_~]/g, '') : 'Mensagem apagada'}
+                        {q.text ? plain(q.text) : 'Mensagem apagada'}
                     </span>
                 </button>
                 {onClose && (

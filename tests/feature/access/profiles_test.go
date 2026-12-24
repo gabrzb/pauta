@@ -16,9 +16,12 @@ func TestTheAdminSeesEachProfile(t *testing.T) {
 	owner := client.Create(factories.User)
 	ws := tests.Workspace(t, client, &owner, "Atlas")
 	driver, _ := tests.Member(t, client, ws, models.RoleMessagesOnly)
-	tests.Member(t, client, ws, models.RoleMessagesOnly)
+	leader, _ := tests.Member(t, client, ws, models.RoleMessagesOnly)
 	client.ActingAs(&owner).PostJSON("/w/atlas/admin/groups", map[string]any{
 		"name": "Motoristas", "handle": "motoristas", "profile": models.RoleMessagesOnly, "user_ids": []int64{driver.ID},
+	})
+	client.ActingAs(&owner).PostJSON("/w/atlas/admin/groups", map[string]any{
+		"name": "Turno", "handle": "turno", "profile": models.RoleMember, "user_ids": []int64{leader.ID},
 	})
 
 	client.ActingAs(&owner).Get("/w/atlas/admin/roles").AssertOK().
@@ -27,7 +30,7 @@ func TestTheAdminSeesEachProfile(t *testing.T) {
 		AssertProp("profiles.guest", matrix[models.RoleGuest]).
 		AssertProp("profiles.member", matrix[models.RoleMember]).
 		AssertPropMissing("profiles.admin").
-		AssertProp("counts", map[string]int{"owner": 1, "messages_only": 2}).
+		AssertProp("counts", map[string]int{"owner": 1, "member": 1, "messages_only": 1}).
 		AssertProp("groups.0.name", "Motoristas").
 		AssertProp("groups.0.profile", models.RoleMessagesOnly).
 		AssertProp("groups.0.members", []string{strconv.FormatInt(driver.ID, 10)})

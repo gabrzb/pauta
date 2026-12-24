@@ -116,6 +116,18 @@ test('on a phone, "Você" leads to the personal pages and logs out', async ({ pa
     await page.getByRole('link', { name: 'geral' }).click();
     await expect(list).toBeHidden();
 
+    const box = (await page.getByRole('article').last().boundingBox())!;
+    const finger = [{ x: 200, y: box.y + box.height / 2 }];
+    const actions = page.getByRole('dialog', { name: 'Ações da mensagem' });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: finger });
+    await expect(actions).toBeVisible();
+    await page.waitForTimeout(300);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await page.waitForTimeout(300);
+    await expect(actions).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(actions).toBeHidden();
+
     await page.getByRole('article').last().click({ button: 'right' });
     await page.getByRole('dialog', { name: 'Ações da mensagem' }).getByRole('button', { name: 'Editar' }).click();
     await expect(page.getByPlaceholder('Editar mensagem')).toBeFocused();

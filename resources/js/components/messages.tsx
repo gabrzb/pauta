@@ -239,11 +239,11 @@ export function MessageRow({
             }
             onPointerUp={() => press.current !== HELD && clearTimeout(press.current)}
             onPointerCancel={() => clearTimeout(press.current)}
-            onClickCapture={(e) => {
+            onTouchEnd={(e) => {
                 if (press.current !== HELD || !e.currentTarget.contains(e.target as Node)) return;
                 press.current = 0;
+                // Lifting the finger must not click what the sheet put under it.
                 e.preventDefault();
-                e.stopPropagation();
             }}
             onContextMenu={(e) => {
                 if (!e.currentTarget.contains(e.target as Node) || !held()) return;
@@ -507,8 +507,10 @@ export function MessageRow({
                         <AlertDialogTitle>Excluir esta mensagem?</AlertDialogTitle>
                         <AlertDialogDescription>
                             Ela some para todos
-                            {replies.length ? `, junto com as ${replies.length} respostas da thread` : ''}. Não dá para
-                            desfazer.
+                            {replies.length
+                                ? `, junto com ${replies.length === 1 ? 'a resposta' : `as ${replies.length} respostas`} da thread`
+                                : ''}
+                            . Não dá para desfazer.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
