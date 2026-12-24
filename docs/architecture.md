@@ -1,6 +1,6 @@
 # Architecture
 
-Pauta is one Go application that renders React pages through Inertia. There is no separate API for the site: a handler returns a page and its data, and the browser swaps the page without reloading.
+Pauta is one Go application that renders React pages through Inertia. The site has no JSON API of its own (the apps have [a small one](api.md)): a handler returns a page and its data, and the browser swaps the page without reloading.
 
 ```mermaid
 flowchart LR

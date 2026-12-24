@@ -41,7 +41,7 @@ GitHub Actions also builds all five when a push changes the app or the frontend 
 | `client/main.go` | The window: decides what opens inside, in the browser or as a download |
 | `client/site.go` | Checks and remembers the address, downloads files, takes files dropped on Linux |
 
-- Before connecting, the app asks `GET /api/v1/server` and only accepts a server that answers as Pauta. Installed apps depend on that route: don't change it.
+- Before connecting, the app asks `GET /api/v1/server` and only accepts a server that answers as Pauta. [API](api.md) describes that route and everything else an app relies on.
 - Links to other sites open in the browser.
 - The site knows it is inside the app by the `PautaApp` suffix in the user agent.
 - When the server can't be reached, the app goes back to its own screen and offers to try again.
