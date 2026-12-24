@@ -16,33 +16,37 @@ import (
 )
 
 type ActionType struct {
-	Value string `json:"value"`
-	Label string `json:"label"`
+	Value    string `json:"value"`
+	Label    string `json:"label"`
+	describe func(action) string
 }
 
+// ActionTypes is all the history knows about each action given to access.Audit.
 var ActionTypes = []ActionType{
-	{"workspace.created", "Workspace criado"},
-	{"workspace.suspended", "Workspace suspenso"},
-	{"workspace.reactivated", "Workspace reativado"},
-	{"admin.invited", "Administrador convidado"},
-	{"admin.invite_canceled", "Convite cancelado"},
-	{"role.changed", "Perfil de pessoa alterado"},
-	{"member.removed", "Pessoa removida"},
-	{"member.blocked", "Pessoa bloqueada"},
-	{"member.unblocked", "Pessoa desbloqueada"},
-	{"employees.added", "Funcionários cadastrados"},
-	{"access_code.issued", "Código de acesso gerado"},
-	{"group.created", "Grupo criado"},
-	{"group.deleted", "Grupo excluído"},
-	{"profile.updated", "Permissões alteradas"},
-	{"settings.updated", "Configuração alterada"},
-	{"logo.updated", "Logo trocado"},
-	{"logo.removed", "Logo removido"},
-	{"mail.updated", "Servidor de e-mail alterado"},
-	{"mail.reset", "Servidor de e-mail removido"},
-	{"superadmin.granted", "Superadmin concedido"},
-	{"superadmin.revoked", "Superadmin retirado"},
-	{"setup.finished", "Instalação concluída"},
+	{"workspace.created", "Workspace criado", says("Criou o workspace")},
+	{"workspace.suspended", "Workspace suspenso", says("Suspendeu o workspace")},
+	{"workspace.reactivated", "Workspace reativado", says("Reativou o workspace")},
+	{"admin.invited", "Administrador convidado", func(a action) string { return "Convidou " + a.data("email") + " para administrar" }},
+	{"admin.invite_canceled", "Convite cancelado", func(a action) string { return "Cancelou o convite de " + a.data("email") }},
+	{"role.changed", "Perfil de pessoa alterado", func(a action) string {
+		return fmt.Sprintf("Mudou o perfil de %s: de %s para %s", a.who(), a.role("from"), a.role("to"))
+	}},
+	{"member.removed", "Pessoa removida", func(a action) string { return "Removeu " + a.who() }},
+	{"member.blocked", "Pessoa bloqueada", func(a action) string { return "Bloqueou " + a.who() }},
+	{"member.unblocked", "Pessoa desbloqueada", func(a action) string { return "Desbloqueou " + a.who() }},
+	{"employees.added", "Funcionários cadastrados", action.describeEmployees},
+	{"access_code.issued", "Código de acesso gerado", func(a action) string { return "Gerou um código de acesso para " + a.who() }},
+	{"group.created", "Grupo criado", func(a action) string { return "Criou o grupo @" + a.data("handle") }},
+	{"group.deleted", "Grupo excluído", func(a action) string { return "Excluiu o grupo @" + a.data("handle") }},
+	{"profile.updated", "Permissões alteradas", func(a action) string { return "Alterou as permissões do perfil " + a.role("role") }},
+	{"settings.updated", "Configuração alterada", action.describeSettings},
+	{"logo.updated", "Logo trocado", says("Trocou o logo")},
+	{"logo.removed", "Logo removido", says("Removeu o logo")},
+	{"mail.updated", "Servidor de e-mail alterado", func(a action) string { return "Mudou o servidor de e-mail para " + a.data("host") }},
+	{"mail.reset", "Servidor de e-mail removido", says("Voltou ao servidor de e-mail da instalação")},
+	{"superadmin.granted", "Superadmin concedido", func(a action) string { return "Tornou " + a.data("email") + " superadmin" }},
+	{"superadmin.revoked", "Superadmin retirado", func(a action) string { return "Retirou o acesso de superadmin de " + a.data("email") }},
+	{"setup.finished", "Instalação concluída", says("Concluiu a instalação")},
 }
 
 type HistoryFilters struct {
@@ -154,67 +158,40 @@ func (a action) line() Line {
 }
 
 func (a action) describe() string {
-	who := "uma pessoa"
-	if a.Target != nil {
-		who = *a.Target
-	}
-	data := func(key string) string { return fmt.Sprint(a.Data.V[key]) }
-	role := func(key string) string { return models.Role(data(key)).Label() }
-
-	switch a.Action {
-	case "workspace.created":
-		return "Criou o workspace"
-	case "workspace.suspended":
-		return "Suspendeu o workspace"
-	case "workspace.reactivated":
-		return "Reativou o workspace"
-	case "admin.invited":
-		return "Convidou " + data("email") + " para administrar"
-	case "admin.invite_canceled":
-		return "Cancelou o convite de " + data("email")
-	case "role.changed":
-		return fmt.Sprintf("Mudou o perfil de %s: de %s para %s", who, role("from"), role("to"))
-	case "member.removed":
-		return "Removeu " + who
-	case "member.blocked":
-		return "Bloqueou " + who
-	case "member.unblocked":
-		return "Desbloqueou " + who
-	case "employees.added":
-		if data("count") == "1" {
-			return "Cadastrou 1 funcionário"
+	for _, t := range ActionTypes {
+		if t.Value == a.Action {
+			return t.describe(a)
 		}
-		return "Cadastrou " + data("count") + " funcionários"
-	case "access_code.issued":
-		return "Gerou um código de acesso para " + who
-	case "group.created":
-		return "Criou o grupo @" + data("handle")
-	case "group.deleted":
-		return "Excluiu o grupo @" + data("handle")
-	case "profile.updated":
-		return "Alterou as permissões do perfil " + role("role")
-	case "settings.updated":
-		return describeSettings(a.Data.V)
-	case "logo.updated":
-		return "Trocou o logo"
-	case "logo.removed":
-		return "Removeu o logo"
-	case "mail.updated":
-		return "Mudou o servidor de e-mail para " + data("host")
-	case "mail.reset":
-		return "Voltou ao servidor de e-mail da instalação"
-	case "superadmin.granted":
-		return "Tornou " + data("email") + " superadmin"
-	case "superadmin.revoked":
-		return "Retirou o acesso de superadmin de " + data("email")
-	case "setup.finished":
-		return "Concluiu a instalação"
 	}
 
 	return a.Action
 }
 
-func describeSettings(changes map[string]any) string {
+func (a action) data(key string) string { return fmt.Sprint(a.Data.V[key]) }
+
+func (a action) role(key string) string { return models.Role(a.data(key)).Label() }
+
+func (a action) who() string {
+	if a.Target == nil {
+		return "uma pessoa"
+	}
+
+	return *a.Target
+}
+
+func says(text string) func(action) string {
+	return func(action) string { return text }
+}
+
+func (a action) describeEmployees() string {
+	if a.data("count") == "1" {
+		return "Cadastrou 1 funcionário"
+	}
+	return "Cadastrou " + a.data("count") + " funcionários"
+}
+
+func (a action) describeSettings() string {
+	changes := a.Data.V
 	var told []string
 	for _, s := range []struct{ column, format string }{
 		{"name", "nome da plataforma: %v"},
@@ -240,4 +217,13 @@ func describeSettings(changes map[string]any) string {
 	}
 
 	return "Alterou " + strings.Join(told, "; ")
+}
+
+type WorkspaceOption struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
+func HistoryWorkspaces(ctx context.Context) ([]WorkspaceOption, error) {
+	return db.Table("workspaces").Select("id", "name").OrderBy("name").OrderBy("id").Get[WorkspaceOption](ctx)
 }

@@ -6,6 +6,7 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
+	"app/models"
 	"app/security"
 	"app/services/conversations"
 	"app/services/workspaces"
@@ -22,12 +23,12 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	inertia.Flash(r, "toast", fmt.Sprintf("#%s arquivado", *conv.Name))
-	general, err := workspaces.GeneralChannelID(r, actor.WorkspaceID)
-	if err != nil || general == conv.ID {
-		return web.Redirect("/w/" + r.PathValue("ws"))
+	path, err := workspaces.GeneralPath(r, &models.Workspace{ID: actor.WorkspaceID, Slug: r.PathValue("ws")})
+	if err != nil {
+		return web.Fail(err)
 	}
 
-	return web.Redirect(fmt.Sprintf("/w/%s/c/%d", r.PathValue("ws"), general))
+	return web.Redirect(path)
 }
 
 func Destroy(r *web.Request) *web.Response {

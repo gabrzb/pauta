@@ -2,7 +2,6 @@ package search
 
 import (
 	"context"
-	"strconv"
 	"strings"
 	"time"
 
@@ -91,13 +90,6 @@ func wants(f Filters, kind string) bool {
 	return f.Type == "" || f.Type == kind
 }
 
-func readable(actor *models.Actor) *db.Query {
-	return db.Table("conversation_members").Select("conversation_members.conversation_id").
-		Join("conversations", "conversations.id", "=", "conversation_members.conversation_id").
-		WhereEq("conversations.workspace_id", actor.WorkspaceID).
-		WhereEq("conversation_members.user_id", actor.UserID)
-}
-
 func messages(ctx context.Context, actor *models.Actor, f Filters) ([]Message, error) {
 	type row struct {
 		ID             int64
@@ -108,7 +100,7 @@ func messages(ctx context.Context, actor *models.Actor, f Filters) ([]Message, e
 		CreatedAt      time.Time
 	}
 	q := narrow(ctx, db.Table("messages").WhereNull("messages.deleted_at").
-		WhereIn("messages.conversation_id", readable(actor)), "messages", "messages.user_id", f)
+		WhereIn("messages.conversation_id", conversations.ReadableBy(actor)), "messages", "messages.user_id", f)
 	if f.Q != "" {
 		search := db.FullText{Columns: []string{"messages.body"}, Terms: f.Q, Mode: db.WebSearch, Language: "portuguese"}
 		q = q.WhereFullText(search).OrderByRelevance(search)
@@ -118,9 +110,9 @@ func messages(ctx context.Context, actor *models.Actor, f Filters) ([]Message, e
 		Get[row](ctx)
 	list := make([]Message, len(rows))
 	for i, r := range rows {
-		list[i] = Message{ID: itoa(r.ID), ConvID: itoa(r.ConversationID), UserID: itoa(r.UserID), Text: r.Body, TS: r.CreatedAt}
+		list[i] = Message{ID: models.IDString(r.ID), ConvID: models.IDString(r.ConversationID), UserID: models.IDString(r.UserID), Text: r.Body, TS: r.CreatedAt}
 		if r.ParentID != nil {
-			list[i].ParentID = new(itoa(*r.ParentID))
+			list[i].ParentID = new(models.IDString(*r.ParentID))
 		}
 	}
 
@@ -156,9 +148,9 @@ func DMs(ctx context.Context, userID int64, term string) ([]DMMatch, error) {
 		CreatedAt      time.Time
 	}](ctx)
 	for _, r := range rows {
-		m := DMMatch{ID: itoa(r.ID), ConvID: itoa(r.ConversationID), Text: r.Body, TS: r.CreatedAt}
+		m := DMMatch{ID: models.IDString(r.ID), ConvID: models.IDString(r.ConversationID), Text: r.Body, TS: r.CreatedAt}
 		if r.ParentID != nil {
-			m.ParentID = itoa(*r.ParentID)
+			m.ParentID = models.IDString(*r.ParentID)
 		}
 		list = append(list, m)
 	}
@@ -175,7 +167,7 @@ func files(ctx context.Context, actor *models.Actor, f Filters) ([]File, error) 
 	}
 	q := narrow(ctx, db.Table("attachments").Join("messages", "messages.id", "=", "attachments.message_id").
 		WhereEq("attachments.workspace_id", actor.WorkspaceID).WhereEq("attachments.status", models.AttachmentReady).
-		WhereNull("messages.deleted_at").WhereIn("attachments.conversation_id", readable(actor)),
+		WhereNull("messages.deleted_at").WhereIn("attachments.conversation_id", conversations.ReadableBy(actor)),
 		"attachments", "attachments.uploader_id", f)
 	if f.Q != "" {
 		q = q.WhereLike("attachments.name", "%"+escapeLike(f.Q)+"%", false)
@@ -184,7 +176,7 @@ func files(ctx context.Context, actor *models.Actor, f Filters) ([]File, error) 
 		Select("attachments.id", "attachments.name", "attachments.size", "attachments.conversation_id").Get[row](ctx)
 	list := make([]File, len(rows))
 	for i, r := range rows {
-		list[i] = File{ID: itoa(r.ID), Name: r.Name, Size: r.Size, ConvID: itoa(r.ConversationID)}
+		list[i] = File{ID: models.IDString(r.ID), Name: r.Name, Size: r.Size, ConvID: models.IDString(r.ConversationID)}
 	}
 
 	return list, err
@@ -238,7 +230,7 @@ func channels(ctx context.Context, actor *models.Actor, term string) ([]Channel,
 		OrderBy("conversations.name").Limit(5).Get[row](ctx)
 	list := make([]Channel, len(rows))
 	for i, r := range rows {
-		list[i] = Channel{ID: itoa(r.ID), Name: r.Name, Members: r.Members, Archived: r.ArchivedAt != nil}
+		list[i] = Channel{ID: models.IDString(r.ID), Name: r.Name, Members: r.Members, Archived: r.ArchivedAt != nil}
 	}
 
 	return list, err
@@ -255,7 +247,7 @@ func people(ctx context.Context, actor *models.Actor, term string) ([]Person, er
 		WhereEq("workspace_members.access_state", models.AccessActive)
 	if !actor.Can(models.PermDirectory) {
 		q = q.WhereIn("workspace_members.user_id", db.Table("conversation_members").Select("user_id").
-			WhereIn("conversation_id", readable(actor)))
+			WhereIn("conversation_id", conversations.ReadableBy(actor)))
 	}
 	if term != "" {
 		q = q.WhereLike("users.name", "%"+escapeLike(term)+"%", false)
@@ -264,7 +256,7 @@ func people(ctx context.Context, actor *models.Actor, term string) ([]Person, er
 		OrderBy("users.name").Limit(5).Get[row](ctx)
 	list := make([]Person, len(rows))
 	for i, r := range rows {
-		list[i] = Person{ID: itoa(r.UserID), Name: r.Name, Title: r.Title}
+		list[i] = Person{ID: models.IDString(r.UserID), Name: r.Name, Title: r.Title}
 	}
 
 	return list, err
@@ -272,8 +264,4 @@ func people(ctx context.Context, actor *models.Actor, term string) ([]Person, er
 
 func escapeLike(s string) string {
 	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s)
-}
-
-func itoa(id int64) string {
-	return strconv.FormatInt(id, 10)
 }

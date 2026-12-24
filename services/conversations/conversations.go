@@ -3,7 +3,6 @@ package conversations
 import (
 	"context"
 	"slices"
-	"strconv"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/date"
@@ -298,10 +297,6 @@ func uniqueIDs(ids []int64) []int64 {
 	slices.Sort(ids)
 
 	return slices.Compact(ids)
-}
-
-func idString(id int64) string {
-	return strconv.FormatInt(id, 10)
 }
 
 func Member(ctx context.Context, actor *models.Actor, id int64) (*models.Conversation, error) {

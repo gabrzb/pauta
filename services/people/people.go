@@ -119,7 +119,7 @@ func Remove(ctx context.Context, actor *models.Actor, id int64) (*models.User, e
 		if err != nil {
 			return nil, err
 		}
-		if err := auth.AuthorizeFor(ctx, actor, policies.RemoveMember(member)); err != nil {
+		if err := auth.AuthorizeFor(ctx, actor, policies.ManageMember(member)); err != nil {
 			return nil, err
 		}
 

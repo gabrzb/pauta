@@ -49,6 +49,14 @@ type Sidebar struct {
 	People        []Person
 }
 
+// ReadableBy selects the IDs of the conversations the actor is in.
+func ReadableBy(actor *models.Actor) *db.Query {
+	return db.Table("conversation_members").Select("conversation_members.conversation_id").
+		Join("conversations", "conversations.id", "=", "conversation_members.conversation_id").
+		WhereEq("conversations.workspace_id", actor.WorkspaceID).
+		WhereEq("conversation_members.user_id", actor.UserID)
+}
+
 func ForSidebar(ctx context.Context, actor *models.Actor) (*Sidebar, error) {
 	mine, err := model.Query[models.Conversation]().
 		WhereEq("workspace_id", actor.WorkspaceID).WhereNull("archived_at").
@@ -148,7 +156,7 @@ func summaries(ctx context.Context, actor *models.Actor, convs []models.Conversa
 		}
 		var others []string
 		for _, id := range members[c.ID] {
-			s.Members = append(s.Members, idString(id))
+			s.Members = append(s.Members, models.IDString(id))
 			if id != actor.UserID {
 				others = append(others, nameOf[id])
 			}

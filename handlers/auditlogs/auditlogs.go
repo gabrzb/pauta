@@ -4,7 +4,6 @@ import (
 	"slices"
 	"time"
 
-	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
@@ -20,11 +19,6 @@ type Query struct {
 	Until     string `json:"until"`
 }
 
-type workspace struct {
-	ID   int64  `json:"id"`
-	Name string `json:"name"`
-}
-
 func Index(r *web.Request) *web.Response {
 	query, filters, err := Filters(r)
 	if err != nil {
@@ -34,7 +28,7 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	all, err := db.Table("workspaces").Select("id", "name").OrderBy("name").OrderBy("id").Get[workspace](r)
+	all, err := platform.HistoryWorkspaces(r)
 	if err != nil {
 		return web.Fail(err)
 	}

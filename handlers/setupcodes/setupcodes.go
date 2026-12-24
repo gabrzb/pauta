@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/models"
+	"app/rules"
 	"app/services/identity"
 	"app/services/setup"
 )
@@ -18,8 +19,7 @@ type Address struct {
 }
 
 func (f *Address) Rules() validation.Rules {
-	return validation.For(f, rule.Field(&f.Email,
-		rule.Required.Message("Digite um e-mail válido."), rule.Email.Message("Digite um e-mail válido."), rule.Max(255)))
+	return validation.For(f, rules.Email(&f.Email))
 }
 
 type Code struct {

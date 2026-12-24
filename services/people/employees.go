@@ -239,7 +239,7 @@ func findEmployee(ctx context.Context, actor *models.Actor, id int64) (*models.W
 		return nil, nil, auth.DenyAsNotFound()
 	}
 
-	return member, user, auth.AuthorizeFor(ctx, actor, policies.ManageAccess(member))
+	return member, user, auth.AuthorizeFor(ctx, actor, policies.ManageMember(member))
 }
 
 func issue(ctx context.Context, ws *models.Workspace, member *models.WorkspaceMember, user *models.User) error {

@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/models"
+	"app/rules"
 	"app/services/access"
 	"app/services/workspaces"
 )
@@ -23,7 +24,7 @@ type NewWorkspace struct {
 func (f *NewWorkspace) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.Name, rule.Required.Message("Dê um nome ao workspace."), rule.Min(2), rule.Max(80)),
-		rule.Field(&f.AdminEmail, rule.Required.Message("Informe o e-mail do administrador."), rule.Email.Message("E-mail inválido."), rule.Max(255)),
+		rules.AdminEmail(&f.AdminEmail),
 	)
 }
 
