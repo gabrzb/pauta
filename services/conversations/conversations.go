@@ -84,7 +84,7 @@ func Create(ctx context.Context, actor *models.Actor, ch Channel) (*models.Conve
 			return nil, err
 		}
 
-		return &conv, addMember(ctx, &conv, actor.UserID)
+		return &conv, Enroll(ctx, &conv, actor.UserID)
 	})
 }
 
@@ -119,7 +119,7 @@ func Join(ctx context.Context, actor *models.Actor, id int64) (*models.Conversat
 		return nil, ErrArchived
 	}
 
-	return conv, addMember(ctx, conv, actor.UserID)
+	return conv, Enroll(ctx, conv, actor.UserID)
 }
 
 func AddPeople(ctx context.Context, actor *models.Actor, id int64, userIDs []int64) error {
@@ -152,7 +152,7 @@ func AddPeople(ctx context.Context, actor *models.Actor, id int64, userIDs []int
 	}
 
 	return db.Transaction(ctx, func(ctx context.Context) error {
-		if err := Enroll(ctx, conv, added); err != nil {
+		if err := Enroll(ctx, conv, added...); err != nil {
 			return err
 		}
 
@@ -242,34 +242,19 @@ func membership(ctx context.Context, convID, userID int64) (*models.Conversation
 	return &member, nil
 }
 
-func addMember(ctx context.Context, conv *models.Conversation, userID int64) error {
+func Enroll(ctx context.Context, conv *models.Conversation, userIDs ...int64) error {
+	if len(userIDs) == 0 {
+		return nil
+	}
 	last, err := lastMessageID(ctx, conv.ID)
 	if err != nil {
 		return err
 	}
-	_, _, err = model.FirstOrCreate[models.ConversationMember](ctx,
-		db.Values{"conversation_id": conv.ID, "user_id": userID},
-		db.Values{"joined_at": date.Now(ctx), "last_read_message_id": last},
-	)
-
-	return err
-}
-
-func Enroll(ctx context.Context, conv *models.Conversation, userIDs []int64) error {
-	for _, id := range uniqueIDs(userIDs) {
-		if err := addMember(ctx, conv, id); err != nil {
-			return err
-		}
+	seats := make([]db.Values, len(userIDs))
+	for i, id := range userIDs {
+		seats[i] = db.Values{"conversation_id": conv.ID, "user_id": id, "joined_at": date.Now(ctx), "last_read_message_id": last}
 	}
-
-	return nil
-}
-
-func Unenroll(ctx context.Context, convIDs, userIDs []int64) error {
-	if len(convIDs) == 0 || len(userIDs) == 0 {
-		return nil
-	}
-	_, err := model.Query[models.ConversationMember]().WhereIn("conversation_id", convIDs).WhereIn("user_id", userIDs).Delete(ctx)
+	_, err = db.Table("conversation_members").InsertOrIgnore(ctx, seats...)
 
 	return err
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"slices"
+	"sync"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
@@ -56,10 +57,6 @@ func (ResolveWorkspace) Handle(r *web.Request, next web.Next) *web.Response {
 		return web.Fail(err)
 	}
 
-	all, err := workspaces.ForUser(r, user.ID)
-	if err != nil {
-		return web.Fail(err)
-	}
 	can := make(map[models.Permission]bool, len(models.Permissions))
 	for _, perm := range models.Permissions {
 		can[perm] = actor.Can(perm)
@@ -70,8 +67,12 @@ func (ResolveWorkspace) Handle(r *web.Request, next web.Next) *web.Response {
 	}
 	head.Merge(r, head.Head{Title: platform.Name(r, settings), TitleTemplate: "%s"})
 	inertia.Share(r, "workspace", WorkspaceSwitcher{Workspace: *ws, Initials: ws.Initials()})
-	// Lazy, so the conversation the page opens is already read when they count.
+	// Lazy, so only a page pays for them, and the conversation it opens is already read when they count.
 	inertia.Share(r, "workspaces", inertia.Lazy(func(ctx context.Context) ([]WorkspaceSwitcher, error) {
+		all, err := workspaces.ForUser(ctx, user.ID)
+		if err != nil {
+			return nil, err
+		}
 		unread, err := conversations.UnreadByWorkspace(ctx, user.ID)
 		switcher := make([]WorkspaceSwitcher, len(all))
 		for i, w := range all {
@@ -88,28 +89,40 @@ func (ResolveWorkspace) Handle(r *web.Request, next web.Next) *web.Response {
 	}))
 	inertia.Share(r, "role", actor.Role)
 	inertia.Share(r, "can", can)
-	side, err := conversations.ForSidebar(r, actor)
-	if err != nil {
-		return web.Fail(err)
-	}
-	inertia.Share(r, "conversations", side.Conversations)
-	inertia.Share(r, "otherChannels", side.OtherChannels)
-	inertia.Share(r, "members", side.People)
-	drafts, err := messaging.Drafts(r, actor)
-	if err != nil {
-		return web.Fail(err)
-	}
-	saved, err := messaging.Saved(r, actor)
-	if err != nil {
-		return web.Fail(err)
-	}
-	inertia.Share(r, "drafts", drafts)
-	inertia.Share(r, "saved", saved)
-	handles, err := groups.Handles(r, actor)
-	if err != nil {
-		return web.Fail(err)
-	}
-	inertia.Share(r, "groupHandles", handles)
+	side := sync.OnceValues(func() (*conversations.Sidebar, error) { return conversations.ForSidebar(r, actor) })
+	inertia.Share(r, "conversations", inertia.Lazy(func(context.Context) ([]conversations.Summary, error) {
+		s, err := side()
+		if err != nil {
+			return nil, err
+		}
+
+		return s.Conversations, nil
+	}))
+	inertia.Share(r, "otherChannels", inertia.Lazy(func(context.Context) ([]conversations.Summary, error) {
+		s, err := side()
+		if err != nil {
+			return nil, err
+		}
+
+		return s.OtherChannels, nil
+	}))
+	inertia.Share(r, "members", inertia.Lazy(func(context.Context) ([]conversations.Person, error) {
+		s, err := side()
+		if err != nil {
+			return nil, err
+		}
+
+		return s.People, nil
+	}))
+	inertia.Share(r, "drafts", inertia.Lazy(func(ctx context.Context) (map[string]string, error) {
+		return messaging.Drafts(ctx, actor)
+	}))
+	inertia.Share(r, "saved", inertia.Lazy(func(ctx context.Context) ([]string, error) {
+		return messaging.Saved(ctx, actor)
+	}))
+	inertia.Share(r, "groupHandles", inertia.Lazy(func(ctx context.Context) ([]groups.Handle, error) {
+		return groups.Handles(ctx, actor)
+	}))
 	inertia.Share(r, "findable", inertia.Optional(func(ctx context.Context) ([]conversations.Person, error) {
 		return conversations.Directory(ctx, actor)
 	}))

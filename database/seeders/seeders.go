@@ -183,12 +183,12 @@ func (w *world) channels() error {
 		everyone = append(everyone, u.ID)
 	}
 	for _, name := range []string{"geral", "produto", "operacoes-sul", "suporte-clientes", "random"} {
-		if err := conversations.Enroll(w.ctx, w.conv[name], everyone); err != nil {
+		if err := conversations.Enroll(w.ctx, w.conv[name], everyone...); err != nil {
 			return err
 		}
 	}
 
-	return conversations.Enroll(w.ctx, diretoria, []int64{w.people["juliana"].ID, w.people["marcos"].ID})
+	return conversations.Enroll(w.ctx, diretoria, w.people["juliana"].ID, w.people["marcos"].ID)
 }
 
 func (w *world) say(who, conv string, day int, clock, body string, parent *models.Message) (*models.Message, error) {

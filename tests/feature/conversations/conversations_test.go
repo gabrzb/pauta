@@ -185,7 +185,7 @@ func TestUnreadCountsLikeThePrototype(t *testing.T) {
 	tests.Message(t, client, produto, &owner, nil)
 
 	client.ActingAs(&carla).Get("/w/atlas/channels").AssertProp("conversations.0.unread", 2)
-	client.ActingAs(&carla).Get(path(produto, "")).AssertProp("access", "member")
+	client.ActingAs(&carla).Get(path(produto, "")).AssertProp("access", "member").AssertProp("conversations.0.unread", 0)
 	client.ActingAs(&carla).Get("/w/atlas/channels").AssertProp("conversations.0.unread", 0)
 	tests.Message(t, client, produto, &owner, nil)
 	client.ActingAs(&carla).Get("/w/atlas/channels").AssertProp("conversations.0.unread", 1)
