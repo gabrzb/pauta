@@ -15,7 +15,7 @@ export function AuthLayout({ title, sub, children }: { title: string; sub?: Reac
                 <Logo />
                 <div className="space-y-2">
                     <h1 className="text-2xl font-bold">
-                        <BlurText key={title} text={title} animateBy="words" delay={60} direction="top" />
+                        <BlurText key={title} text={title} />
                     </h1>
                     {sub && <p className="leading-relaxed text-muted-foreground">{sub}</p>}
                 </div>

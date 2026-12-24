@@ -417,7 +417,6 @@ export function SidebarContent({ onSearch }: { onSearch: () => void }) {
                 </div>
                 <Section
                     title="Canais"
-                    note={s.isRestricted && s.myGroup ? `Definidos pelo grupo ${s.myGroup.name}` : undefined}
                     action={
                         s.can('create_channels') && (
                             <CreateChannel
@@ -530,14 +529,13 @@ export function SidebarContent({ onSearch }: { onSearch: () => void }) {
         </>
     );
 }
-function Section({ title, action, note }: { title: string; action?: ReactNode; note?: string }) {
+function Section({ title, action }: { title: string; action?: ReactNode }) {
     return (
         <div className="px-2.5 pt-3.5 pb-1 text-xs text-muted-foreground">
             <div className="flex items-center justify-between font-semibold">
                 <h2>{title}</h2>
                 {action}
             </div>
-            {note && <p className="mt-0.5 text-[11px]">{note}</p>}
         </div>
     );
 }

@@ -118,7 +118,6 @@ export function useWorkspace() {
         convs,
         others,
         messages: [...(props.messages ?? []), ...outgoing],
-        myGroup: props.myGroup,
         drafts: props.drafts ?? {},
         saved: props.saved ?? [],
         groupHandles: props.groupHandles ?? [],

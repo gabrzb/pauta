@@ -49,6 +49,7 @@ const SHORTCUTS = [
     ['Ctrl K', 'Busca global'],
     ['Alt ↑ / ↓', 'Conversa anterior / próxima'],
     ['Tab até a mensagem, R', 'Responder na thread'],
+    ['Q', 'Responder à mensagem em foco'],
     ['E', 'Editar sua mensagem em foco'],
     ['S', 'Salvar mensagem em foco'],
     ['Esc', 'Fechar painel lateral'],
