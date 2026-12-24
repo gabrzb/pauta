@@ -1,8 +1,8 @@
 import { Link, router } from '@inertiajs/react';
 import { PencilLine, Trash2 } from 'lucide-react';
-import { EmptyState, PageHeader } from '@/components/chat';
+import { EmptyState, PageHeader } from '@/components/page';
 import { Button } from '@/components/ui/button';
-import { useWorkspace } from '@/lib/workspace';
+import { convLabel, useWorkspace } from '@/lib/workspace';
 
 interface Draft {
     key: string;
@@ -35,7 +35,7 @@ export default function Drafts({ items }: { items: Draft[] }) {
                                 >
                                     <p className="text-xs text-muted-foreground">
                                         {d.parentId ? 'Thread em ' : ''}
-                                        {c?.kind === 'canal' ? `#${c.name}` : c?.name}
+                                        {c && convLabel(c)}
                                     </p>
                                     <p className="truncate">{d.text}</p>
                                 </Link>

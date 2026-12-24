@@ -16,7 +16,7 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
-import { useWorkspace } from '@/lib/workspace';
+import { isChannelName, useWorkspace } from '@/lib/workspace';
 
 export function CreateChannel({ trigger, children }: { trigger: ReactElement; children: ReactNode }) {
     const s = useWorkspace();
@@ -24,7 +24,7 @@ export function CreateChannel({ trigger, children }: { trigger: ReactElement; ch
     const form = useForm({ name: '', description: '', private: false });
     const { name } = form.data;
     const taken = [...s.convs, ...s.others].some((c) => c.kind === 'canal' && c.name === name);
-    const valid = /^[a-z0-9-]{2,40}$/.test(name) && !taken;
+    const valid = isChannelName(name) && !taken;
     const error = form.errors.name ?? (taken ? 'Já existe um canal com esse nome.' : undefined);
     return (
         <Dialog

@@ -3,9 +3,9 @@ import { router } from '@inertiajs/react';
 import { FileText, Hash, MessageSquare, SearchX, User as UserIcon } from 'lucide-react';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
-import { messagePath, openDm, useWorkspace } from '@/lib/workspace';
+import { convLabel, messagePath, openDm, useWorkspace } from '@/lib/workspace';
 import { cn } from '@/lib/utils';
-import { when } from '@/components/chat';
+import { when } from '@/lib/dates';
 import { RowsSkeleton } from '@/components/loading';
 import { formatSize } from '@/lib/uploads';
 
@@ -73,10 +73,7 @@ export function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChan
     const [date, setDate] = useState<keyof typeof DATES>('qualquer');
     const [type, setType] = useState<keyof typeof TYPES>('tudo');
     const people = Object.fromEntries([['todos', 'Qualquer pessoa'], ...s.members.map((u) => [u.id, u.name])]);
-    const chans = Object.fromEntries([
-        ['todos', 'Qualquer lugar'],
-        ...s.convs.map((c) => [c.id, c.kind === 'canal' ? `#${c.name}` : c.name]),
-    ]);
+    const chans = Object.fromEntries([['todos', 'Qualquer lugar'], ...s.convs.map((c) => [c.id, convLabel(c)])]);
 
     const [r, setR] = useState<Results>(EMPTY);
     const [searching, setSearching] = useState(true);
@@ -177,8 +174,7 @@ export function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChan
                                                 </span>
                                                 <span className="text-xs text-muted-foreground">
                                                     {s.user(m.userId).name}
-                                                    {c && <> em {c.kind === 'canal' ? `#${c.name}` : c.name}</>} ·{' '}
-                                                    {when(m.ts)}
+                                                    {c && <> em {convLabel(c)}</>} · {when(m.ts)}
                                                 </span>
                                             </span>
                                         </CommandItem>

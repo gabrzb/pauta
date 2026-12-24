@@ -1,9 +1,11 @@
 import { useState } from 'react';
-import { Paperclip, Search } from 'lucide-react';
-import { AttachmentCard, EmptyState, PageHeader, when } from '@/components/chat';
-import { Input } from '@/components/ui/input';
-import { useWorkspace } from '@/lib/workspace';
+import { Paperclip } from 'lucide-react';
+import { AttachmentCard } from '@/components/attachments';
+import { EmptyState, PageHeader } from '@/components/page';
+import { when } from '@/lib/dates';
+import { convLabel, useWorkspace } from '@/lib/workspace';
 import type { Attachment } from '@/types';
+import { SearchInput } from '@/components/search-input';
 
 interface Props {
     files: (Attachment & { userId: string; convId: string; ts: string })[];
@@ -16,16 +18,13 @@ export default function Page({ files }: Props) {
     return (
         <>
             <PageHeader title="Arquivos" sub={`${list.length} arquivos compartilhados`}>
-                <div className="relative w-56 max-md:mb-1.5 max-md:w-full">
-                    <Search className="absolute top-1/2 left-2.5 -translate-y-1/2 size-4 text-muted-foreground" />
-                    <Input
-                        aria-label="Filtrar arquivos"
-                        placeholder="Filtrar por nome"
-                        className="pl-8"
-                        value={q}
-                        onChange={(e) => setQ(e.target.value)}
-                    />
-                </div>
+                <SearchInput
+                    label="Filtrar arquivos"
+                    placeholder="Filtrar por nome"
+                    className="w-56 max-md:mb-1.5 max-md:w-full"
+                    value={q}
+                    onChange={setQ}
+                />
             </PageHeader>
             {list.length ? (
                 <ul className="grid flex-1 content-start gap-x-4 overflow-y-auto p-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -35,8 +34,7 @@ export default function Page({ files }: Props) {
                             <li key={f.id}>
                                 <AttachmentCard a={f} by={f} />
                                 <p className="mt-1 mb-2 text-xs text-muted-foreground">
-                                    {s.user(f.userId).name} em {c?.kind === 'canal' ? '#' : ''}
-                                    {c?.name} · {when(f.ts)}
+                                    {s.user(f.userId).name} em {c && convLabel(c)} · {when(f.ts)}
                                 </p>
                             </li>
                         );

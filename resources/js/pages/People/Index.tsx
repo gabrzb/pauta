@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { MessageCircle, Search, Users } from 'lucide-react';
-import { Avatar, EmptyState, PageHeader, PresenceDot } from '@/components/chat';
+import { MessageCircle, Users } from 'lucide-react';
+import { Avatar, PresenceDot } from '@/components/avatar';
+import { EmptyState, PageHeader } from '@/components/page';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { openDm, usePanel, useWorkspace } from '@/lib/workspace';
+import { SearchInput } from '@/components/search-input';
 
 export default function People({ directory }: { directory: boolean }) {
     const s = useWorkspace();
@@ -16,16 +17,13 @@ export default function People({ directory }: { directory: boolean }) {
                 title="Pessoas"
                 sub={directory ? `${s.members.length} pessoas em ${s.workspace.name}` : 'Pessoas dos seus canais'}
             >
-                <div className="relative w-56 max-md:mb-1.5 max-md:w-full">
-                    <Search className="absolute top-1/2 left-2.5 -translate-y-1/2 size-4 text-muted-foreground" />
-                    <Input
-                        aria-label="Buscar pessoas"
-                        placeholder="Nome ou cargo"
-                        className="pl-8"
-                        value={q}
-                        onChange={(e) => setQ(e.target.value)}
-                    />
-                </div>
+                <SearchInput
+                    label="Buscar pessoas"
+                    placeholder="Nome ou cargo"
+                    className="w-56 max-md:mb-1.5 max-md:w-full"
+                    value={q}
+                    onChange={setQ}
+                />
             </PageHeader>
             <ul className="grid flex-1 content-start overflow-y-auto md:gap-3 md:p-4 sm:grid-cols-2 xl:grid-cols-3">
                 {list.map((u) => (

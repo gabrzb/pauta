@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { router } from '@inertiajs/react';
 import { Hash } from 'lucide-react';
-import { EmptyState } from '@/components/chat';
+import { EmptyState } from '@/components/page';
 import { isPhone } from '@/lib/utils';
 import { lastConversation, useWorkspace } from '@/lib/workspace';
 

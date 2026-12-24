@@ -1,6 +1,8 @@
 import { Link } from '@inertiajs/react';
-import { Avatar, RichText, when } from '@/components/chat';
-import { messagePath, useWorkspace } from '@/lib/workspace';
+import { Avatar } from '@/components/avatar';
+import { RichText } from '@/components/rich-text';
+import { when } from '@/lib/dates';
+import { convLabel, messagePath, useWorkspace } from '@/lib/workspace';
 import type { Message } from '@/types';
 
 export function MessageCard({ m, note }: { m: Message; note?: string }) {
@@ -17,7 +19,7 @@ export function MessageCard({ m, note }: { m: Message; note?: string }) {
                 <div className="min-w-0 flex-1">
                     <p className="text-xs text-muted-foreground">
                         {note && <strong className="text-foreground">{note} · </strong>}
-                        {c ? (c.kind === 'canal' ? `#${c.name}` : c.name) : 'Canal arquivado'} · {when(m.ts)}
+                        {c ? convLabel(c) : 'Canal arquivado'} · {when(m.ts)}
                     </p>
                     <p className="font-bold">{u.name}</p>
                     <div className="line-clamp-3">

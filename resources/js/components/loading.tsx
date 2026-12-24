@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { router, usePage } from '@inertiajs/react';
 import { Skeleton } from '@/components/ui/skeleton';
+import { isListPath } from '@/lib/slide';
 import { cn } from '@/lib/utils';
 
 export function usePendingPath() {
@@ -27,8 +28,6 @@ export function usePendingPath() {
     }, [url]);
     return pending?.from === url ? pending.path : null;
 }
-
-export const isListPath = (path: string) => /^\/w\/[^/]+(\/dms)?\/?$/.test(path);
 
 const WIDTHS = ['w-3/5', 'w-4/5', 'w-2/5', 'w-1/2', 'w-2/3'];
 

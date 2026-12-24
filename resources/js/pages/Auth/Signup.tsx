@@ -2,8 +2,10 @@ import { useState, type FormEvent } from 'react';
 import { Link, useForm, usePage } from '@inertiajs/react';
 import { Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { AuthLayout, Field, emailOk } from '@/layouts/auth-layout';
+import { AuthLayout } from '@/layouts/auth-layout';
 import { cn } from '@/lib/utils';
+import { Field } from '@/components/field';
+import { emailOk } from '@/lib/utils';
 
 interface SignupProps {
     invite: { code: string; workspace: string; inviter: string; email: string } | null;

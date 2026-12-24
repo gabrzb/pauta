@@ -61,6 +61,22 @@ const removedUser = (id: string): User => ({
     lastSeen: '',
 });
 
+const conversationIn = (url: string) => url.match(/\/c\/(\d+)/)?.[1];
+
+export const convLabel = (c: Pick<Conversation, 'kind' | 'name'>) => (c.kind === 'canal' ? `#${c.name}` : c.name);
+
+export const isChannelName = (name: string) => /^[a-z0-9-]{2,40}$/.test(name);
+
+export const asUser = (p: { user_id: number; name: string; email: string; title?: string }): User => ({
+    id: String(p.user_id),
+    name: p.name,
+    initials: initials(p.name),
+    title: p.title ?? '',
+    email: p.email,
+    presence: 'offline',
+    lastSeen: '',
+});
+
 export function useWorkspace() {
     const { props, url } = usePage<WorkspaceProps>();
     const ws = url.match(/^\/w\/([^/?#]+)/)?.[1] ?? '';
@@ -112,6 +128,8 @@ export function useWorkspace() {
         can: (k: PermKey) => props.can?.[k] ?? false,
         user: (id: string) => members.find((u) => u.id === id) ?? removedUser(id),
         conv: (id: string): Conversation | undefined => all.find((c) => c.id === id),
+        openId: conversationIn(url),
+        unreadDms: (props.workspaces ?? []).reduce((n, w) => n + (w.unreadDms ?? 0), 0),
         unread: (convId: string) => all.find((c) => c.id === convId)?.unread ?? 0,
     };
 }

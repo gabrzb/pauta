@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react';
 import { Popover } from '@base-ui/react/popover';
 import { Link, router, usePage } from '@inertiajs/react';
 import { Inbox } from 'lucide-react';
-import { Avatar, hhmm, plain, shortDay, when } from '@/components/chat';
+import { Avatar } from '@/components/avatar';
+import { plain } from '@/components/rich-text';
+import { hourOrDay, when } from '@/lib/dates';
 import { RowsSkeleton } from '@/components/loading';
 import { Monogram } from '@/components/monogram';
 import { Button } from '@/components/ui/button';
@@ -21,7 +23,6 @@ export const readMentions = (ws: string, notes: Note[]) =>
 export function NoteRow({ n, onOpen }: { n: Note; onOpen?: () => void }) {
     const { workspaces } = useWorkspace();
     const place = n.where || 'mensagem direta';
-    const day = shortDay(n.ts);
     return (
         <Link
             href={messagePath(n.workspace, n)}
@@ -46,7 +47,7 @@ export function NoteRow({ n, onOpen }: { n: Note; onOpen?: () => void }) {
                         title={when(n.ts)}
                         className={cn('shrink-0 text-[11px]', n.new && 'font-semibold text-mention-foreground')}
                     >
-                        {day === 'hoje' ? hhmm(n.ts) : day}
+                        {hourOrDay(n.ts)}
                     </time>
                     {n.new && <span className="sr-only">não lida</span>}
                 </span>

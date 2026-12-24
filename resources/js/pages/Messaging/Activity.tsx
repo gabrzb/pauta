@@ -1,6 +1,6 @@
 import { router, usePage } from '@inertiajs/react';
 import { AtSign, CheckCheck } from 'lucide-react';
-import { EmptyState, PageHeader } from '@/components/chat';
+import { EmptyState, PageHeader } from '@/components/page';
 import { NoteRow, readMentions } from '@/components/mentions';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';

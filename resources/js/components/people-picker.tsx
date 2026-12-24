@@ -1,7 +1,6 @@
 import { useState, type ReactElement, type ReactNode } from 'react';
 import { router, usePage } from '@inertiajs/react';
-import { Search } from 'lucide-react';
-import { Avatar } from '@/components/chat';
+import { Avatar } from '@/components/avatar';
 import { RowsSkeleton } from '@/components/loading';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -14,9 +13,9 @@ import {
     DialogTitle,
     DialogTrigger,
 } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
 import { openDm, useWorkspace } from '@/lib/workspace';
 import type { User, WorkspaceProps } from '@/types';
+import { SearchInput } from '@/components/search-input';
 
 export function PeoplePicker({
     trigger,
@@ -69,17 +68,13 @@ export function PeoplePicker({
                         <DialogTitle>{title}</DialogTitle>
                         <DialogDescription>{description}</DialogDescription>
                     </DialogHeader>
-                    <div className="relative">
-                        <Search className="absolute top-1/2 left-2.5 -translate-y-1/2 size-4 text-muted-foreground" />
-                        <Input
-                            autoFocus
-                            aria-label="Buscar pessoas"
-                            placeholder="Nome ou cargo"
-                            className="pl-8"
-                            value={q}
-                            onChange={(e) => setQ(e.target.value)}
-                        />
-                    </div>
+                    <SearchInput
+                        autoFocus
+                        label="Buscar pessoas"
+                        placeholder="Nome ou cargo"
+                        value={q}
+                        onChange={setQ}
+                    />
                     <ul className="h-64 overflow-y-auto rounded-md border">
                         {list.map((u) => {
                             const on = picked.includes(u.id);

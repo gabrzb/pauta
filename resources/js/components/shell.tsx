@@ -27,7 +27,7 @@ import {
     ArrowLeftRight,
 } from 'lucide-react';
 import { WorkspaceActionsContext, lastWorkspace, serverActions, usePanel, useWorkspace } from '@/lib/workspace';
-import { PageLoading, isListPath, usePendingPath } from '@/components/loading';
+import { PageLoading, usePendingPath } from '@/components/loading';
 import { useSlide } from '@/lib/slide';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -41,19 +41,21 @@ import {
     DropdownMenuGroup,
     DropdownMenuLabel,
 } from '@/components/ui/dropdown-menu';
-import { Avatar, PresenceDot, fast } from '@/components/chat';
+import { Avatar, PresenceDot } from '@/components/avatar';
+import { BackToWorkspace, SideMenu } from '@/components/side-menu';
+import { isListPath } from '@/lib/slide';
+import { fast } from '@/lib/utils';
 import { CreateChannel } from '@/components/channels';
 import { DmList } from '@/components/dms';
 import { NewMessage } from '@/components/people-picker';
 import { SearchDialog } from '@/components/search';
 import { RightPanel } from '@/components/panel';
 import { Realtime } from '@/components/realtime';
-import { BackToWorkspace, SideMenu } from '@/layouts/admin-layout';
 import { echoIsConfigured } from '@laravel/echo-react';
 import type { WorkspaceProps } from '@/types';
 
 function inDms(s: ReturnType<typeof useWorkspace>) {
-    const open = s.conv(s.url.match(/\/c\/(\d+)/)?.[1] ?? '');
+    const open = s.conv(s.openId ?? '');
     return !s.isRestricted && (isCurrent(s.url, `/w/${s.ws}/dms`) || (!!open && open.kind !== 'canal'));
 }
 
@@ -143,7 +145,7 @@ function SettingsMenu() {
 function Rail() {
     const s = useWorkspace();
     const dms = inDms(s);
-    const unreadDms = s.workspaces.reduce((n, w) => n + (w.unreadDms ?? 0), 0);
+    const unreadDms = s.unreadDms;
     return (
         <nav
             aria-label="Workspaces"
@@ -544,7 +546,7 @@ function BottomNav({ onSearch }: { onSearch: () => void }) {
     const s = useWorkspace();
     const ws = s.ws;
     const mentions = usePage<WorkspaceProps>().props.newMentions ?? 0;
-    const dmUnread = s.workspaces.reduce((n, w) => n + (w.unreadDms ?? 0), 0);
+    const dmUnread = s.unreadDms;
     const tabs = [
         {
             to: `/w/${ws}`,
@@ -555,7 +557,7 @@ function BottomNav({ onSearch }: { onSearch: () => void }) {
         ...(s.isRestricted ? [] : [{ to: `/w/${ws}/dms`, icon: MessageCircle, label: 'DMs', count: dmUnread }]),
         { to: `/w/${ws}/activity`, icon: Bell, label: 'Atividade', count: mentions },
     ];
-    const open = s.convs.find((c) => c.id === s.url.match(/\/c\/(\d+)/)?.[1]);
+    const open = s.convs.find((c) => c.id === s.openId);
     const current = (t: (typeof tabs)[number]) =>
         isCurrent(s.url, t.to, t.end) ||
         (!!open && (open.kind === 'canal' || s.isRestricted ? t.end : t.label === 'DMs'));

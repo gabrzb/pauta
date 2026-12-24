@@ -1,5 +1,5 @@
 import { Bookmark } from 'lucide-react';
-import { EmptyState, PageHeader } from '@/components/chat';
+import { EmptyState, PageHeader } from '@/components/page';
 import { MessageCard } from '@/components/lists';
 import type { Message } from '@/types';
 

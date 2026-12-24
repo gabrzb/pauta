@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { Link, useForm, usePage } from '@inertiajs/react';
 import { ArrowLeft, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { AuthLayout, Field, emailOk } from '@/layouts/auth-layout';
+import { AuthLayout } from '@/layouts/auth-layout';
+import { Field } from '@/components/field';
+import { emailOk } from '@/lib/utils';
 
 export default function Forgot() {
     const form = useForm({ email: '' });

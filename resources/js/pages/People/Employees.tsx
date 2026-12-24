@@ -12,13 +12,13 @@ import {
     MoreHorizontal,
     Plus,
     RefreshCw,
-    Search,
     Trash2,
     Upload,
     User as UserIcon,
     UserPlus,
 } from 'lucide-react';
-import { Avatar, EmptyState } from '@/components/chat';
+import { Avatar } from '@/components/avatar';
+import { EmptyState } from '@/components/page';
 import type { Group } from '@/components/groups';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -42,8 +42,9 @@ import {
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet';
-import { initials, seenAgo, useWorkspace } from '@/lib/workspace';
+import { asUser, seenAgo, useWorkspace } from '@/lib/workspace';
 import { cn } from '@/lib/utils';
+import { SearchInput } from '@/components/search-input';
 
 type Access = 'ativo' | 'aguardando' | 'expirado' | 'bloqueado';
 
@@ -380,16 +381,12 @@ export default function Employees({ employees, groups }: { employees: Employee[]
                 ))}
             </div>
             <div className="flex flex-wrap gap-2">
-                <div className="relative w-full max-w-xs max-md:max-w-none">
-                    <Search className="absolute top-1/2 left-2.5 -translate-y-1/2 size-4 text-muted-foreground" />
-                    <Input
-                        aria-label="Nome ou matrícula"
-                        placeholder="Nome ou matrícula"
-                        className="pl-8"
-                        value={q}
-                        onChange={(e) => setQ(e.target.value)}
-                    />
-                </div>
+                <SearchInput
+                    label="Nome ou matrícula"
+                    className="w-full max-w-xs max-md:max-w-none"
+                    value={q}
+                    onChange={setQ}
+                />
                 <select
                     aria-label="Grupo"
                     value={group}
@@ -436,18 +433,7 @@ export default function Employees({ employees, groups }: { employees: Employee[]
                                 <tr key={u.id} className="border-t">
                                     <td data-cell="main" className="px-4 py-2.5">
                                         <span className="flex items-center gap-2.5">
-                                            <Avatar
-                                                user={{
-                                                    id: String(u.user_id),
-                                                    name: u.name,
-                                                    initials: initials(u.name),
-                                                    title: 'Funcionário',
-                                                    email: u.email,
-                                                    presence: 'offline',
-                                                    lastSeen: '',
-                                                }}
-                                                size={30}
-                                            />
+                                            <Avatar user={asUser(u)} size={30} />
                                             <span>
                                                 <span className="block font-semibold">{u.name}</span>
                                                 <span className="text-[11px] text-muted-foreground">

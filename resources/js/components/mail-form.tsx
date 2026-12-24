@@ -1,5 +1,5 @@
 import { useForm } from '@inertiajs/react';
-import { Field } from '@/layouts/auth-layout';
+import { Field } from '@/components/field';
 
 export const STARTTLS = 'A conexão usa STARTTLS, normalmente na porta 587. A porta 465 não funciona.';
 

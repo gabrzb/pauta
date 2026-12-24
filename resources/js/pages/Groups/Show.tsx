@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { Link, router } from '@inertiajs/react';
-import { ArrowRightLeft, Hash, Search, Send, ShieldCheck, Trash2, UserMinus, UserPlus, Users } from 'lucide-react';
-import { Avatar, EmptyState } from '@/components/chat';
-import { GroupIcon, ProfileBadge, Trail, asUser, type Group, type Person } from '@/components/groups';
+import { ArrowRightLeft, Hash, Send, ShieldCheck, Trash2, UserMinus, UserPlus, Users } from 'lucide-react';
+import { Avatar } from '@/components/avatar';
+import { EmptyState } from '@/components/page';
+import { GroupIcon, ProfileBadge, Trail, type Group, type Person } from '@/components/groups';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import {
@@ -34,8 +34,9 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { ROLE_LABELS, seenAgo, useWorkspace } from '@/lib/workspace';
+import { asUser, ROLE_LABELS, seenAgo, useWorkspace } from '@/lib/workspace';
 import { cn } from '@/lib/utils';
+import { SearchInput } from '@/components/search-input';
 
 interface Props {
     group: Group;
@@ -170,16 +171,12 @@ export default function GroupDetail({ group: g, groups, people }: Props) {
                             </button>
                         </div>
                     ) : (
-                        <div className="relative max-w-xs max-md:max-w-none">
-                            <Search className="absolute top-1/2 left-2.5 -translate-y-1/2 size-4 text-muted-foreground" />
-                            <Input
-                                aria-label="Buscar no grupo"
-                                placeholder="Buscar no grupo"
-                                className="pl-8"
-                                value={q}
-                                onChange={(e) => setQ(e.target.value)}
-                            />
-                        </div>
+                        <SearchInput
+                            label="Buscar no grupo"
+                            className="max-w-xs max-md:max-w-none"
+                            value={q}
+                            onChange={setQ}
+                        />
                     )}
                     <div className="overflow-x-auto rounded-lg border bg-card">
                         <table className="stack-table w-full text-left md:min-w-[640px]">

@@ -16,14 +16,14 @@ import {
     AlertDialogTitle,
     AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
-import { useWorkspace } from '@/lib/workspace';
+import { isChannelName, useWorkspace } from '@/lib/workspace';
 import type { Conversation } from '@/types';
 
 export default function Settings({ conversation: c }: { conversation: Conversation }) {
     const s = useWorkspace();
     const base = `/w/${s.ws}/c/${c.id}`;
     const form = useForm({ name: c.name, topic: c.topic ?? '', description: c.description ?? '' });
-    const valid = /^[a-z0-9-]{2,40}$/.test(form.data.name);
+    const valid = isChannelName(form.data.name);
     const nameError =
         form.errors.name ?? (valid ? undefined : 'Letras minúsculas, números e hífen, de 2 a 40 caracteres.');
     return (

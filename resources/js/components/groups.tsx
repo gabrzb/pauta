@@ -1,8 +1,8 @@
 import { ChevronRight, Crown, MessageSquareLock, ShieldCheck, User as UserIcon, UsersRound } from 'lucide-react';
 import { Link } from '@inertiajs/react';
 import type { ReactNode } from 'react';
-import { ROLE_LABELS, initials } from '@/lib/workspace';
-import type { Role, User } from '@/types';
+import { ROLE_LABELS } from '@/lib/workspace';
+import type { Role } from '@/types';
 
 export interface GroupChannel {
     id: string;
@@ -77,16 +77,6 @@ export function GroupIcon({ g, size = 32 }: { g: Group; size?: number }) {
         </span>
     );
 }
-
-export const asUser = (p: Person): User => ({
-    id: String(p.user_id),
-    name: p.name,
-    initials: initials(p.name),
-    title: p.title,
-    email: p.email,
-    presence: 'offline',
-    lastSeen: '',
-});
 
 export function Trail({ ws, children }: { ws: string; children: ReactNode }) {
     return (

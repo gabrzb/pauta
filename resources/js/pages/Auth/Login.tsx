@@ -5,9 +5,11 @@ import { PautaStage } from '@/components/pauta-stage';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
-import { AuthLayout, FieldError, emailOk } from '@/layouts/auth-layout';
+import { AuthLayout } from '@/layouts/auth-layout';
 import { inApp, usePlatform } from '@/lib/platform';
 import { cn } from '@/lib/utils';
+import { FieldError } from '@/components/field';
+import { emailOk } from '@/lib/utils';
 
 const tall = 'h-12.5 lg:h-[min(50px,50*var(--u,1px))]';
 

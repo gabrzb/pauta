@@ -2,21 +2,14 @@ import { Link, router, usePage } from '@inertiajs/react';
 import { useState, type ReactNode } from 'react';
 import type { Attachment, Message } from '@/types';
 import { Check, Mail, MessageCircle, MessageSquareLock, Minus, Pin, Settings, UserPlus, Users } from 'lucide-react';
-import { ROLE_LABELS, openDm, useWorkspace, useWorkspaceActions } from '@/lib/workspace';
+import { convLabel, openDm, ROLE_LABELS, useWorkspace, useWorkspaceActions } from '@/lib/workspace';
 import { Button } from '@/components/ui/button';
-import {
-    Avatar,
-    AttachmentCard,
-    Composer,
-    ImageViewer,
-    MessageList,
-    MessageRow,
-    PresenceDot,
-    RichText,
-    fileIcon,
-    hhmm,
-    shortDay,
-} from '@/components/chat';
+import { AttachmentCard, ImageViewer, fileIcon } from '@/components/attachments';
+import { Avatar, PresenceDot } from '@/components/avatar';
+import { Composer } from '@/components/composer';
+import { MessageList, MessageRow } from '@/components/messages';
+import { RichText } from '@/components/rich-text';
+import { hhmm, shortDay } from '@/lib/dates';
 import { Monogram } from '@/components/monogram';
 import { PeoplePicker } from '@/components/people-picker';
 import { CloseButton } from '@/components/shell';
@@ -52,7 +45,7 @@ function Thread({ id, onClose }: { id: string; onClose: () => void }) {
     const conv = s.conv(root.convId)!;
     return (
         <>
-            <Head title="Thread" sub={conv.kind === 'canal' ? `#${conv.name}` : conv.name} onClose={onClose} />
+            <Head title="Thread" sub={convLabel(conv)} onClose={onClose} />
             <div className="min-h-0 flex-1 overflow-y-auto py-2">
                 <MessageRow m={root} inThread />
                 <div className="flex items-center gap-2 px-4 py-2 text-xs text-muted-foreground">
@@ -86,7 +79,7 @@ function Thread({ id, onClose }: { id: string; onClose: () => void }) {
 function Profile({ id, onClose }: { id: string; onClose: () => void }) {
     const s = useWorkspace();
     const u = s.user(id);
-    const open = s.conv(s.url.match(/\/c\/(\d+)/)?.[1] ?? '');
+    const open = s.conv(s.openId ?? '');
     const here = open?.kind === 'dm' && open.members.includes(id) && id !== s.me.id;
     return (
         <>
@@ -261,7 +254,7 @@ function Details({ id, onClose }: { id: string; onClose: () => void }) {
     const files = s.messages.flatMap((m) => (m.convId === id ? (m.attachments ?? []).map((a) => ({ a, m })) : []));
     return (
         <>
-            <Head title={c.kind === 'canal' ? `#${c.name}` : c.name} sub="Detalhes" onClose={onClose} />
+            <Head title={convLabel(c)} sub="Detalhes" onClose={onClose} />
             <div className="flex-1 space-y-6 overflow-y-auto p-4">
                 {c.description && (
                     <section>

@@ -1,8 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import { router } from '@inertiajs/react';
 import '@/lib/back';
-import { isListPath } from '@/components/loading';
 import { isPhone } from '@/lib/utils';
+
+export const isListPath = (path: string) => /^\/w\/[^/]+(\/dms)?\/?$/.test(path);
 
 export const isConversation = (path: string) => /^\/w\/[^/]+\/c\/\d+$/.test(path);
 
