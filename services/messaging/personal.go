@@ -2,7 +2,6 @@ package messaging
 
 import (
 	"context"
-	"strconv"
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
@@ -25,15 +24,8 @@ type DraftItem struct {
 
 const listSize = 50
 
-func readable(actor *models.Actor) *db.Query {
-	return db.Table("conversation_members").Select("conversation_members.conversation_id").
-		Join("conversations", "conversations.id", "=", "conversation_members.conversation_id").
-		WhereEq("conversations.workspace_id", actor.WorkspaceID).
-		WhereEq("conversation_members.user_id", actor.UserID)
-}
-
 func visible(actor *models.Actor) *model.Builder[models.Message] {
-	return model.Query[models.Message]().WhereNull("messages.deleted_at").WhereIn("messages.conversation_id", readable(actor))
+	return model.Query[models.Message]().WhereNull("messages.deleted_at").WhereIn("messages.conversation_id", conversations.ReadableBy(actor))
 }
 
 func threadsOf(userID int64) *db.Query {
@@ -96,12 +88,12 @@ func SavedItems(ctx context.Context, actor *models.Actor) ([]Item, error) {
 
 func DraftList(ctx context.Context, actor *models.Actor) ([]DraftItem, error) {
 	rows, err := model.Query[models.Draft]().WhereEq("user_id", actor.UserID).
-		WhereIn("conversation_id", readable(actor)).OrderByDesc("updated_at").Get(ctx)
+		WhereIn("conversation_id", conversations.ReadableBy(actor)).OrderByDesc("updated_at").Get(ctx)
 	list := make([]DraftItem, len(rows))
 	for i, d := range rows {
-		list[i] = DraftItem{Key: strconv.FormatInt(d.ConversationID, 10), ConvID: strconv.FormatInt(d.ConversationID, 10), Text: d.Body}
+		list[i] = DraftItem{Key: models.IDString(d.ConversationID), ConvID: models.IDString(d.ConversationID), Text: d.Body}
 		if d.ParentID != nil {
-			list[i].ParentID = strconv.FormatInt(*d.ParentID, 10)
+			list[i].ParentID = models.IDString(*d.ParentID)
 			list[i].Key = "thread:" + list[i].ParentID
 		}
 	}

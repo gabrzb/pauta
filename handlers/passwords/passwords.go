@@ -7,17 +7,15 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/hash"
 	"go.laravel.com/inertia"
-	"go.laravel.com/mail"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
-	"app/mails"
 	"app/models"
+	"app/rules"
 	"app/security"
 	"app/services/identity"
-	"app/services/platform"
 )
 
 const expiredLink = "Este link expirou ou já foi usado. Peça um novo."
@@ -27,9 +25,7 @@ type ForgotPassword struct {
 }
 
 func (f *ForgotPassword) Rules() validation.Rules {
-	return validation.For(f, rule.Field(&f.Email,
-		rule.Required.Message("Digite um e-mail válido."),
-		rule.Email.Message("Digite um e-mail válido.")))
+	return validation.For(f, rules.Email(&f.Email))
 }
 
 type NewPassword struct {
@@ -42,11 +38,7 @@ func (f *NewPassword) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.Token, rule.Required.Message(expiredLink)),
 		rule.Field(&f.Email, rule.Required.Message(expiredLink)),
-		rule.Field(&f.Password,
-			rule.Required.Message("Use pelo menos 8 caracteres."),
-			rule.Min(8).Message("Use pelo menos 8 caracteres."),
-			hash.Password,
-			rule.Confirmed.Message("As senhas não conferem.")),
+		rules.NewPasswordTwice(&f.Password),
 	)
 }
 
@@ -56,14 +48,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	err = auth.SendResetLinkWith(r, form.Email, func(ctx context.Context, user *models.User, link string) error {
-		brand, err := platform.Brand(ctx)
-		if err != nil {
-			return err
-		}
-
-		return mail.To(user).Queue(ctx, mails.ResetPassword{Brand: brand, Link: link})
-	})
+	err = security.SendPasswordLink(r, form.Email)
 	if err != nil {
 		return web.Fail(err)
 	}

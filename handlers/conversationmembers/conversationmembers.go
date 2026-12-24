@@ -5,6 +5,7 @@ import (
 
 	"go.laravel.com/web"
 
+	"app/models"
 	"app/security"
 	"app/services/conversations"
 	"app/services/workspaces"
@@ -28,18 +29,15 @@ func Destroy(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if _, err := conversations.Leave(r, security.CurrentActor(r), id); err != nil {
+	actor := security.CurrentActor(r)
+	if _, err := conversations.Leave(r, actor, id); err != nil {
 		return web.Fail(err)
 	}
 
-	return home(r)
-}
-
-func home(r *web.Request) *web.Response {
-	general, err := workspaces.GeneralChannelID(r, security.CurrentActor(r).WorkspaceID)
-	if err != nil || general == 0 {
-		return web.Redirect("/w/" + r.PathValue("ws"))
+	path, err := workspaces.GeneralPath(r, &models.Workspace{ID: actor.WorkspaceID, Slug: r.PathValue("ws")})
+	if err != nil {
+		return web.Fail(err)
 	}
 
-	return web.Redirect(fmt.Sprintf("/w/%s/c/%d", r.PathValue("ws"), general))
+	return web.Redirect(path)
 }

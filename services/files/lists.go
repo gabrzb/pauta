@@ -2,7 +2,6 @@ package files
 
 import (
 	"context"
-	"strconv"
 	"time"
 
 	"go.laravel.com/db"
@@ -36,7 +35,7 @@ type row struct {
 }
 
 func (r row) file() File {
-	return File{ID: strconv.FormatInt(r.ID, 10), Name: r.Name, Size: r.Size, Kind: Kind(r.Mime)}
+	return File{ID: models.IDString(r.ID), Name: r.Name, Size: r.Size, Kind: Kind(r.Mime)}
 }
 
 func ForMessages(ctx context.Context, ids []int64) (map[int64][]File, error) {
@@ -76,8 +75,8 @@ func shared(ctx context.Context, actor *models.Actor, narrow func(*db.Query) *db
 	list := make([]Shared, len(rows))
 	for i, r := range rows {
 		list[i] = Shared{
-			File: r.file(), UserID: strconv.FormatInt(r.UploaderID, 10),
-			ConvID: strconv.FormatInt(r.ConversationID, 10), TS: r.CreatedAt,
+			File: r.file(), UserID: models.IDString(r.UploaderID),
+			ConvID: models.IDString(r.ConversationID), TS: r.CreatedAt,
 		}
 	}
 

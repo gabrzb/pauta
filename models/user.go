@@ -38,7 +38,7 @@ type User struct {
 }
 
 func (u User) AuthIdentifier() string {
-	return strconv.FormatInt(u.ID, 10)
+	return IDString(u.ID)
 }
 
 func (u User) AuthPassword() string {
@@ -71,4 +71,9 @@ func AvatarVersion(avatarPath *string) string {
 	}
 
 	return strings.TrimSuffix(path.Base(*avatarPath), path.Ext(*avatarPath))
+}
+
+// IDString is how an ID goes to the browser, whose numbers can't hold every int64.
+func IDString(id int64) string {
+	return strconv.FormatInt(id, 10)
 }

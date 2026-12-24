@@ -20,7 +20,7 @@ func DeviceTrusted(ctx context.Context, userID int64, deviceID string) (bool, er
 		return false, nil
 	}
 	updated, err := model.Query[models.TrustedDevice]().
-		Where("user_id", "=", userID).Where("device_hash", "=", DeviceHash(deviceID)).
+		WhereEq("user_id", userID).WhereEq("device_hash", DeviceHash(deviceID)).
 		Update(ctx, db.Values{"last_used_at": date.Now(ctx)})
 
 	return updated > 0, err

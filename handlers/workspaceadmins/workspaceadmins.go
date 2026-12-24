@@ -7,10 +7,10 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
-	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
 	"app/models"
+	"app/rules"
 	"app/services/access"
 	"app/services/workspaces"
 )
@@ -20,8 +20,7 @@ type NewAdmin struct {
 }
 
 func (f *NewAdmin) Rules() validation.Rules {
-	return validation.For(f, rule.Field(&f.Email,
-		rule.Required.Message("Informe o e-mail do administrador."), rule.Email.Message("E-mail inválido."), rule.Max(255)))
+	return validation.For(f, rules.AdminEmail(&f.Email))
 }
 
 func Store(r *web.Request) *web.Response {

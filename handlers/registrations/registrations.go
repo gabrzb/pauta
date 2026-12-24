@@ -4,12 +4,12 @@ import (
 	"errors"
 	"strings"
 
-	"go.laravel.com/hash"
 	"go.laravel.com/inertia"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/rules"
 	"app/security"
 	"app/services/identity"
 	"app/services/platform"
@@ -26,15 +26,9 @@ type SignUp struct {
 func (f *SignUp) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.Name, rule.Required.Message("Informe nome e sobrenome."), rule.Max(255)),
-		rule.Field(&f.Email,
-			rule.Required.Message("Digite um e-mail válido."),
-			rule.Email.Message("Digite um e-mail válido."),
-			rule.Max(255)),
+		rules.Email(&f.Email),
 		rule.Field(&f.Invite, rule.Max(20)),
-		rule.Field(&f.Password,
-			rule.Required.Message("Use pelo menos 8 caracteres."),
-			rule.Min(8).Message("Use pelo menos 8 caracteres."),
-			hash.Password),
+		rules.NewPassword(&f.Password),
 	)
 }
 

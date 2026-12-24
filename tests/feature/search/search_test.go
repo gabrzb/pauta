@@ -148,7 +148,7 @@ func TestGuestsAndPeopleWithoutTheDirectorySeeLess(t *testing.T) {
 	if err := model.Create(o.client.Context(), &models.ConversationMember{ConversationID: o.rotas.ID, UserID: guest.ID, JoinedAt: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Table("role_permissions").Where("workspace_id", "=", o.ws.ID).WhereEq("role", models.RoleGuest).
+	if _, err := db.Table("role_permissions").WhereEq("workspace_id", o.ws.ID).WhereEq("role", models.RoleGuest).
 		WhereEq("permission", models.PermDirectory).Update(o.client.Context(), db.Values{"allowed": false}); err != nil {
 		t.Fatal(err)
 	}

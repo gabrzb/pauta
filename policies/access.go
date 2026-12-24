@@ -45,18 +45,6 @@ func ChangeRole(target *models.WorkspaceMember, to models.Role) auth.Ability[mod
 	}
 }
 
-func RemoveMember(target *models.WorkspaceMember) auth.Ability[models.Actor] {
-	return func(_ context.Context, actor *models.Actor) error {
-		return manage(actor, target)
-	}
-}
-
-func ResetPassword(target *models.WorkspaceMember) auth.Ability[models.Actor] {
-	return func(_ context.Context, actor *models.Actor) error {
-		return manage(actor, target)
-	}
-}
-
 func manage(actor *models.Actor, target *models.WorkspaceMember) error {
 	switch {
 	case target.WorkspaceID != actor.WorkspaceID:
@@ -72,7 +60,7 @@ func manage(actor *models.Actor, target *models.WorkspaceMember) error {
 	return nil
 }
 
-func ManageAccess(target *models.WorkspaceMember) auth.Ability[models.Actor] {
+func ManageMember(target *models.WorkspaceMember) auth.Ability[models.Actor] {
 	return func(_ context.Context, actor *models.Actor) error {
 		return manage(actor, target)
 	}

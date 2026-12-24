@@ -1,6 +1,7 @@
 package security
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"net/url"
@@ -12,12 +13,15 @@ import (
 	"go.laravel.com/cookie"
 	"go.laravel.com/date"
 	"go.laravel.com/hash"
+	"go.laravel.com/mail"
 	"go.laravel.com/rate"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
+	"app/mails"
 	"app/models"
 	"app/services/identity"
+	"app/services/platform"
 	"app/services/workspaces"
 )
 
@@ -105,19 +109,38 @@ func FinishLogin(r *web.Request, user *models.User, remember, byEmail bool) *web
 	return res
 }
 
-func ConfirmPassword(r *web.Request, password string) error {
+func SendPasswordLink(r *web.Request, email string) error {
+	return auth.SendResetLinkWith(r, email, func(ctx context.Context, user *models.User, link string) error {
+		brand, err := platform.Brand(ctx)
+		if err != nil {
+			return err
+		}
+
+		return mail.To(user).Queue(ctx, mails.ResetPassword{Brand: brand, Link: link})
+	})
+}
+
+type currentPassword struct {
+	CurrentPassword string `json:"current_password"`
+}
+
+func ConfirmPassword(r *web.Request) error {
+	form, err := r.Validate[currentPassword]()
+	if err != nil {
+		return err
+	}
 	user := models.CurrentUser(r)
 	if user.Password == nil {
 		return nil
 	}
-	_, err := rate.Attempt(r, "confirm-password:"+user.AuthIdentifier(), rate.PerMinute(10), rate.PerHour(30))
+	_, err = rate.Attempt(r, "confirm-password:"+user.AuthIdentifier(), rate.PerMinute(10), rate.PerHour(30))
 	if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
 		return tooMany.On("current_password", "Muitas tentativas. Tente de novo em :seconds s.")
 	}
 	if err != nil {
 		return err
 	}
-	if !hash.Check(password, *user.Password) {
+	if !hash.Check(form.CurrentPassword, *user.Password) {
 		return &web.InputError{Fields: validation.Errors{{Field: "current_password", Messages: []string{"Senha incorreta."}}}}
 	}
 

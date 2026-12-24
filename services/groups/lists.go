@@ -2,7 +2,6 @@ package groups
 
 import (
 	"context"
-	"strconv"
 	"time"
 
 	"go.laravel.com/auth"
@@ -102,20 +101,20 @@ func summarize(ctx context.Context, list []models.Group) ([]Summary, error) {
 	out := make([]Summary, len(list))
 	for i, g := range list {
 		out[i] = Summary{
-			ID: strconv.FormatInt(g.ID, 10), Name: g.Name, Handle: g.Handle, Profile: g.Profile, Unit: g.Unit,
+			ID: models.IDString(g.ID), Name: g.Name, Handle: g.Handle, Profile: g.Profile, Unit: g.Unit,
 			Description: g.Description, Color: g.Color, CreatedAt: g.CreatedAt, Members: []string{}, Channels: []Channel{},
 		}
 		if g.OwnerID != nil {
-			out[i].Owner = strconv.FormatInt(*g.OwnerID, 10)
+			out[i].Owner = models.IDString(*g.OwnerID)
 		}
 		for _, m := range members {
 			if m.GroupID == g.ID {
-				out[i].Members = append(out[i].Members, strconv.FormatInt(m.UserID, 10))
+				out[i].Members = append(out[i].Members, models.IDString(m.UserID))
 			}
 		}
 		for _, c := range channels {
 			if c.GroupID == g.ID {
-				out[i].Channels = append(out[i].Channels, Channel{ID: strconv.FormatInt(c.ID, 10), Name: c.Name, Topic: c.Topic, Members: c.Members})
+				out[i].Channels = append(out[i].Channels, Channel{ID: models.IDString(c.ID), Name: c.Name, Topic: c.Topic, Members: c.Members})
 			}
 		}
 	}
@@ -126,7 +125,7 @@ func summarize(ctx context.Context, list []models.Group) ([]Summary, error) {
 func idStrings(ids []int64) []string {
 	out := make([]string, len(ids))
 	for i, id := range ids {
-		out[i] = strconv.FormatInt(id, 10)
+		out[i] = models.IDString(id)
 	}
 
 	return out
@@ -163,7 +162,7 @@ func ChannelChoices(ctx context.Context, actor *models.Actor) ([]Channel, error)
 	}](ctx)
 	out := make([]Channel, len(rows))
 	for i, c := range rows {
-		out[i] = Channel{ID: strconv.FormatInt(c.ID, 10), Name: c.Name, Topic: c.Topic, Members: c.Members}
+		out[i] = Channel{ID: models.IDString(c.ID), Name: c.Name, Topic: c.Topic, Members: c.Members}
 	}
 
 	return out, err

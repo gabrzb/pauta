@@ -2,7 +2,6 @@ package messaging
 
 import (
 	"context"
-	"strconv"
 	"time"
 
 	"go.laravel.com/db"
@@ -120,10 +119,10 @@ func Activity(ctx context.Context, userID int64, kind string, limit int) ([]Note
 	notes := make([]Note, len(rows))
 	for i, r := range rows {
 		notes[i] = Note{
-			ID: strconv.FormatInt(r.ID, 10), ConvID: strconv.FormatInt(r.ConversationID, 10),
+			ID: models.IDString(r.ID), ConvID: models.IDString(r.ConversationID),
 			TS: r.CreatedAt, Text: r.Body, Kind: KindReply, New: r.IsNew, Workspace: r.Workspace,
 			Author: Author{
-				ID: strconv.FormatInt(r.AuthorID, 10), Name: r.Author,
+				ID: models.IDString(r.AuthorID), Name: r.Author,
 				Initials: models.Initials(r.Author), Avatar: models.AvatarVersion(r.AvatarPath),
 			},
 		}
@@ -131,7 +130,7 @@ func Activity(ctx context.Context, userID int64, kind string, limit int) ([]Note
 			notes[i].Kind = KindMention
 		}
 		if r.ParentID != nil {
-			notes[i].ParentID = strconv.FormatInt(*r.ParentID, 10)
+			notes[i].ParentID = models.IDString(*r.ParentID)
 		}
 		if r.Channel != nil {
 			notes[i].Where = "#" + *r.Channel

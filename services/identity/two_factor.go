@@ -147,7 +147,7 @@ func EnableAuthenticator(ctx context.Context, user *models.User, secret, code st
 }
 
 func IssueLoginKey(ctx context.Context, user *models.User) (string, error) {
-	key := randomReadable(20)
+	key := RandomReadable(20)
 	if err := model.Update(ctx, user, db.Values{"login_key_hash": loginKeyHash(key)}); err != nil {
 		return "", err
 	}

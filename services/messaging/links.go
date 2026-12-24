@@ -50,7 +50,7 @@ func addLinks(ctx context.Context, userID int64, items []Item) error {
 				if r.ID != id {
 					continue
 				}
-				l := Linked{ID: strconv.FormatInt(id, 10), Text: r.Body}
+				l := Linked{ID: models.IDString(id), Text: r.Body}
 				if r.Channel != nil {
 					l.Channel = *r.Channel
 				}
