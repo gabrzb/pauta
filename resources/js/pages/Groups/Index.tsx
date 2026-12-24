@@ -76,7 +76,7 @@ export default function Groups({ groups, ungrouped, people }: Props) {
                     ))}
                 </select>
             </div>
-            <div className="overflow-x-auto rounded-lg border bg-card">
+            <div className="relative overflow-x-auto rounded-lg border bg-card">
                 <table className="stack-table w-full text-left md:min-w-[760px]">
                     <thead className="bg-muted text-xs text-muted-foreground">
                         <tr>
@@ -153,7 +153,7 @@ export default function Groups({ groups, ungrouped, people }: Props) {
                                         >
                                             <MoreHorizontal />
                                         </DropdownMenuTrigger>
-                                        <DropdownMenuContent align="end" className="w-48">
+                                        <DropdownMenuContent align="end" className="w-auto max-w-72">
                                             <DropdownMenuItem
                                                 onClick={() => router.visit(`/w/${ws}/admin/groups/${g.id}`)}
                                             >

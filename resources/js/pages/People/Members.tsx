@@ -149,7 +149,7 @@ export default function Members({ members, pendingInvites, inviteLink }: Props) 
                         value={q}
                         onChange={setQ}
                     />
-                    <div className="overflow-x-auto rounded-lg border bg-card">
+                    <div className="relative overflow-x-auto rounded-lg border bg-card">
                         <table className="stack-table w-full text-left md:min-w-[640px]">
                             <thead className="bg-muted text-xs text-muted-foreground">
                                 <tr>
@@ -228,7 +228,7 @@ export default function Members({ members, pendingInvites, inviteLink }: Props) 
                                                         >
                                                             <MoreHorizontal />
                                                         </DropdownMenuTrigger>
-                                                        <DropdownMenuContent align="end" className="w-48">
+                                                        <DropdownMenuContent align="end" className="w-auto">
                                                             <DropdownMenuItem
                                                                 onClick={() =>
                                                                     router.post(

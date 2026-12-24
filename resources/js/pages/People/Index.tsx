@@ -25,7 +25,7 @@ export default function People({ directory }: { directory: boolean }) {
                     onChange={setQ}
                 />
             </PageHeader>
-            <ul className="grid flex-1 content-start overflow-y-auto md:gap-3 md:p-4 sm:grid-cols-2 xl:grid-cols-3">
+            <ul className="grid flex-1 grid-cols-1 content-start overflow-y-auto sm:grid-cols-[repeat(auto-fill,minmax(15.5rem,1fr))] md:gap-3 md:p-4">
                 {list.map((u) => (
                     <li
                         key={u.id}

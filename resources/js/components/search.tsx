@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { router } from '@inertiajs/react';
 import { FileText, Hash, MessageSquare, SearchX, User as UserIcon } from 'lucide-react';
+import { plain } from '@/components/rich-text';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { convLabel, messagePath, openDm, useWorkspace } from '@/lib/workspace';
@@ -170,7 +171,7 @@ export function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChan
                                             <MessageSquare />
                                             <span className="min-w-0 flex-1">
                                                 <span className="block truncate">
-                                                    <Hi text={m.text.replace(/```[\s\S]*?```/g, '[código]')} />
+                                                    <Hi text={plain(m.text.replace(/```[\s\S]*?```/g, '[código]'))} />
                                                 </span>
                                                 <span className="text-xs text-muted-foreground">
                                                     {s.user(m.userId).name}
@@ -213,7 +214,7 @@ export function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChan
                                         </span>
                                         <span className="text-xs text-muted-foreground">
                                             {c.archived ? 'arquivado · ' : ''}
-                                            {c.members} membros
+                                            {c.members} {c.members === 1 ? 'membro' : 'membros'}
                                         </span>
                                     </CommandItem>
                                 ))}

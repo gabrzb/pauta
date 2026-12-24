@@ -414,7 +414,7 @@ export default function Employees({ employees, groups }: { employees: Employee[]
                     ))}
                 </select>
             </div>
-            <div className="overflow-x-auto rounded-lg border bg-card">
+            <div className="relative overflow-x-auto rounded-lg border bg-card">
                 <table className="stack-table w-full text-left md:min-w-[720px]">
                     <thead className="bg-muted text-xs text-muted-foreground">
                         <tr>

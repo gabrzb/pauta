@@ -174,12 +174,14 @@ export default function Show({ conversation: c, access, older = 0, newer = false
                         {c.muted && <BellOff className="size-3.5 text-muted-foreground" aria-label="silenciado" />}
                     </h1>
                     {c.kind === 'canal' && (
-                        <p className="text-xs text-muted-foreground sm:hidden">{c.members.length} membros</p>
+                        <p className="text-xs text-muted-foreground sm:hidden">
+                            {c.members.length} {c.members.length === 1 ? 'membro' : 'membros'}
+                        </p>
                     )}
                 </div>
                 {c.kind === 'canal' ? (
                     <p className="hidden min-w-0 flex-1 truncate text-muted-foreground sm:block">
-                        {c.topic || `${c.members.length} pessoas`}
+                        {c.topic || `${c.members.length} ${c.members.length === 1 ? 'pessoa' : 'pessoas'}`}
                     </p>
                 ) : (
                     !s.isRestricted && (
@@ -196,7 +198,7 @@ export default function Show({ conversation: c, access, older = 0, newer = false
                             size="sm"
                             className="max-sm:hidden"
                             onClick={() => openPanel(details)}
-                            aria-label={`Detalhes, ${c.members.length} membros`}
+                            aria-label={`Detalhes, ${c.members.length} ${c.members.length === 1 ? 'membro' : 'membros'}`}
                             title="Detalhes: membros, fixadas e arquivos"
                         >
                             <Users />

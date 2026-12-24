@@ -60,20 +60,37 @@ func RoleCounts(ctx context.Context, actor *models.Actor) (map[models.Role]int, 
 	if err := auth.AuthorizeFor(ctx, actor, policies.Administer()); err != nil {
 		return nil, err
 	}
-	type roleCount struct {
-		Role  models.Role
-		Count int
+	type held struct {
+		UserID int64
+		Role   models.Role
 	}
-	rows, err := db.Table("workspace_members").
+	members, err := db.Table("workspace_members").
 		WhereEq("workspace_id", actor.WorkspaceID).WhereNull("removed_at").
-		Select("role").SelectRaw("count(*) as count").GroupBy("role").
-		Get[roleCount](ctx)
+		Select("user_id", "role").
+		Get[held](ctx)
 	if err != nil {
 		return nil, err
 	}
+	fromGroups, err := db.Table("groups").Join("group_members", "group_members.group_id", "=", "groups.id").
+		WhereEq("groups.workspace_id", actor.WorkspaceID).
+		Select("group_members.user_id", "groups.profile as role").
+		Get[held](ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	broadest := map[int64]models.Role{}
+	for _, m := range members {
+		broadest[m.UserID] = m.Role
+	}
+	for _, g := range fromGroups {
+		if role, ok := broadest[g.UserID]; ok && g.Role.Broader(role) {
+			broadest[g.UserID] = g.Role
+		}
+	}
 	counts := map[models.Role]int{}
-	for _, row := range rows {
-		counts[row.Role] = row.Count
+	for _, role := range broadest {
+		counts[role]++
 	}
 
 	return counts, nil

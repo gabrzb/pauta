@@ -706,8 +706,8 @@ export default function Shell({ children }: { children: ReactNode }) {
                         id="conteudo"
                         {...slide.page}
                         className={cn(
-                            'min-w-0 flex-1 touch-pan-y flex-col bg-background max-md:absolute max-md:inset-0 max-md:z-20 md:relative md:flex',
-                            home || panel ? 'hidden' : 'flex',
+                            'min-w-0 flex-1 touch-pan-y flex-col bg-background max-md:absolute max-md:inset-0 max-md:z-20 md:relative',
+                            panel ? 'hidden lg:flex' : home ? 'hidden md:flex' : 'flex',
                             slide.open && 'max-md:shadow-xl',
                         )}
                     >
@@ -724,8 +724,8 @@ export default function Shell({ children }: { children: ReactNode }) {
                                 transition={fast}
                                 aria-label="Painel lateral"
                                 className={cn(
-                                    'flex w-full shrink-0 flex-col bg-background md:border-l',
-                                    dms ? 'md:w-75' : 'md:w-80 xl:w-96',
+                                    'flex w-full shrink-0 flex-col bg-background md:w-auto md:min-w-0 md:flex-1 lg:flex-none lg:border-l',
+                                    dms ? 'lg:w-75' : 'lg:w-80 xl:w-96',
                                 )}
                             >
                                 <RightPanel spec={panel} onClose={() => setPanel(null)} />
