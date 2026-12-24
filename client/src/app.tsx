@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/field';
+import { Wordmark } from '@/components/wordmark';
 import { Server, type Status } from './mygo';
 
 export function App() {
@@ -34,6 +35,7 @@ export function App() {
     return (
         <main className="flex min-h-dvh items-center justify-center p-6">
             <div className="w-full max-w-sm space-y-5">
+                <Wordmark />
                 <div className="space-y-2">
                     <h1 className="text-2xl font-bold">
                         {status.failed ? 'Sem contato com o servidor' : 'Conecte ao servidor da sua empresa'}

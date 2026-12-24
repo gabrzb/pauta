@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { HardHat, ShieldCheck, Users, UsersRound } from 'lucide-react';
+import { Logo } from '@/components/logo';
 import { PageLoading, usePendingPath } from '@/components/loading';
 import { BackToWorkspace, type Menu, SideMenu } from '@/components/side-menu';
 import { useWorkspace } from '@/lib/workspace';
@@ -26,7 +27,17 @@ export function MenuLayout({ children, ...menu }: Menu & { children: ReactNode }
 export default function AdminLayout({ children }: { children: ReactNode }) {
     const { ws } = useWorkspace();
     return (
-        <MenuLayout label="Administração" base={`/w/${ws}/admin`} items={ITEMS} top={<BackToWorkspace />}>
+        <MenuLayout
+            label="Administração"
+            base={`/w/${ws}/admin`}
+            items={ITEMS}
+            top={
+                <>
+                    <Logo className="px-2.5 pb-3 max-md:hidden [&>svg]:w-23" />
+                    <BackToWorkspace />
+                </>
+            }
+        >
             {children}
         </MenuLayout>
     );

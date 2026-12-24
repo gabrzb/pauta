@@ -10,6 +10,7 @@ export default defineConfig({
     frontendDist: 'dist',
     bindings: 'src/mygo.ts',
     out: 'build',
+    android: { adaptiveIcon: { foreground: 'resources/icon-foreground.png', background: '#BE123C' } },
     ios: {
         distribution: 'unsigned',
         infoPlist: {

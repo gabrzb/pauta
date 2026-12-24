@@ -19,7 +19,9 @@ export default function SuperadminLayout({ children }: { children: ReactNode }) 
             label="Superadmin"
             base="/superadmin"
             items={ITEMS}
-            top={<Logo className="px-2.5 max-md:px-2 max-md:grow max-md:basis-[calc(100%-7rem)] md:pb-4" />}
+            top={
+                <Logo className="[&>svg]:w-23 px-2.5 max-md:px-2 max-md:grow max-md:basis-[calc(100%-7rem)] md:pb-4" />
+            }
             bottom={
                 <Button
                     variant="ghost"

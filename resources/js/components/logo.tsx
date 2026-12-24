@@ -1,11 +1,15 @@
-import { usePlatform } from '@/lib/platform';
+import { Wordmark } from '@/components/wordmark';
+import { isPauta, usePlatform } from '@/lib/platform';
 import { cn } from '@/lib/utils';
 
 export function Logo({ className }: { className?: string }) {
-    const { name, logo } = usePlatform();
+    const platform = usePlatform();
+    const { name, logo } = platform;
     return (
         <span className={cn('flex min-w-0 items-center gap-2 text-lg font-bold', className)}>
-            {logo ? (
+            {isPauta(platform) ? (
+                <Wordmark />
+            ) : logo ? (
                 <img src={logo} alt={name} className="h-8 max-w-full object-contain object-left" />
             ) : (
                 <>

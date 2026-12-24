@@ -6,12 +6,12 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
 import { AuthLayout } from '@/layouts/auth-layout';
-import { inApp, usePlatform } from '@/lib/platform';
+import { inApp, isPauta, usePlatform } from '@/lib/platform';
 import { cn } from '@/lib/utils';
 import { FieldError } from '@/components/field';
 import { emailOk } from '@/lib/utils';
 
-const tall = 'h-12.5 lg:h-[min(50px,50*var(--u,1px))]';
+const tall = 'h-12.5 lg:h-[min(50px,44*var(--u,1.14px))]';
 
 function IconField({
     id,
@@ -179,8 +179,7 @@ export default function Login({ google, signup }: { google: boolean; signup: boo
             )}
         </>
     );
-    // The art spells "Pauta": a platform the superadmin renamed or gave a logo keeps the plain layout.
-    if (platform.name !== 'Pauta' || platform.logo)
+    if (!isPauta(platform))
         return (
             <AuthLayout title={title}>
                 {fields}
