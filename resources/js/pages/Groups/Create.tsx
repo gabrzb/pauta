@@ -1,17 +1,18 @@
 import { useState } from 'react';
 import { Link, useForm } from '@inertiajs/react';
-import { Check, Hash, Search, X } from 'lucide-react';
-import { Avatar } from '@/components/chat';
-import { PROFILES, ProfileIcon, Trail, asUser, type Group, type GroupChannel, type Person } from '@/components/groups';
+import { Check, Hash, X } from 'lucide-react';
+import { Avatar } from '@/components/avatar';
+import { PROFILES, ProfileIcon, Trail, type Group, type GroupChannel, type Person } from '@/components/groups';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
-import { ROLE_LABELS, useWorkspace } from '@/lib/workspace';
+import { asUser, ROLE_LABELS, useWorkspace } from '@/lib/workspace';
 import { cn } from '@/lib/utils';
 import type { Role } from '@/types';
+import { SearchInput } from '@/components/search-input';
 
 interface Props {
     groups: Group[];
@@ -210,16 +211,7 @@ export default function NewGroup({ groups, people, channels }: Props) {
                         <fieldset className="min-w-0 space-y-3 rounded-lg border bg-card p-4">
                             <legend className="sr-only">Pessoas</legend>
                             <h3 className="font-bold">Pessoas · {d.user_ids.length} selecionadas</h3>
-                            <div className="relative">
-                                <Search className="absolute top-1/2 left-2.5 -translate-y-1/2 size-4 text-muted-foreground" />
-                                <Input
-                                    aria-label="Buscar pessoas"
-                                    placeholder="Nome ou cargo"
-                                    className="pl-8"
-                                    value={q}
-                                    onChange={(e) => setQ(e.target.value)}
-                                />
-                            </div>
+                            <SearchInput label="Buscar pessoas" placeholder="Nome ou cargo" value={q} onChange={setQ} />
                             <div className="overflow-hidden rounded-md border">
                                 <label className="flex items-center gap-2.5 border-b bg-muted px-3 py-2 text-xs font-semibold">
                                     <Checkbox

@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Field } from '@/layouts/auth-layout';
+import { Field } from '@/components/field';
 import { Server, type Status } from './mygo';
 
 export function App() {

@@ -2,10 +2,14 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, router } from '@inertiajs/react';
 import { Archive, ArrowDown, ArrowLeft, BellOff, Hash, Info, Loader2, Lock, Pin, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Avatar, Composer, EmptyState, MessageList, Quote, setReplying, useReplying } from '@/components/chat';
+import { Avatar } from '@/components/avatar';
+import { Composer } from '@/components/composer';
+import { MessageList } from '@/components/messages';
+import { EmptyState } from '@/components/page';
+import { Quote, setReplying, useReplying } from '@/components/reply';
 import { MentionsInbox } from '@/components/mentions';
 import { Monogram } from '@/components/monogram';
-import { lastConversation, usePanel, useWorkspace, useWorkspaceActions } from '@/lib/workspace';
+import { convLabel, lastConversation, usePanel, useWorkspace, useWorkspaceActions } from '@/lib/workspace';
 import { useTypists } from '@/lib/realtime';
 import type { Conversation } from '@/types';
 
@@ -131,7 +135,7 @@ export default function Show({ conversation: c, access, older = 0, newer = false
         );
 
     const other = c.kind === 'dm' ? s.user(c.members.find((m) => m !== s.me.id) ?? '') : null;
-    const label = c.kind === 'canal' ? `#${c.name}` : c.name;
+    const label = convLabel(c);
     const details = other ? `perfil:${other.id}` : `detalhes:${id}`;
     const first = other ?? s.user(c.members.find((m) => m !== s.me.id) ?? '');
     return (

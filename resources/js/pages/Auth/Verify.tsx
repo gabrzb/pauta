@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, router, usePage } from '@inertiajs/react';
-import { ArrowLeft, CircleAlert, KeyRound, MailCheck, Smartphone } from 'lucide-react';
+import { ArrowLeft, KeyRound, MailCheck, Smartphone } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { AuthLayout, Field } from '@/layouts/auth-layout';
-import { cn } from '@/lib/utils';
+import { AuthLayout } from '@/layouts/auth-layout';
+import { CodeInput, Field, emptyCode } from '@/components/field';
 
 type Method = 'email' | 'authenticator' | 'key';
 
@@ -26,17 +26,14 @@ const METHODS = {
     key: { title: 'Digite sua chave', choose: 'Usar a chave gerada', icon: KeyRound },
 };
 
-const EMPTY = ['', '', '', '', '', ''];
-
 export default function Verify({ email, purpose, invite, methods, method: initial, emailed }: Props) {
     const page = usePage();
     const { errors } = page.props;
-    const [code, setCode] = useState(EMPTY);
+    const [code, setCode] = useState(emptyCode(6));
     const [method, setMethod] = useState(initial);
     const [key, setKey] = useState('');
     const [err, setErr] = useState('');
     const [sent, setSent] = useState(false);
-    const refs = useRef<(HTMLInputElement | null)[]>([]);
 
     useEffect(() => setErr(errors.code ?? ''), [errors]);
     useEffect(() => {
@@ -48,23 +45,10 @@ export default function Verify({ email, purpose, invite, methods, method: initia
         return () => clearTimeout(t);
     }, [sent]);
 
-    const set = (i: number, v: string) => {
-        const digits = v.replace(/\D/g, '');
-        const next = [...code];
-        digits
-            .split('')
-            .slice(0, 6 - i)
-            .forEach((d, k) => (next[i + k] = d));
-        if (!digits) next[i] = '';
-        setCode(next);
-        setErr('');
-        refs.current[Math.min(i + Math.max(digits.length, 0), 5)]?.focus();
-        if (next.every(Boolean)) router.post('/verify', { method, code: next.join('') });
-    };
     const resend = () => router.post('/verify/resend', {}, { preserveScroll: true });
     const choose = (next: Method) => {
         setMethod(next);
-        setCode(EMPTY);
+        setCode(emptyCode(6));
         setKey('');
         setErr('');
         if (next === 'email' && !emailed) resend();
@@ -116,37 +100,20 @@ export default function Verify({ email, purpose, invite, methods, method: initia
                     </Button>
                 </form>
             ) : (
-                <fieldset key={method} className="space-y-2">
-                    <legend className="sr-only">Código de verificação</legend>
-                    <div className="flex gap-2">
-                        {code.map((c, i) => (
-                            <input
-                                key={i}
-                                ref={(el) => {
-                                    refs.current[i] = el;
-                                }}
-                                inputMode="numeric"
-                                autoComplete={i === 0 ? 'one-time-code' : 'off'}
-                                aria-label={`Dígito ${i + 1}`}
-                                aria-invalid={!!err}
-                                value={c}
-                                autoFocus={i === 0}
-                                onChange={(e) => set(i, e.target.value)}
-                                onKeyDown={(e) => e.key === 'Backspace' && !c && refs.current[i - 1]?.focus()}
-                                className={cn(
-                                    'h-12 w-full rounded-md border bg-card text-center font-mono text-xl outline-none focus:border-ring focus:ring-2 focus:ring-ring/30',
-                                    err && 'border-destructive',
-                                )}
-                            />
-                        ))}
-                    </div>
-                    {err && (
-                        <p role="alert" className="flex items-center gap-1.5 text-xs text-destructive">
-                            <CircleAlert className="size-3.5" />
-                            {err}
-                        </p>
-                    )}
-                </fieldset>
+                <CodeInput
+                    key={method}
+                    legend="Código de verificação"
+                    label={(n) => `Dígito ${n}`}
+                    inputMode="numeric"
+                    value={code}
+                    clean={(typed) => typed.replace(/\D/g, '')}
+                    onChange={(next) => {
+                        setCode(next);
+                        setErr('');
+                    }}
+                    onComplete={(typed) => router.post('/verify', { method, code: typed })}
+                    error={err}
+                />
             )}
             {method === 'email' && (
                 <p className="text-muted-foreground">

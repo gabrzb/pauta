@@ -22,7 +22,7 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { ExportButton, Pager, SearchFilter, SelectFilter, useFilters, type Page } from '@/components/table-tools';
-import { Field } from '@/layouts/auth-layout';
+import { Field } from '@/components/field';
 import { days, usePlatform } from '@/lib/platform';
 
 interface Row {

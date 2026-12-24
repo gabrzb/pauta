@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { Link, router } from '@inertiajs/react';
-import { Hash, Lock, Plus, Search } from 'lucide-react';
-import { EmptyState, PageHeader } from '@/components/chat';
+import { Hash, Lock, Plus } from 'lucide-react';
+import { EmptyState, PageHeader } from '@/components/page';
 import { CreateChannel } from '@/components/channels';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { useWorkspace } from '@/lib/workspace';
+import { SearchInput } from '@/components/search-input';
 
 export default function Browse() {
     const s = useWorkspace();
@@ -24,16 +24,7 @@ export default function Browse() {
                 )}
             </PageHeader>
             <div className="border-b p-4">
-                <div className="relative max-w-md">
-                    <Search className="absolute top-1/2 left-2.5 -translate-y-1/2 size-4 text-muted-foreground" />
-                    <Input
-                        aria-label="Buscar canais"
-                        placeholder="Buscar canais"
-                        className="pl-8"
-                        value={q}
-                        onChange={(e) => setQ(e.target.value)}
-                    />
-                </div>
+                <SearchInput label="Buscar canais" className="max-w-md" value={q} onChange={setQ} />
             </div>
             <ul className="flex-1 overflow-y-auto">
                 {all.map((c) => {

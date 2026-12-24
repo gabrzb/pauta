@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { Link, router } from '@inertiajs/react';
-import { Copy, Hash, Info, MoreHorizontal, Pencil, Plus, Search, UserPlus, UsersRound } from 'lucide-react';
-import { Avatar, EmptyState } from '@/components/chat';
-import { GroupIcon, ProfileBadge, PROFILES, asUser, type Group, type Person } from '@/components/groups';
+import { Copy, Hash, Info, MoreHorizontal, Pencil, Plus, UserPlus, UsersRound } from 'lucide-react';
+import { Avatar } from '@/components/avatar';
+import { EmptyState } from '@/components/page';
+import { GroupIcon, ProfileBadge, PROFILES, type Group, type Person } from '@/components/groups';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Input } from '@/components/ui/input';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -13,7 +13,8 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { copy } from '@/lib/clipboard';
-import { ROLE_LABELS, seenAgo, useWorkspace } from '@/lib/workspace';
+import { asUser, ROLE_LABELS, seenAgo, useWorkspace } from '@/lib/workspace';
+import { SearchInput } from '@/components/search-input';
 
 interface Props {
     groups: Group[];
@@ -55,16 +56,12 @@ export default function Groups({ groups, ungrouped, people }: Props) {
                 </Button>
             </div>
             <div className="flex flex-wrap gap-2">
-                <div className="relative w-full max-w-xs max-md:max-w-none">
-                    <Search className="absolute top-1/2 left-2.5 -translate-y-1/2 size-4 text-muted-foreground" />
-                    <Input
-                        aria-label="Filtrar grupos"
-                        placeholder="Filtrar grupos"
-                        className="pl-8"
-                        value={q}
-                        onChange={(e) => setQ(e.target.value)}
-                    />
-                </div>
+                <SearchInput
+                    label="Filtrar grupos"
+                    className="w-full max-w-xs max-md:max-w-none"
+                    value={q}
+                    onChange={setQ}
+                />
                 <select
                     aria-label="Perfil de acesso"
                     value={profile}

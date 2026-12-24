@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link, usePage } from '@inertiajs/react';
 import { Search, SquarePen } from 'lucide-react';
-import { Avatar, PresenceDot, hhmm, plain, shortDay } from '@/components/chat';
+import { Avatar, PresenceDot } from '@/components/avatar';
+import { plain } from '@/components/rich-text';
+import { hourOrDay } from '@/lib/dates';
 import { RowsSkeleton } from '@/components/loading';
 import { Monogram } from '@/components/monogram';
 import { NewMessage } from '@/components/people-picker';
@@ -42,7 +44,7 @@ export function DmList() {
         return () => (clearTimeout(t), ctl.abort());
     }, [term, s.ws]);
 
-    const openId = s.url.match(/\/c\/(\d+)/)?.[1];
+    const openId = s.openId;
     const all = dms.flatMap((g) => g.conversations);
     const match = (id: string) => (found.q === term ? found.list.find((m) => m.convId === id) : undefined);
     const shown = (c: Conversation) =>
@@ -131,7 +133,6 @@ export function DmList() {
                                     const others = people.filter((u) => u.id !== s.me.id && c.members.includes(u.id));
                                     const hit = term ? match(c.id) : undefined;
                                     const at = hit?.ts ?? c.lastAt;
-                                    const day = at && shortDay(at);
                                     const on = c.id === openId;
                                     return (
                                         <li key={c.id}>
@@ -178,7 +179,7 @@ export function DmList() {
                                                                         : 'text-muted-foreground',
                                                                 )}
                                                             >
-                                                                {day === 'hoje' ? hhmm(at) : day}
+                                                                {hourOrDay(at)}
                                                             </time>
                                                         )}
                                                     </span>

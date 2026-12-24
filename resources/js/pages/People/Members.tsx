@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { router, useForm } from '@inertiajs/react';
-import { Copy, MoreHorizontal, Search, UserMinus, UserPlus } from 'lucide-react';
-import { Avatar } from '@/components/chat';
+import { Copy, MoreHorizontal, UserMinus, UserPlus } from 'lucide-react';
+import { Avatar } from '@/components/avatar';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -32,9 +32,10 @@ import {
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { copy } from '@/lib/clipboard';
-import { ROLE_LABELS, initials, seenAgo, useWorkspace } from '@/lib/workspace';
-import { cn } from '@/lib/utils';
-import type { Role, User } from '@/types';
+import { asUser, ROLE_LABELS, seenAgo, useWorkspace } from '@/lib/workspace';
+import { cn, emailOk } from '@/lib/utils';
+import type { Role } from '@/types';
+import { SearchInput } from '@/components/search-input';
 
 interface Member {
     id: number;
@@ -56,23 +57,13 @@ interface Props {
 const ROLES: Role[] = ['admin', 'member', 'guest', 'messages_only'];
 const DAY = 86_400_000;
 
-const asUser = (m: Member): User => ({
-    id: String(m.user_id),
-    name: m.name,
-    initials: initials(m.name),
-    title: m.title,
-    email: m.email,
-    presence: 'offline',
-    lastSeen: '',
-});
-
 function Invite({ link }: { link: string }) {
     const { workspace } = useWorkspace();
     const [open, setOpen] = useState(false);
     const form = useForm({ emails: [] as string[] });
     const [emails, setEmails] = useState('');
     const list = emails.split(/[\s,;]+/).filter(Boolean);
-    const bad = list.filter((e) => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e));
+    const bad = list.filter((e) => !emailOk(e));
     const send = () => {
         form.transform(() => ({ emails: list }));
         form.post(`/w/${workspace.id}/admin/invites`, {
@@ -151,16 +142,13 @@ export default function Members({ members, pendingInvites, inviteLink }: Props) 
                         </div>
                         <Invite link={inviteLink} />
                     </div>
-                    <div className="relative max-w-xs max-md:max-w-none">
-                        <Search className="absolute top-1/2 left-2.5 -translate-y-1/2 size-4 text-muted-foreground" />
-                        <Input
-                            aria-label="Filtrar membros"
-                            placeholder="Filtrar por nome ou e-mail"
-                            className="pl-8"
-                            value={q}
-                            onChange={(e) => setQ(e.target.value)}
-                        />
-                    </div>
+                    <SearchInput
+                        label="Filtrar membros"
+                        placeholder="Filtrar por nome ou e-mail"
+                        className="max-w-xs max-md:max-w-none"
+                        value={q}
+                        onChange={setQ}
+                    />
                     <div className="overflow-x-auto rounded-lg border bg-card">
                         <table className="stack-table w-full text-left md:min-w-[640px]">
                             <thead className="bg-muted text-xs text-muted-foreground">

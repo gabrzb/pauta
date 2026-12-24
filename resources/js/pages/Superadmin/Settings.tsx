@@ -2,8 +2,8 @@ import { useForm } from '@inertiajs/react';
 import { LogoPicker } from '@/components/logo-picker';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
-import { Field } from '@/layouts/auth-layout';
-import { Section } from '@/layouts/superadmin-layout';
+import { Field } from '@/components/field';
+import { Section } from '@/components/setting-row';
 
 interface Props {
     settings: {

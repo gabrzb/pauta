@@ -1,12 +1,12 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link, router, usePage } from '@inertiajs/react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowLeft, CircleAlert, Loader2 } from 'lucide-react';
-import { fast } from '@/components/chat';
+import { ArrowLeft, Loader2 } from 'lucide-react';
+import { fast } from '@/lib/utils';
+import { CodeInput, emptyCode } from '@/components/field';
 import { Button } from '@/components/ui/button';
 import { days, usePlatform } from '@/lib/platform';
 import { AuthLayout } from '@/layouts/auth-layout';
-import { cn } from '@/lib/utils';
 
 interface Preview {
     workspace: string;
@@ -17,29 +17,11 @@ interface Preview {
 export default function CodeLogin() {
     const { codeDays } = usePlatform();
     const page = usePage();
-    const [chars, setChars] = useState(['', '', '', '', '']);
+    const [chars, setChars] = useState(emptyCode(5));
     const [err, setErr] = useState('');
     const [preview, setPreview] = useState<Preview | null>(null);
     const [busy, setBusy] = useState(false);
-    const refs = useRef<(HTMLInputElement | null)[]>([]);
     const full = chars.every(Boolean);
-    const set = (i: number, v: string) => {
-        const clean = v
-            .toUpperCase()
-            .replace(/[^A-Z0-9]/g, '')
-            .replace(/^AT/, '');
-        const next = [...chars];
-        clean
-            .split('')
-            .slice(0, 5 - i)
-            .forEach((c, k) => (next[i + k] = c));
-        if (!clean) next[i] = '';
-        setChars(next);
-        setErr('');
-        setPreview(null);
-        refs.current[Math.min(i + Math.max(clean.length, 0), 4)]?.focus();
-        if (next.every(Boolean)) router.post('/login/code/preview', { code: next.join('') }, { preserveState: true });
-    };
 
     useEffect(() => setErr(page.props.errors.code ?? ''), [page.props.errors]);
     useEffect(() => {
@@ -58,48 +40,38 @@ export default function CodeLogin() {
     return (
         <AuthLayout title="Entrar com código de acesso" sub="Digite o código que chegou no seu e-mail.">
             <form onSubmit={submit} className="space-y-4" noValidate>
-                <fieldset className="space-y-2">
-                    <legend className="sr-only">Código de acesso</legend>
-                    <div className="flex items-center gap-1.5">
-                        {['A', 'T'].map((c) => (
-                            <span
-                                key={c}
-                                aria-hidden
-                                className="flex h-12 w-full items-center justify-center rounded-md border bg-muted font-mono text-xl text-muted-foreground"
-                            >
-                                {c}
-                            </span>
-                        ))}
-                        <span aria-hidden className="text-muted-foreground">
-                            –
+                <CodeInput
+                    legend="Código de acesso"
+                    label={(n) => `Caractere ${n} de 5`}
+                    autoCapitalize="characters"
+                    value={chars}
+                    clean={(typed) =>
+                        typed
+                            .toUpperCase()
+                            .replace(/[^A-Z0-9]/g, '')
+                            .replace(/^AT/, '')
+                    }
+                    onChange={(next) => {
+                        setChars(next);
+                        setErr('');
+                        setPreview(null);
+                    }}
+                    onComplete={(code) => router.post('/login/code/preview', { code }, { preserveState: true })}
+                    error={err}
+                >
+                    {['A', 'T'].map((c) => (
+                        <span
+                            key={c}
+                            aria-hidden
+                            className="flex h-12 w-full items-center justify-center rounded-md border bg-muted font-mono text-xl text-muted-foreground"
+                        >
+                            {c}
                         </span>
-                        {chars.map((c, i) => (
-                            <input
-                                key={i}
-                                ref={(el) => {
-                                    refs.current[i] = el;
-                                }}
-                                aria-label={`Caractere ${i + 1} de 5`}
-                                value={c}
-                                autoFocus={i === 0}
-                                autoCapitalize="characters"
-                                autoComplete={i === 0 ? 'one-time-code' : 'off'}
-                                onChange={(e) => set(i, e.target.value)}
-                                onKeyDown={(e) => e.key === 'Backspace' && !c && refs.current[i - 1]?.focus()}
-                                className={cn(
-                                    'h-12 w-full rounded-md border bg-card text-center font-mono text-xl uppercase outline-none focus:border-ring focus:ring-2 focus:ring-ring/30',
-                                    err && 'border-destructive',
-                                )}
-                            />
-                        ))}
-                    </div>
-                    {err && (
-                        <p role="alert" className="flex items-center gap-1.5 text-xs text-destructive">
-                            <CircleAlert className="size-3.5" />
-                            {err}
-                        </p>
-                    )}
-                </fieldset>
+                    ))}
+                    <span aria-hidden className="text-muted-foreground">
+                        –
+                    </span>
+                </CodeInput>
                 <AnimatePresence>
                     {preview && !err && (
                         <motion.div

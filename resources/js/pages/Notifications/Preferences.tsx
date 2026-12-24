@@ -1,7 +1,7 @@
 import { router } from '@inertiajs/react';
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { PageHeader } from '@/components/chat';
+import { PageHeader } from '@/components/page';
 import { Security, type SecurityMethods } from '@/components/security';
 import { Row } from '@/components/setting-row';
 import { Input } from '@/components/ui/input';

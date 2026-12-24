@@ -14,7 +14,7 @@ import {
 } from '@/components/ui/dialog';
 import { Switch } from '@/components/ui/switch';
 import { copy } from '@/lib/clipboard';
-import { Field, FieldError } from '@/layouts/auth-layout';
+import { Field, FieldError } from '@/components/field';
 
 export interface SecurityMethods {
     email: boolean;

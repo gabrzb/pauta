@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, router } from '@inertiajs/react';
-import { Download, Search } from 'lucide-react';
+import { Download } from 'lucide-react';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
+import { SearchInput } from '@/components/search-input';
 
 export interface Page<T> {
     data: T[];
@@ -51,17 +51,13 @@ export function SearchFilter({
     }, [text, value]);
 
     return (
-        <div className="relative w-full max-w-sm max-md:max-w-none">
-            <Search className="absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
-            <Input
-                aria-label={label}
-                placeholder={label}
-                className="pl-8"
-                maxLength={200}
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-            />
-        </div>
+        <SearchInput
+            label={label}
+            className="w-full max-w-sm max-md:max-w-none"
+            maxLength={200}
+            value={text}
+            onChange={setText}
+        />
     );
 }
 
