@@ -28,7 +28,7 @@ function IconField({
                     placeholder={label}
                     aria-invalid={!!error}
                     aria-describedby={error ? `${id}-e` : undefined}
-                    className="h-full text-[15px] md:text-[15px]"
+                    className="h-full text-base md:text-[15px]"
                     {...props}
                 />
                 <InputGroupAddon className="pl-4">
@@ -111,7 +111,10 @@ export default function Login({ google, signup }: { google: boolean; signup: boo
                 onChange={(e) => form.setData('password', e.target.value)}
                 error={err.password}
                 aux={
-                    <Link href="/forgot-password" className="text-[13px] font-semibold text-primary hover:underline">
+                    <Link
+                        href="/forgot-password"
+                        className="text-[13px] font-semibold text-primary hover:underline max-md:py-3"
+                    >
                         Esqueci<span className="sr-only"> a senha</span>
                     </Link>
                 }
@@ -153,21 +156,21 @@ export default function Login({ google, signup }: { google: boolean; signup: boo
             {signup && (
                 <p>
                     Novo por aqui?{' '}
-                    <Link href="/signup" className="font-semibold text-primary hover:underline">
+                    <Link href="/signup" className="font-semibold text-primary hover:underline max-md:py-2">
                         Criar conta
                     </Link>
                 </p>
             )}
             <p>
                 Recebeu um código da sua empresa?{' '}
-                <Link href="/login/code" className="font-semibold text-primary hover:underline">
+                <Link href="/login/code" className="font-semibold text-primary hover:underline max-md:py-2">
                     Entrar com código
                 </Link>
             </p>
             {inApp() && (
                 <p>
                     Endereço errado? {/* The app catches this address and opens its connection page. */}
-                    <a href="/connect" className="font-semibold text-primary hover:underline">
+                    <a href="/connect" className="font-semibold text-primary hover:underline max-md:py-2">
                         Trocar de servidor
                     </a>
                 </p>

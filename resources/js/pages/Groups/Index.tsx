@@ -55,8 +55,8 @@ export default function Groups({ groups, ungrouped, people }: Props) {
                 </Button>
             </div>
             <div className="flex flex-wrap gap-2">
-                <div className="relative w-full max-w-xs">
-                    <Search className="absolute top-2 left-2.5 size-4 text-muted-foreground" />
+                <div className="relative w-full max-w-xs max-md:max-w-none">
+                    <Search className="absolute top-1/2 left-2.5 -translate-y-1/2 size-4 text-muted-foreground" />
                     <Input
                         aria-label="Filtrar grupos"
                         placeholder="Filtrar grupos"
@@ -69,7 +69,7 @@ export default function Groups({ groups, ungrouped, people }: Props) {
                     aria-label="Perfil de acesso"
                     value={profile}
                     onChange={(e) => setProfile(e.target.value)}
-                    className="h-8 rounded-md border bg-card px-2 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="h-8 rounded-md border bg-card px-2 outline-none max-md:flex-1 focus-visible:ring-2 focus-visible:ring-ring"
                 >
                     <option value="">Perfil: todos</option>
                     {PROFILES.map((p) => (
@@ -80,7 +80,7 @@ export default function Groups({ groups, ungrouped, people }: Props) {
                 </select>
             </div>
             <div className="overflow-x-auto rounded-lg border bg-card">
-                <table className="w-full min-w-[760px] text-left">
+                <table className="stack-table w-full text-left md:min-w-[760px]">
                     <thead className="bg-muted text-xs text-muted-foreground">
                         <tr>
                             <th className="px-4 py-2 font-semibold">Grupo</th>
@@ -95,7 +95,7 @@ export default function Groups({ groups, ungrouped, people }: Props) {
                     <tbody>
                         {list.map((g) => (
                             <tr key={g.id} className="border-t hover:bg-accent/50">
-                                <td className="px-4 py-2.5">
+                                <td data-cell="main" className="px-4 py-2.5">
                                     <Link
                                         href={`/w/${ws}/admin/groups/${g.id}`}
                                         className="flex items-center gap-2.5 outline-none focus-visible:underline"
@@ -143,7 +143,7 @@ export default function Groups({ groups, ungrouped, people }: Props) {
                                         ))}
                                     </span>
                                 </td>
-                                <td className="pr-3 text-right">
+                                <td data-cell="actions" className="pr-3 text-right">
                                     <DropdownMenu>
                                         <DropdownMenuTrigger
                                             render={
@@ -214,7 +214,7 @@ export default function Groups({ groups, ungrouped, people }: Props) {
                                 aria-label="Grupo de destino"
                                 value={target}
                                 onChange={(e) => setTarget(e.target.value)}
-                                className="h-7 rounded-md border bg-background px-2 text-sm"
+                                className="h-7 min-w-0 rounded-md border bg-background px-2"
                             >
                                 <option value="">Escolher grupo…</option>
                                 {groups.map((g) => (

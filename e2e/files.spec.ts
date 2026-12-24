@@ -43,4 +43,13 @@ test('an attachment goes to the bucket, comes back on download, and one over 25 
 
     await page.goto(page.url().replace(/\/c\/\d+$/, '/files'));
     await expect(page.getByRole('link', { name: 'Baixar escala.pdf' })).toBeVisible();
+    await page.getByRole('link', { name: 'Abrir print.gif' }).first().click();
+    await expect(page.getByRole('dialog', { name: 'print.gif' }).getByRole('link', { name: 'Baixar' })).toBeVisible();
+    await page.goBack();
+    await expect(page.getByRole('dialog')).toBeHidden();
+    await expect(page).toHaveURL(/\/files$/);
+    await page.getByRole('link', { name: 'Abrir print.gif' }).first().click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Fechar' }).filter({ visible: true }).click();
+    await expect(page.getByRole('dialog')).toBeHidden();
+    await expect(page).toHaveURL(/\/files$/);
 });

@@ -19,11 +19,11 @@ export default function SuperadminLayout({ children }: { children: ReactNode }) 
             label="Superadmin"
             base="/superadmin"
             items={ITEMS}
-            top={<Logo className="px-2.5 max-md:basis-full max-md:py-1 md:pb-4" />}
+            top={<Logo className="px-2.5 max-md:px-2 max-md:grow max-md:basis-[calc(100%-7rem)] md:pb-4" />}
             bottom={
                 <Button
                     variant="ghost"
-                    className="justify-start px-2.5 text-muted-foreground max-md:ml-auto md:mt-auto"
+                    className="justify-start px-2.5 text-muted-foreground md:mt-auto"
                     onClick={() => router.post('/logout')}
                 >
                     <LogOut />

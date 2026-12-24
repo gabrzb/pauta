@@ -21,7 +21,7 @@ export default defineConfig({
             refresh: false,
             detectTls: false,
         }),
-        inertia(),
+        inertia({ ssr: false }),
         react(),
         tailwindcss(),
     ]),

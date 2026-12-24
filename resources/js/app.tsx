@@ -43,11 +43,13 @@ if (import.meta.env.VITE_REVERB_APP_KEY) {
 
 const html = document.documentElement;
 const dark = matchMedia('(prefers-color-scheme: dark)');
-const applyTheme = () =>
-    html.classList.toggle(
+const applyTheme = () => {
+    const on = html.classList.toggle(
         'dark',
         html.dataset.theme === 'escuro' || (html.dataset.theme === 'sistema' && dark.matches),
     );
+    document.querySelector('[name=theme-color]')?.setAttribute('content', on ? '#1c1917' : '#fafaf9');
+};
 dark.addEventListener('change', applyTheme);
 router.on('success', (event) => {
     const prefs = (event.detail.page.props as { prefs?: Prefs }).prefs;

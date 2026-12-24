@@ -144,7 +144,7 @@ export default function Workspaces() {
                 <ExportButton path="/superadmin/workspaces/export" filters={filters} />
             </div>
             <div className="relative overflow-x-auto rounded-lg border bg-card">
-                <table className="w-full min-w-[720px] text-left">
+                <table className="stack-table w-full text-left md:min-w-[720px]">
                     <thead className="bg-muted text-xs text-muted-foreground">
                         <tr>
                             <th className="px-4 py-2 font-semibold">Workspace</th>
@@ -158,7 +158,7 @@ export default function Workspaces() {
                     <tbody>
                         {workspaces.data.map((w) => (
                             <tr key={w.id} className="border-t">
-                                <td className="px-4 py-3 break-words">
+                                <td data-cell="main" className="px-4 py-3 break-words">
                                     <span className="mr-2 font-semibold">{w.name}</span>
                                     {w.suspended && <Badge variant="destructive">Suspenso</Badge>}
                                 </td>
@@ -174,8 +174,10 @@ export default function Workspaces() {
                                         </p>
                                     )}
                                 </td>
-                                <td className="px-4 whitespace-nowrap text-muted-foreground">{day(w.created_at)}</td>
-                                <td className="pr-3 text-right">
+                                <td data-label="Criado em" className="px-4 whitespace-nowrap text-muted-foreground">
+                                    {day(w.created_at)}
+                                </td>
+                                <td data-cell="actions" className="pr-3 text-right">
                                     <DropdownMenu>
                                         <DropdownMenuTrigger
                                             render={

@@ -181,7 +181,7 @@ export default function Verify({ email, purpose, invite, methods, method: initia
                             : '/signup'
                         : '/login'
                 }
-                className="flex items-center gap-1 text-muted-foreground hover:text-foreground"
+                className="flex items-center gap-1 text-muted-foreground hover:text-foreground max-md:min-h-10"
             >
                 <ArrowLeft className="size-4" />
                 Usar outro e-mail

@@ -8,7 +8,6 @@ import (
 	"app/handlers/apiservers"
 )
 
-// API serves the desktop and phone app before it opens the site, under /api/v1.
 func API(route *routing.Router, cfg *config.Config) {
 	route.Middleware(middleware.ThrottlePerMinute(60).WithBucket("api")).Get("/server", apiservers.Show)
 }
