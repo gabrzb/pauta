@@ -9,7 +9,21 @@ const SLOP = 10;
 
 // Must register before Inertia's own popstate listener.
 let onBack: ((e: PopStateEvent) => void) | undefined;
-addEventListener('popstate', (e) => onBack?.(e));
+let onCover: (() => void) | undefined;
+addEventListener('popstate', (e) => {
+    if (!onCover) return onBack?.(e);
+    e.stopImmediatePropagation();
+    onCover();
+});
+
+export function useBackToClose(onClose: () => void) {
+    useEffect(() => {
+        history.pushState(history.state, '');
+        onCover = onClose;
+        return () => (onCover = undefined);
+    }, []);
+    return () => history.back();
+}
 
 export function useSlide(pathname: string, list: string, covered: boolean) {
     const page = useRef<HTMLElement>(null);

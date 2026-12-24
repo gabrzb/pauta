@@ -46,6 +46,7 @@ import {
 import { messagePath, usePanel, useWorkspace, useWorkspaceActions } from '@/lib/workspace';
 import { EmojiPicker, recent } from '@/components/emoji';
 import { whisperTyping } from '@/lib/realtime';
+import { useBackToClose } from '@/lib/slide';
 import { inApp, inPhoneApp, newTab, usePlatform } from '@/lib/platform';
 import { formatSize, upload } from '@/lib/uploads';
 import type { Attachment, Message, User } from '@/types';
@@ -283,6 +284,7 @@ type Sent = Pick<Message, 'userId' | 'convId' | 'ts'>;
 
 export function ImageViewer({ a, by, m, onClose }: { a: Attachment; by: Sent; m?: Message; onClose: () => void }) {
     const s = useWorkspace();
+    const close = useBackToClose(onClose);
     const [zoom, setZoom] = useState(1);
     const author = s.user(by.userId);
     const conv = s.conv(by.convId);
@@ -296,7 +298,7 @@ export function ImageViewer({ a, by, m, onClose }: { a: Attachment; by: Sent; m?
     const tool =
         'flex h-10 items-center gap-2 rounded-lg bg-white/10 px-3 text-sm font-semibold text-white outline-none hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-white/70';
     return (
-        <DialogPrimitive.Root open onOpenChange={(o) => !o && onClose()}>
+        <DialogPrimitive.Root open onOpenChange={(o) => !o && close()}>
             <DialogPrimitive.Portal>
                 <DialogPrimitive.Backdrop className="fixed inset-0 z-50 bg-stone-950/90" />
                 <DialogPrimitive.Popup className="fixed inset-0 z-50 flex flex-col text-white outline-none">
@@ -336,7 +338,7 @@ export function ImageViewer({ a, by, m, onClose }: { a: Attachment; by: Sent; m?
                                 <ZoomIn className="size-5" />
                             </button>
                             {m && !m.parentId && (
-                                <button className={tool} onClick={() => (onClose(), setReplying(m))}>
+                                <button className={tool} onClick={() => (close(), setReplying(m))}>
                                     <Reply className="size-4" />
                                     Responder
                                 </button>
@@ -372,7 +374,7 @@ export function ImageViewer({ a, by, m, onClose }: { a: Attachment; by: Sent; m?
                     </header>
                     <div
                         className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-2 md:px-16"
-                        onClick={(e) => e.target === e.currentTarget && onClose()}
+                        onClick={(e) => e.target === e.currentTarget && close()}
                     >
                         <img
                             src={src}
@@ -385,7 +387,7 @@ export function ImageViewer({ a, by, m, onClose }: { a: Attachment; by: Sent; m?
                         1 de 1 · {Math.round(zoom * 100)}%
                         <div className="flex gap-3 md:hidden">
                             {m && !m.parentId && (
-                                <button className={tool} onClick={() => (onClose(), setReplying(m))}>
+                                <button className={tool} onClick={() => (close(), setReplying(m))}>
                                     <Reply className="size-4" />
                                     Responder
                                 </button>
