@@ -17,6 +17,10 @@ You run it on your own server. The same site is also a desktop and phone app.
 | [Desktop and phone apps](docs/apps.md) | Build and run the app in `client/` |
 | [API](docs/api.md) | See what the server offers to the apps |
 
+## Get the apps
+
+Download Pauta for Windows, macOS, Linux and Android from [pauta-releases](https://github.com/gabrzb/pauta-releases/releases/latest). [`CHANGELOG.md`](CHANGELOG.md) tells what each version brings.
+
 ## Install on a server
 
 You need a Linux server with Docker, a domain pointing to it and an SMTP server.
