@@ -23,6 +23,9 @@ func main() {
 	server := &Server{}
 	mygo.Bind(server)
 
+	if runtime.GOOS == "android" {
+		mygo.Power.OnSuspend(func() { go keepLogin() })
+	}
 	mygo.App.WhenReady(func() {
 		dir, err := mygo.App.Path(mygo.PathUserData)
 		if err != nil {
@@ -60,6 +63,13 @@ func preload() string {
 	}
 
 	return "Document.prototype.startViewTransition = undefined"
+}
+
+// Android keeps new cookies in memory for a while; deleting any cookie writes them all.
+func keepLogin() {
+	if err := mygo.Cookies.Delete(mygo.Cookie{Name: "none", Domain: "localhost", Path: "/"}); err != nil {
+		log.Println("keeping the login:", err)
+	}
 }
 
 func watch(win *mygo.Window, server *Server) {
