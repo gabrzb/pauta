@@ -121,7 +121,8 @@ func watch(win *mygo.Window, server *Server) {
 	})
 	site.OnDidFailLoad(func(e *mygo.LoadError) {
 		log.Println("loading the site:", e)
-		if base := server.Status().Address; locate(base, e.URL) != outside {
+		// iOS doesn't say which address failed.
+		if base := server.Status().Address; base != "" && (e.URL == "" || locate(base, e.URL) != outside) {
 			server.set(base, true)
 			// WebKitGTK still shows its own error page after this.
 			time.AfterFunc(200*time.Millisecond, func() { show(site, "/") })
