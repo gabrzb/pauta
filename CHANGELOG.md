@@ -4,7 +4,7 @@ What changes for the people who use Pauta and for those who run a server. The se
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
-## [0.2.0] - Unreleased
+## [0.2.0] - 2026-12-25
 
 The first version of the desktop and phone apps.
 
