@@ -1,44 +1,65 @@
+# Builds the app for the five platforms and, on each, uses it against a real server.
 name: Apps
 
 on:
-    push:
-        branches: ['**']
-        paths:
-            - client/**
-            - resources/css/**
-            - resources/js/**
-            - package.json
-            - package-lock.json
-            - .github/workflows/apps.yml
+    pull_request:
+        branches: [develop, main]
     workflow_dispatch:
+    workflow_call:
 
 concurrency:
     group: apps-${{ github.ref }}
-    cancel-in-progress: true
+    cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
     contents: read
 
+env:
+    PAUTA_SCREENSHOTS: ${{ github.workspace }}/screenshots
+
 jobs:
-    build:
+    app:
         name: ${{ matrix.name }}
         runs-on: ${{ matrix.os }}
-        timeout-minutes: 30
+        timeout-minutes: 60
         strategy:
             fail-fast: false
             matrix:
                 include:
-                    - { name: Linux, os: ubuntu-latest, platform: 'linux/amd64,linux/arm64' }
-                    - { name: Windows, os: windows-latest, platform: 'windows/amd64,windows/arm64' }
-                    - { name: macOS, os: macos-latest, platform: darwin/universal }
-                    - { name: iOS, os: macos-latest, platform: ios }
-                    - { name: Android, os: ubuntu-latest, platform: android }
+                    - name: Linux
+                      os: ubuntu-latest
+                      packages: linux/amd64,linux/arm64
+                      test: linux/amd64
+                      app: linux-amd64/pauta
+                    - name: Windows
+                      os: windows-latest
+                      packages: windows/amd64,windows/arm64
+                      test: windows/amd64
+                      app: windows-amd64/Pauta.exe
+                    - name: macOS
+                      os: macos-latest
+                      packages: darwin/universal
+                      test: darwin/arm64
+                      app: darwin-arm64/Pauta.app/Contents/MacOS/Pauta
+                    - name: iOS
+                      os: macos-latest
+                      packages: ios
+                      test: ios/simulator
+                      app: ios-simulator/Pauta.app
+                    - name: Android
+                      os: ubuntu-latest
+                      packages: android
+                      test: android/amd64
+                      app: android/pauta.apk
+        defaults:
+            run:
+                shell: bash
         steps:
             - uses: actions/checkout@v7
             - uses: actions/setup-go@v7
               with:
                   go-version-file: client/go.mod
-                  cache-dependency-path: client/go.sum
+                  cache-dependency-path: '**/go.sum'
             - uses: actions/setup-node@v7
               with:
                   node-version: 24
@@ -53,10 +74,123 @@ jobs:
               with:
                   packages: platform-tools platforms;android-36
             - run: npm ci
-            - run: npm run client:build -- -platform "${{ matrix.platform }}"
-            - run: go vet . && go test .
+
+            - name: Read the Android key
+              if: matrix.name == 'Android'
+              env:
+                  KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+                  PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+              run: |
+                  if [ -z "$KEYSTORE" ]; then
+                      [ "$GITHUB_REF_TYPE" != tag ] || { echo "::error::A release needs the ANDROID_KEYSTORE secret"; exit 1; }
+                      exit
+                  fi
+                  echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/pauta.jks"
+                  {
+                      echo "PAUTA_ANDROID_KEYSTORE=$RUNNER_TEMP/pauta.jks"
+                      echo "MYGO_ANDROID_KEYSTORE_PASSWORD=$PASSWORD"
+                      echo "MYGO_ANDROID_KEY_PASSWORD=$PASSWORD"
+                  } >> "$GITHUB_ENV"
+            - name: Build the packages
+              run: npm run client:build -- -platform "${{ matrix.packages }}"
+            - name: Refuse an app signed with the debug key
+              if: matrix.name == 'Android' && github.ref_type == 'tag'
+              run: |
+                  signer="$("$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs client/build/android/*.apk)"
+                  echo "$signer"
+                  grep -q "CN=Pauta" <<< "$signer"
+            - name: Build the app to test
+              run: GOFLAGS=-tags=e2e npm run client:build -- -debug -skip-dmg -skip-installer -o build-e2e -platform "${{ matrix.test }}"
+            - run: go vet . && go vet -tags e2e ./... && go test .
               working-directory: client
-              shell: bash
+
+            - name: Start the services in containers
+              if: runner.os == 'Linux'
+              run: docker compose up -d --wait postgres rustfs mailpit && docker compose up -d
+            - name: Start the services
+              if: runner.os != 'Linux'
+              run: e2e/services.sh
+            - name: Start the server
+              env:
+                  E2E_SEED: 1
+                  E2E_LISTEN_PORT: 8002
+              run: |
+                  cp .env.example .env && go run . key:generate
+                  nohup e2e/serve.sh > "$RUNNER_TEMP/server.log" 2>&1 &
+                  for _ in $(seq 150); do
+                      curl -sf http://127.0.0.1:8002/up > /dev/null && exit
+                      sleep 2
+                  done
+                  cat "$RUNNER_TEMP/server.log"
+                  exit 1
+
+            - name: Use the app on Linux
+              if: matrix.name == 'Linux'
+              run: |
+                  sudo apt-get update
+                  sudo apt-get install -y xvfb xauth dbus-x11 ./client/build/linux-amd64/*.deb
+                  cd client
+                  use() { PAUTA_APP="$1" xvfb-run -a dbus-run-session -- go test -tags e2e -count=1 -v -run "$2" ./e2e; }
+                  use "$PWD/build-e2e/${{ matrix.app }}" TestJourney
+                  use /opt/pauta/pauta TestInstalledPackage
+            - name: Use the app on Windows
+              if: matrix.name == 'Windows'
+              run: |
+                  cd client
+                  use() { PAUTA_APP="$1" go test -tags e2e -count=1 -v -run "$2" ./e2e; }
+                  use "$(cygpath -m "$PWD/build-e2e/${{ matrix.app }}")" TestJourney
+                  MSYS_NO_PATHCONV=1 build/windows-amd64/pauta-setup-*-amd64.exe /S
+                  use "$(cygpath -m "$LOCALAPPDATA/Programs/Pauta/Pauta.exe")" TestInstalledPackage
+            - name: Use the app on macOS
+              if: matrix.name == 'macOS'
+              run: |
+                  cd client
+                  use() { PAUTA_APP="$1" go test -tags e2e -count=1 -v -run "$2" ./e2e; }
+                  use "$PWD/build-e2e/${{ matrix.app }}" TestJourney
+                  hdiutil attach -quiet -mountpoint "$RUNNER_TEMP/dmg" build/darwin-universal/*.dmg
+                  cp -R "$RUNNER_TEMP/dmg/Pauta.app" /Applications
+                  use /Applications/Pauta.app/Contents/MacOS/Pauta TestInstalledPackage
+            - name: Use the app on iOS
+              if: matrix.name == 'iOS'
+              run: |
+                  phone="$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))][0].udid')"
+                  xcrun simctl boot "$phone"
+                  xcrun simctl bootstatus "$phone" -b
+                  cd client
+                  PAUTA_PLATFORM=ios PAUTA_APP="$PWD/build-e2e/${{ matrix.app }}" go test -tags e2e -count=1 -v -run TestJourney ./e2e
+            - name: Allow the Android emulator to use KVM
+              if: matrix.name == 'Android'
+              run: |
+                  echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+                  sudo udevadm control --reload-rules
+                  sudo udevadm trigger --name-match=kvm
+                  mv client/build-e2e/android/*.apk client/build-e2e/android/pauta.apk
+            - name: Use the app on Android
+              if: matrix.name == 'Android'
+              uses: reactivecircus/android-emulator-runner@v2
+              env:
+                  PAUTA_PLATFORM: android
+              with:
+                  api-level: 36
+                  target: google_apis
+                  arch: x86_64
+                  profile: pixel_6
+                  disable-animations: true
+                  emulator-options: -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect
+                  working-directory: client
+                  script: |
+                      PAUTA_APP="$PWD/build-e2e/${{ matrix.app }}" go test -tags e2e -count=1 -v -run TestJourney ./e2e
+                      PAUTA_APP="$(ls $PWD/build/android/*.apk)" go test -tags e2e -count=1 -v -run TestInstalledPackage ./e2e
+
+            - name: Show the server's log
+              if: failure()
+              run: tail -n 200 "$RUNNER_TEMP/server.log" || true
+            - uses: actions/upload-artifact@v7
+              if: failure()
+              with:
+                  name: screenshots-${{ matrix.name }}
+                  if-no-files-found: ignore
+                  path: screenshots
             - uses: actions/upload-artifact@v7
               with:
                   name: pauta-${{ matrix.name }}

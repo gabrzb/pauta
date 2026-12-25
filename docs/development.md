@@ -85,11 +85,28 @@ For a table change, run `laravel make:migration` and write a new migration. Neve
 
 Interface text is in Brazilian Portuguese; code, documentation, commits and branches are in English.
 
+The apps have their own end-to-end test, on the five platforms: see [Desktop and phone apps](apps.md#test).
+
 ## Release
 
-Pushing a tag such as `v1.2.0` tests, builds and publishes both images to the GitHub Container Registry, for x86-64 and ARM64. After the first release, make the `pauta` and `pauta-reverb` packages public on GitHub, or no server can download them.
+The server and the apps share one version.
 
-A tag with a hyphen, such as `v1.2.0-rc.1`, is only installed by name: `./pauta update 1.2.0-rc.1`.
+1. Set `version` in `client/mygo.config.ts`.
+2. In [`CHANGELOG.md`](../CHANGELOG.md), write what changed for people and put the date on the version's title.
+3. Merge to `main` and push the tag:
+
+```bash
+git tag v1.2.0 && git push origin v1.2.0
+```
+
+The tag must match the version and have its section in the changelog, or the release stops there. Then the server's tests and the apps' tests run. If all pass, both images go to the GitHub Container Registry, for x86-64 and ARM64, and the apps go to a **draft** in this repository's [releases](https://github.com/gabrzb/pauta/releases). Read the draft and publish it.
+
+A tag with a hyphen, such as `v1.2.0-rc.1`, rehearses everything and drafts no release. Its images are only installed by name: `./pauta update 1.2.0-rc.1`.
+
+Set up once:
+
+- The `pauta` and `pauta-reverb` packages must be public on GitHub, or no server can download them.
+- The Android key: see [Signing](apps.md#signing).
 
 To try the install script itself, with both images built locally:
 

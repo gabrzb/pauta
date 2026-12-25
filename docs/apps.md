@@ -31,7 +31,35 @@ The packages go to `client/build`.
 | Android | The SDK, the NDK and a JDK, on any system |
 | iOS | A Mac with Xcode, and an Apple developer account for devices and the App Store |
 
-GitHub Actions also builds all five when a push changes the app or the frontend (`.github/workflows/apps.yml`). The packages stay on the run's page for 14 days.
+## Test
+
+`client/e2e` uses the app as a person would, against a real server: it connects, logs in, exchanges messages with someone else, sends and downloads a file, reopens the app and takes the server away. The same test runs on the five platforms.
+
+```bash
+E2E_SEED=1 E2E_LISTEN_PORT=8002 e2e/serve.sh      # the server, in another terminal
+cd client
+GOFLAGS=-tags=e2e npx mygo build -debug -o build-e2e -platform linux/amd64
+PAUTA_APP=$PWD/build-e2e/linux-amd64/pauta go test -tags e2e -count=1 -run TestJourney ./e2e
+```
+
+For a phone, build for `android/amd64` or `ios/simulator`, start the emulator or simulator, set `PAUTA_PLATFORM` to `android` or `ios` and `PAUTA_APP` to the `.apk` or `.app`. The Android run **erases the app's data** on that device. On macOS and Windows the test uses your own Pauta settings, so run it there only on a machine without the app.
+
+The `e2e` tag adds MyGo's automation, which lets another program control the app. Never ship a build that has it.
+
+GitHub Actions runs this on every pull request to `develop` or `main` and before every release (`.github/workflows/apps.yml`). It also installs the final package and checks that it opens, except on iOS, where an unsigned app can't be installed. The packages stay on the run's page for 14 days.
+
+## Signing
+
+| System | Today | What is missing |
+| --- | --- | --- |
+| Android | Signed with Pauta's own key | Nothing |
+| Windows | Not signed: SmartScreen warns | A code signing certificate |
+| macOS | Not signed: the first opening takes an extra step | An Apple developer account |
+| iOS | Tested, not released | An Apple developer account |
+
+The Android key is in the `ANDROID_KEYSTORE` (base64) and `ANDROID_KEYSTORE_PASSWORD` secrets. **Keep a copy outside GitHub.** Without this key, nobody who installed the app can update it.
+
+For the Play Store, upload this same key when Play App Signing asks for one, instead of letting Google create another. Otherwise the store can't update an app installed from the APK. The identifier `app.pauta.client` can't change after the first release either.
 
 ## How it works
 
