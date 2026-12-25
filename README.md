@@ -4,6 +4,32 @@ Workspace-based work chat: channels, direct messages, threads, search and files,
 
 You run it on your own server. The same site is also a desktop and phone app.
 
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/channel-dark.webp"><img src="docs/images/channel-light.webp" alt="A channel with pinned messages, reactions, a code block and a thread open on the side" width="100%"></picture>
+
+## Screens
+
+The interface is in Brazilian Portuguese. These screens show the sample company that `laravel db:seed` creates.
+
+### On the phone
+
+<p align="center">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/phone-home-dark.webp"><img src="docs/images/phone-home-light.webp" alt="Channels and direct messages on a phone" width="300"></picture>
+  &nbsp;&nbsp;
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/phone-channel-dark.webp"><img src="docs/images/phone-channel-light.webp" alt="A channel on a phone" width="300"></picture>
+</p>
+
+### Search
+
+Press <kbd>Ctrl</kbd> <kbd>K</kbd> to find messages, files, people and channels, and filter by person, place, date or type.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/search-dark.webp"><img src="docs/images/search-light.webp" alt="Search results over a channel, with the filters above them" width="100%"></picture>
+
+### Access profiles
+
+Each profile sets what its people can do, from field teams that only send messages to administrators.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/roles-dark.webp"><img src="docs/images/roles-light.webp" alt="The access profile for field teams, with a switch for each permission" width="100%"></picture>
+
 ## Documentation
 
 | Read this | To |
