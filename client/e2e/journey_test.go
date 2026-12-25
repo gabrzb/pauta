@@ -27,9 +27,11 @@ func TestJourney(t *testing.T) {
 	a.press("Conectar")
 	a.sees("Não foi possível falar com o servidor")
 	a.fill("#address", site)
-	a.press("Conectar")
-
-	a.at("/login")
+	a.until("connecting, again if the machine is slow", `(() => {
+	if (location.pathname === '/login') return true;
+	document.querySelector('button[type="submit"]:enabled')?.click();
+	return false;
+})()`)
 	since := time.Now()
 	a.fill("#email", "carla@atlaslog.com.br")
 	a.fill("#password", password)

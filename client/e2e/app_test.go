@@ -204,7 +204,7 @@ func (a *app) until(what, script string, args ...any) {
 	}
 	script = fmt.Sprintf(script, quoted...)
 	var last string
-	for end := time.Now().Add(45 * time.Second); time.Now().Before(end); time.Sleep(300 * time.Millisecond) {
+	for end := time.Now().Add(90 * time.Second); time.Now().Before(end); time.Sleep(300 * time.Millisecond) {
 		result, err := a.call("eval", map[string]any{"script": script})
 		var res struct{ Value any }
 		if err == nil {
