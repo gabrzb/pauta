@@ -6,6 +6,7 @@ export default defineConfig({
     name: 'Pauta',
     identifier: 'app.pauta.client',
     version: '0.2.0',
+    license: 'Apache-2.0',
     devUrl: 'http://localhost:5174',
     devCommand: 'npx vp dev',
     buildCommand: 'npx vp build',

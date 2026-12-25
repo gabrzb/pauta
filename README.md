@@ -57,3 +57,7 @@ Open http://127.0.0.1:8000 and log in as `gabriel@atlaslog.com.br` with `senha-f
 - S3-compatible storage: RustFS by default, or AWS S3
 - Reverb (WebSockets) for real time
 - [MyGo](https://github.com/egoist/mygo) for the desktop and phone apps
+
+## License
+
+[Apache License 2.0](LICENSE)
