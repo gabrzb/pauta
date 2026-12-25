@@ -19,7 +19,7 @@ You run it on your own server. The same site is also a desktop and phone app.
 
 ## Get the apps
 
-Download Pauta for Windows, macOS, Linux and Android from [pauta-releases](https://github.com/gabrzb/pauta-releases/releases/latest). [`CHANGELOG.md`](CHANGELOG.md) tells what each version brings.
+Download Pauta for Windows, macOS, Linux and Android from the [latest release](https://github.com/gabrzb/pauta/releases/latest). [`CHANGELOG.md`](CHANGELOG.md) tells what each version brings.
 
 ## Install on a server
 

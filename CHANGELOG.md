@@ -26,4 +26,4 @@ The first version to install on your own server.
 - Login with e-mail, Google or an access code, and a second step by e-mail, authenticator app or generated key.
 - `./pauta` installs, updates, backs up and restores a server.
 
-[0.2.0]: https://github.com/gabrzb/pauta-releases/releases/tag/v0.2.0
+[0.2.0]: https://github.com/gabrzb/pauta/releases/tag/v0.2.0

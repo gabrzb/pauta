@@ -99,14 +99,13 @@ The server and the apps share one version.
 git tag v1.2.0 && git push origin v1.2.0
 ```
 
-The tag must match the version and have its section in the changelog, or the release stops there. Then the server's tests and the apps' tests run. If all pass, both images go to the GitHub Container Registry, for x86-64 and ARM64, and the apps go to a **draft** in [pauta-releases](https://github.com/gabrzb/pauta-releases), the public repository with only the downloads. Read the draft and publish it.
+The tag must match the version and have its section in the changelog, or the release stops there. Then the server's tests and the apps' tests run. If all pass, both images go to the GitHub Container Registry, for x86-64 and ARM64, and the apps go to a **draft** in this repository's [releases](https://github.com/gabrzb/pauta/releases). Read the draft and publish it.
 
 A tag with a hyphen, such as `v1.2.0-rc.1`, rehearses everything and drafts no release. Its images are only installed by name: `./pauta update 1.2.0-rc.1`.
 
 Set up once:
 
 - The `pauta` and `pauta-reverb` packages must be public on GitHub, or no server can download them.
-- The `RELEASES_TOKEN` secret is a fine-grained token with access to `pauta-releases` alone and **Contents: read and write**. It expires: renew it before then.
 - The Android key: see [Signing](apps.md#signing).
 
 To try the install script itself, with both images built locally:
