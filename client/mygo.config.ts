@@ -1,16 +1,23 @@
 import { defineConfig } from 'mygo-cli';
 
+const e2e = process.env.GOFLAGS === '-tags=e2e';
+
 export default defineConfig({
     name: 'Pauta',
     identifier: 'app.pauta.client',
-    version: '0.1.0',
+    version: '0.2.0',
     devUrl: 'http://localhost:5174',
     devCommand: 'npx vp dev',
     buildCommand: 'npx vp build',
     frontendDist: 'dist',
     bindings: 'src/mygo.ts',
     out: 'build',
-    android: { adaptiveIcon: { foreground: 'resources/icon-foreground.png', background: '#BE123C' } },
+    android: {
+        adaptiveIcon: { foreground: 'resources/icon-foreground.png', background: '#BE123C' },
+        cleartextLocalhost: e2e,
+        keystore: process.env.PAUTA_ANDROID_KEYSTORE,
+        keyAlias: 'pauta',
+    },
     ios: {
         distribution: 'unsigned',
         infoPlist: {
