@@ -17,6 +17,10 @@ You run it on your own server. The same site is also a desktop and phone app.
 | [Desktop and phone apps](docs/apps.md) | Build and run the app in `client/` |
 | [API](docs/api.md) | See what the server offers to the apps |
 
+## Get the apps
+
+Download Pauta for Windows, macOS, Linux and Android from the [latest release](https://github.com/gabrzb/pauta/releases/latest). [`CHANGELOG.md`](CHANGELOG.md) tells what each version brings.
+
 ## Install on a server
 
 You need a Linux server with Docker, a domain pointing to it and an SMTP server.
@@ -53,3 +57,7 @@ Open http://127.0.0.1:8000 and log in as `gabriel@atlaslog.com.br` with `senha-f
 - S3-compatible storage: RustFS by default, or AWS S3
 - Reverb (WebSockets) for real time
 - [MyGo](https://github.com/egoist/mygo) for the desktop and phone apps
+
+## License
+
+[Apache License 2.0](LICENSE)

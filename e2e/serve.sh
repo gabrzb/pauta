@@ -17,6 +17,7 @@ docker compose exec -T postgres createdb -U pauta pauta_e2e 2>/dev/null || true
 go run . migrate:fresh --force -n
 npm run build
 go build -o storage/framework/e2e-app .
+[ -z "${E2E_SEED:-}" ] || storage/framework/e2e-app db:seed --force -n
 storage/framework/e2e-app reverb:start --quiet --host 127.0.0.1 --port "$REVERB_PORT" &
 trap 'kill $!' EXIT
-storage/framework/e2e-app serve --host 127.0.0.1 --port "${E2E_PORT:-8001}"
+storage/framework/e2e-app serve --host 127.0.0.1 --port "${E2E_LISTEN_PORT:-${E2E_PORT:-8001}}"
