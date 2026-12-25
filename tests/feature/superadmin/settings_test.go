@@ -183,6 +183,33 @@ func TestTheLogoIsShownToEveryoneAndReplaced(t *testing.T) {
 	guest.Get(second).AssertNotFound()
 }
 
+func TestTheEmailsCarryPautasLogoUntilThePlatformHasItsOwnBrand(t *testing.T) {
+	client := tests.New(t)
+	settings, err := platform.Settings(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct {
+		name, logo any
+		want       string
+	}{
+		{nil, nil, "/email-logo.png"},
+		{nil, "platform/atlas.png", "/logo/atlas.png"},
+		{"Conversa", nil, ""},
+	} {
+		if err := model.Update(client.Context(), settings, db.Values{"name": tt.name, "logo_path": tt.logo}); err != nil {
+			t.Fatal(err)
+		}
+		brand, err := platform.Brand(client.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := url.Parse(brand.Logo); got.Path != tt.want {
+			t.Errorf("name %v, logo %v: want %q, got %q", tt.name, tt.logo, tt.want, brand.Logo)
+		}
+	}
+}
+
 func TestAMailServerIsSavedOnlyAfterItTakesTheTest(t *testing.T) {
 	client := tests.New(t)
 	root := newSuperadmin(t, client)

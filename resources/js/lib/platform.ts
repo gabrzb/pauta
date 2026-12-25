@@ -10,6 +10,9 @@ export interface Platform {
 
 export const usePlatform = () => usePage<{ platform: Platform }>().props.platform;
 
+// A platform the superadmin renamed or gave a logo doesn't show Pauta's brand.
+export const isPauta = ({ name, logo }: Platform) => name === 'Pauta' && !logo;
+
 export const inApp = () => typeof navigator !== 'undefined' && navigator.userAgent.includes('PautaApp');
 
 // Android's web view hands target="_blank" to Chrome even when the app has opened it.

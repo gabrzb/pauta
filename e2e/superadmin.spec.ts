@@ -101,6 +101,7 @@ test('the superadmin names the platform, closes the sign-up and sets the mail se
     await root.getByRole('switch', { name: 'Só por convite' }).click();
     await root.getByLabel('Espaço por workspace (GB)').fill('');
     await save();
+    await expect(root.getByRole('navigation').getByRole('img', { name: 'Pauta' })).toBeVisible();
     await page.goto('/login');
     await expect(page.getByRole('link', { name: 'Criar conta' })).toBeVisible();
 });

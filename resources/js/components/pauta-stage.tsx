@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import art from '../../images/pauta-p.webp';
+import { Auta } from '@/components/wordmark';
 import { lastWorkspace } from '@/lib/workspace';
 
 function Seal({ name, initials }: { name: string; initials: string }) {
@@ -10,7 +11,7 @@ function Seal({ name, initials }: { name: string; initials: string }) {
             viewBox="0 0 190 190"
             role="img"
             aria-label={name}
-            className="absolute top-0 right-0 size-28 max-[22.4rem]:size-20 rotate-8 rounded-full bg-white shadow-[0_10px_28px_#7F1D1D40] lg:top-auto lg:right-auto lg:bottom-[calc(26*var(--u))] lg:left-[calc(-29*var(--u))] lg:size-[calc(190*var(--u))]"
+            className="absolute top-0 right-0 size-28 max-[22.4rem]:size-20 rotate-8 rounded-full bg-white shadow-[0_10px_28px_#7F1D1D40] lg:top-auto lg:right-auto lg:bottom-[calc(10*var(--u))] lg:left-[calc(212*var(--u))] lg:size-[calc(190*var(--u))]"
         >
             <path id="seal-ring" d="M95 31a64 64 0 1 1-.01 0" fill="none" />
             <text className="font-mono text-[11px]" fill="#0F2A4A">
@@ -41,29 +42,24 @@ export function PautaStage({ title, children, footer }: { title: string; childre
     const [company, setCompany] = useState<ReturnType<typeof lastWorkspace.get>>(null);
     useEffect(() => setCompany(lastWorkspace.get()), []);
     return (
-        <main className="flex min-h-dvh justify-center overflow-hidden bg-card p-6 [--u:0.16px] lg:min-h-[max(100dvh,640px)] lg:p-0 lg:[--u:clamp(0.86px,min(100vw/1440,100dvh/900),1.25px)]">
-            <div className="relative my-auto w-full max-w-sm space-y-6 lg:mt-[max(1.5rem,100dvh-780*var(--u))] lg:mb-0 lg:w-[calc(1112*var(--u))] lg:max-w-none lg:space-y-0 lg:self-stretch">
+        <main className="flex min-h-dvh justify-center overflow-hidden bg-card p-6 [--u:0.16px] lg:min-h-[max(100dvh,760px)] lg:p-0 lg:[--u:clamp(0.86px,min(100vw/1440,100dvh/900),1.25px)]">
+            <div className="relative my-auto w-full max-w-sm space-y-6 lg:h-[calc(828.3*var(--u))] lg:w-[calc(1164*var(--u))] lg:max-w-none lg:space-y-0">
                 <h1 className="sr-only">{title}</h1>
-                <div className="relative h-[calc(780*var(--u))] lg:static lg:h-auto">
+                <div className="relative h-[calc(828.3*var(--u))] lg:static lg:h-auto">
                     <img
                         src={art}
                         alt="Pauta"
-                        width={840}
-                        height={780}
-                        className="absolute top-0 left-0 h-[calc(780*var(--u))] w-[calc(840*var(--u))] max-w-none"
+                        width={1215}
+                        height={1656}
+                        className="absolute top-0 left-0 h-[calc(828.3*var(--u))] w-[calc(607.2*var(--u))] max-w-none"
                     />
-                    <span
-                        aria-hidden
-                        className="absolute top-[calc(446*var(--u))] left-[calc(856*var(--u))] text-[length:calc(124*var(--u))] leading-none font-extrabold tracking-[-0.032em] text-[#C8143F] dark:text-primary"
-                    >
-                        auta
-                    </span>
+                    <Auta className="absolute top-[calc(419*var(--u))] left-[calc(634*var(--u))] w-[calc(530*var(--u))] fill-[#C8143F] dark:fill-primary" />
                     {company && <Seal {...company} />}
                 </div>
-                <div className="lg:absolute lg:top-[calc(100*var(--u))] lg:left-[calc(200*var(--u))] lg:flex lg:h-[calc(360*var(--u))] lg:w-[calc(380*var(--u))] lg:flex-col lg:justify-center">
+                <div className="lg:absolute lg:top-[calc(83*var(--u))] lg:left-[calc(146*var(--u))] lg:flex lg:h-[calc(400*var(--u))] lg:w-[calc(300*var(--u))] lg:flex-col lg:justify-center lg:[&_form]:space-y-2 lg:[&_label]:text-[13px]">
                     {children}
                 </div>
-                <div className="space-y-1.5 text-muted-foreground lg:absolute lg:top-[calc(592*var(--u))] lg:left-[calc(200*var(--u))]">
+                <div className="space-y-1.5 text-muted-foreground lg:absolute lg:top-[calc(690*var(--u))] lg:left-[calc(440*var(--u))]">
                     {footer}
                 </div>
             </div>
