@@ -26,7 +26,6 @@ export function App() {
             await Server.connect(address);
         } catch (err) {
             setError(err instanceof Error ? err.message : 'Algo deu errado. Tente de novo.');
-        } finally {
             setBusy(false);
         }
     };
