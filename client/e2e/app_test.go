@@ -34,6 +34,7 @@ type app struct {
 	path string
 	home string
 	stop func()
+	dial func() (net.Conn, error)
 	conn net.Conn
 	in   *bufio.Reader
 }
@@ -87,14 +88,11 @@ func (a *app) open() {
 	default:
 		a.stop = start(a.t, a.path, a.env("MYGO_AUTOMATION="+address))
 	}
+	a.dial = func() (net.Conn, error) { return net.Dial(network, address) }
 	for end := time.Now().Add(time.Minute); ; time.Sleep(300 * time.Millisecond) {
-		conn, err := net.Dial(network, address)
+		_, err := a.call("windows", nil)
 		if err == nil {
-			a.conn, a.in = conn, bufio.NewReader(conn)
-			if _, err = a.call("windows", nil); err == nil {
-				return
-			}
-			conn.Close()
+			return
 		}
 		if time.Now().After(end) {
 			a.t.Fatalf("the app didn't open: %v", err)
@@ -102,11 +100,15 @@ func (a *app) open() {
 	}
 }
 
-func (a *app) close() {
+func (a *app) hangUp() {
 	if a.conn != nil {
 		a.conn.Close()
 		a.conn = nil
 	}
+}
+
+func (a *app) close() {
+	a.hangUp()
 	if a.stop != nil {
 		a.stop()
 		a.stop = nil
@@ -153,14 +155,11 @@ func (a *app) call(method string, params any) (json.RawMessage, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := a.conn.SetDeadline(time.Now().Add(20 * time.Second)); err != nil {
-		return nil, err
-	}
-	if _, err := a.conn.Write(append(line, '\n')); err != nil {
-		return nil, err
-	}
-	answer, err := a.in.ReadBytes('\n')
+	answer, err := a.ask(append(line, '\n'))
 	if err != nil {
+		// A page that leaves never answers, and holds up what its connection asks next.
+		a.hangUp()
+
 		return nil, err
 	}
 	var res struct {
@@ -175,6 +174,24 @@ func (a *app) call(method string, params any) (json.RawMessage, error) {
 	}
 
 	return res.Result, nil
+}
+
+func (a *app) ask(line []byte) ([]byte, error) {
+	if a.conn == nil {
+		conn, err := a.dial()
+		if err != nil {
+			return nil, err
+		}
+		a.conn, a.in = conn, bufio.NewReader(conn)
+	}
+	if err := a.conn.SetDeadline(time.Now().Add(10 * time.Second)); err != nil {
+		return nil, err
+	}
+	if _, err := a.conn.Write(line); err != nil {
+		return nil, err
+	}
+
+	return a.in.ReadBytes('\n')
 }
 
 // until runs a script until what it returns is true; %q arguments fill the script.
@@ -237,7 +254,7 @@ func (a *app) press(label string) {
 
 func (a *app) screenshot() {
 	dir := os.Getenv("PAUTA_SCREENSHOTS")
-	if a.conn == nil || dir == "" {
+	if a.stop == nil || dir == "" {
 		return
 	}
 	result, err := a.call("capture", nil)
