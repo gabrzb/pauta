@@ -16,7 +16,8 @@ case "$(uname -s)" in
     Darwin)
         get $rustfs rustfs-macos-aarch64-v1.1.0.zip 952482d9a68feab924efd9e42ca6c7eecca3235c53f424a1b97a12c63662efb4
         get $mailpit mailpit-darwin-arm64.tar.gz b4a10f859ceaef30f19aa320571a4ea0c885d127e67dcede2bb4da66dd15443a
-        unzip -q rustfs-*.zip && tar xzf mailpit-*.tar.gz
+        unzip -q rustfs-*.zip
+        tar xzf mailpit-*.tar.gz
         brew install --quiet postgresql@17
         bin="$(brew --prefix postgresql@17)/bin"
         "$bin/initdb" -U pauta -D postgres >/dev/null
@@ -25,7 +26,8 @@ case "$(uname -s)" in
     *)
         get $rustfs rustfs-windows-x86_64-v1.1.0.zip 4252b25f06682cd08de9b4a97ed5aed95dad3fa0c8cb0cf46b7f08a7276ac664
         get $mailpit mailpit-windows-amd64.zip 9d2c3cff5066130b4ec441a6d4e8bc53bc291ad9eaaab640ae120f912d708d27
-        unzip -q rustfs-*.zip && unzip -qo mailpit-*.zip
+        7z x -y rustfs-*.zip > /dev/null
+        7z x -y mailpit-*.zip > /dev/null
         bin="$(cygpath "$PGBIN")"
         powershell -Command "Set-Service postgresql-x64-17 -StartupType Manual; Start-Service postgresql-x64-17"
         PGPASSWORD=root "$bin/psql" -h 127.0.0.1 -U postgres -qc "create role pauta superuser login password 'pauta'"

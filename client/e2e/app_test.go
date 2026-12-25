@@ -58,6 +58,8 @@ func newApp(t *testing.T, ports ...string) *app {
 	t.Cleanup(func() {
 		if t.Failed() {
 			a.screenshot()
+			log, _ := os.ReadFile(filepath.Join(a.home, "log"))
+			t.Logf("the app's log:\n%s", log)
 		}
 		a.close()
 	})
@@ -78,7 +80,7 @@ func (a *app) open() {
 			_ = exec.Command("adb", "shell", "am", "force-stop", identifier).Run()
 		}
 	case "ios":
-		cmd := exec.Command("xcrun", "simctl", "launch", "booted", identifier)
+		cmd := exec.Command("xcrun", "simctl", "launch", "--stderr="+filepath.Join(a.home, "log"), "booted", identifier)
 		cmd.Env = append(os.Environ(), "SIMCTL_CHILD_MYGO_AUTOMATION="+address)
 		if out, err := cmd.CombinedOutput(); err != nil {
 			a.t.Fatalf("launching: %v\n%s", err, out)
