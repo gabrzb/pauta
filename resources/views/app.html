@@ -1,5 +1,5 @@
-<!DOCTYPE html>
-<html lang="{{or .Data.lang "pt-BR"}}" data-theme="{{or .Data.theme "system"}}" data-density="{{or .Data.density "compact"}}">
+{{$lang := or .Data.lang "pt-BR"}}<!DOCTYPE html>
+<html lang="{{$lang}}" data-theme="{{or .Data.theme "system"}}" data-density="{{or .Data.density "compact"}}">
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -10,7 +10,7 @@
             if (document.documentElement.classList.contains('dark')) document.querySelector('[name=theme-color]').content = '#1c1917';
         </script>
         {{viteReactRefresh}}
-        {{vite "resources/js/app.tsx" (print "resources/js/pages/" .Component ".tsx")}}
+        {{vite (print "resources/js/lang/" (slice $lang 0 2) "/load.ts") "resources/js/app.tsx" (print "resources/js/pages/" .Component ".tsx")}}
         {{.Head}}
     </head>
     <body>

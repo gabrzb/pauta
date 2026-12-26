@@ -17,7 +17,11 @@ export default defineConfig({
     },
     plugins: lazyPlugins(() => [
         laravel({
-            input: ['resources/css/app.css', 'resources/js/app.tsx'],
+            input: [
+                'resources/css/app.css',
+                'resources/js/app.tsx',
+                ...['pt', 'en', 'es'].map((language) => `resources/js/lang/${language}/load.ts`),
+            ],
             refresh: false,
             detectTls: false,
         }),

@@ -104,7 +104,7 @@ On the server, write the text in English and add its translations to `lang/pt/<a
 
 The apps' few warnings are in `client/lang.go`.
 
-To add a language, copy the folder of another one in both places, and add it to `lang.All`, `resources/js/lang/index.ts`, the `Language` type and `translations` in `client/lang.go`.
+To add a language, copy the folder of another one in both places, and add it to `lang.All`, `resources/js/lang/index.ts`, `vite.config.ts`, `client/src/main.tsx`, the `Language` type and `translations` in `client/lang.go`.
 
 ## Release
 

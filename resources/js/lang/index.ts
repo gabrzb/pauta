@@ -1,15 +1,14 @@
 import type * as en from './en';
 
-type Messages = { [Area in keyof typeof en]: (typeof en)[Area] };
+export type Messages = { [Area in keyof typeof en]: (typeof en)[Area] };
 
-const catalogs: Record<string, () => Promise<Messages>> = {
-    en: () => import('./en'),
-    pt: () => import('./pt'),
-    es: () => import('./es'),
-};
+declare global {
+    var messages: Messages;
+}
 
 export const LANGUAGES = { pt: 'Português', en: 'English', es: 'Español' };
 
 export const locale = document.documentElement.lang || 'en';
 
-export const t = await (catalogs[locale.slice(0, 2)] ?? catalogs.en)();
+// Set by <language>/load.ts, a script before this one: with a top-level await here, older WebKits show a blank page.
+export const t = globalThis.messages;
