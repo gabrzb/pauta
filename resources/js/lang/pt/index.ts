@@ -2,6 +2,7 @@ export { default as auth } from './auth';
 export { default as channels } from './channels';
 export { default as chat } from './chat';
 export { default as common } from './common';
+export { default as connect } from './connect';
 export { default as files } from './files';
 export { default as groups } from './groups';
 export { default as people } from './people';

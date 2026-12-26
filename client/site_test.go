@@ -62,7 +62,7 @@ func TestConnectKeepsOnlyAPautaServer(t *testing.T) {
 func TestOnlyTheServersOwnPagesStayInTheWindow(t *testing.T) {
 	const base = "https://chat.empresa.com.br"
 	for raw, want := range map[string]place{
-		base + "/w/atlas/c/2?from=1#m-1":           page,
+		base + "/w/atlas/c/2?from=1#m-1":            page,
 		base:                                        page,
 		base + "/w/atlas/files/7":                   file,
 		base + "/superadmin/history/export":         page,
@@ -176,5 +176,19 @@ func TestConnectFollowsTheServerToItsRealAddress(t *testing.T) {
 
 	if err := s.Connect(context.Background(), old.URL); err != nil || s.Status().Address != real.URL {
 		t.Errorf("Connect = %v, kept %q", err, s.Status().Address)
+	}
+}
+
+func TestWarningsAreInThePagesLanguage(t *testing.T) {
+	const text = "Couldn't read the file."
+	for tag, want := range map[string]string{"pt-BR": "Não foi possível ler o arquivo.", "es": "No se pudo leer el archivo.", "en": text, "": text} {
+		if got := translate(tag, text); got != want {
+			t.Errorf("translate(%q) = %q, want %q", tag, got, want)
+		}
+	}
+	for text := range translations["pt"] {
+		if translations["es"][text] == "" {
+			t.Errorf("%q has no Spanish", text)
+		}
 	}
 }

@@ -1,0 +1,15 @@
+export default {
+    failed: "Can't reach the server",
+    failedHelp: 'Check your connection and try again.',
+    title: "Connect to your company's server",
+    help: "It's the same address you open in the browser to use Pauta.",
+    address: 'Server address',
+    example: 'chat.company.com',
+    connect: 'Connect',
+    again: 'Try again',
+    error: 'Something went wrong. Try again.',
+    unreachable: "Couldn't reach the server. Check the address and your connection.",
+    notPauta: 'There is no Pauta server at this address.',
+    invalid: "Enter the server's address, like chat.company.com.",
+    https: 'The address must start with https://.',
+};

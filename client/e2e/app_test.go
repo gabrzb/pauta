@@ -219,9 +219,10 @@ func (a *app) until(what, script string, args ...any) {
 	a.t.Fatalf("%s: gave up (%s)\n%s", what, last, page)
 }
 
-func (a *app) sees(text string) {
+// The connection page is in the device's language, so each language's text is given.
+func (a *app) sees(texts ...string) {
 	a.t.Helper()
-	a.until("waiting for "+text, `document.body.innerText.includes(%s)`, text)
+	a.until("waiting for "+texts[0], `%s.some((text) => document.body.innerText.includes(text))`, texts)
 }
 
 func (a *app) at(path string) {
@@ -240,16 +241,16 @@ func (a *app) fill(selector, value string) {
 })()`, selector, value)
 }
 
-func (a *app) press(label string) {
+func (a *app) press(labels ...string) {
 	a.t.Helper()
-	a.until("pressing "+label, `(() => {
-	const label = %s;
+	a.until("pressing "+labels[0], `(() => {
+	const labels = %s;
 	const el = [...document.querySelectorAll('button, a')].find(
-		(b) => !b.disabled && (b.getAttribute('aria-label') ?? b.textContent.trim()) === label,
+		(b) => !b.disabled && labels.includes(b.getAttribute('aria-label') ?? b.textContent.trim()),
 	);
 	el?.click();
 	return !!el;
-})()`, label)
+})()`, labels)
 }
 
 func (a *app) screenshot() {

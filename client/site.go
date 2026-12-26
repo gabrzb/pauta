@@ -91,21 +91,21 @@ func check(ctx context.Context, base string) (string, error) {
 	if err != nil {
 		log.Println("connecting:", err)
 
-		return "", errors.New("Não foi possível falar com o servidor. Confira o endereço e sua conexão.")
+		return "", errors.New("unreachable")
 	}
 	defer res.Body.Close()
 	var info struct {
 		Product string `json:"product"`
 	}
 	if err := json.NewDecoder(io.LimitReader(res.Body, 1<<20)).Decode(&info); err != nil || info.Product != "pauta" {
-		return "", errors.New("Não há um servidor do Pauta neste endereço.")
+		return "", errors.New("not_pauta")
 	}
 
 	return normalize(res.Request.URL.String())
 }
 
 func normalize(address string) (string, error) {
-	invalid := errors.New("Digite o endereço do servidor, como chat.empresa.com.br.")
+	invalid := errors.New("invalid")
 	address = strings.TrimSpace(address)
 	if address == "" {
 		return "", invalid
@@ -119,7 +119,7 @@ func normalize(address string) (string, error) {
 	}
 	local := u.Hostname() == "localhost" || u.Hostname() == "127.0.0.1"
 	if u.Scheme != "https" && (u.Scheme != "http" || !local) {
-		return "", errors.New("O endereço precisa começar com https://.")
+		return "", errors.New("https")
 	}
 	host, err := idna.Lookup.ToASCII(u.Hostname())
 	if err != nil {
@@ -159,7 +159,7 @@ func locate(base, raw string) place {
 }
 
 func signedLink(ctx context.Context, link string, login []*http.Cookie) (string, error) {
-	failed := errors.New("Não foi possível abrir o arquivo. Tente de novo.")
+	failed := errors.New("Couldn't open the file. Try again.")
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, link, nil)
@@ -188,7 +188,7 @@ func signedLink(ctx context.Context, link string, login []*http.Cookie) (string,
 }
 
 func download(ctx context.Context, dir, signed string) (string, error) {
-	failed := errors.New("Não foi possível baixar o arquivo. Tente de novo.")
+	failed := errors.New("Couldn't download the file. Try again.")
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, signed, nil)
 	if err != nil {
 		return "", failed
@@ -248,19 +248,19 @@ func dropScript(paths []string, x, y int) (string, error) {
 		if err != nil {
 			log.Println("reading a dropped file:", err)
 
-			return "", errors.New("Não foi possível ler o arquivo.")
+			return "", errors.New("Couldn't read the file.")
 		}
 		if !info.Mode().IsRegular() {
-			return "", errors.New("Não dá para anexar uma pasta. Arraste os arquivos dela.")
+			return "", errors.New("A folder can't be attached. Drag the files in it.")
 		}
 		if total += info.Size(); total > maxDrop {
-			return "", errors.New("Estes arquivos são grandes demais para arrastar. Use o botão de anexar.")
+			return "", errors.New("These files are too large to drag. Use the attach button.")
 		}
 		data, err := os.ReadFile(path)
 		if err != nil {
 			log.Println("reading a dropped file:", err)
 
-			return "", errors.New("Não foi possível ler o arquivo.")
+			return "", errors.New("Couldn't read the file.")
 		}
 		files = append(files, dropped{filepath.Base(path), mime.TypeByExtension(filepath.Ext(path)), data})
 	}
