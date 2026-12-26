@@ -3,6 +3,7 @@ import { Link } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import { ROLE_LABELS } from '@/lib/workspace';
 import type { Role } from '@/types';
+import { t } from '@/lang';
 
 export interface GroupChannel {
     id: string;
@@ -37,10 +38,10 @@ export interface Person {
 export const PROFILES: { value: Role; desc: string }[] = [
     {
         value: 'messages_only',
-        desc: 'Envia e responde mensagens nos canais do grupo e em DMs. Não cria canais, não entra em outros canais e não vê a administração.',
+        desc: t.groups.profileHelp.messages_only,
     },
-    { value: 'member', desc: 'Cria canais, convida pessoas, fixa mensagens e explora todos os canais públicos.' },
-    { value: 'admin', desc: 'Tudo do Membro, mais gerenciar pessoas, grupos e permissões.' },
+    { value: 'member', desc: t.groups.profileHelp.member },
+    { value: 'admin', desc: t.groups.profileHelp.admin },
 ];
 
 const PROFILE_ICON: Record<Role, typeof UserIcon> = {
@@ -80,9 +81,9 @@ export function GroupIcon({ g, size = 32 }: { g: Group; size?: number }) {
 
 export function Trail({ ws, children }: { ws: string; children: ReactNode }) {
     return (
-        <nav aria-label="Trilha" className="flex items-center gap-1.5 text-sm">
+        <nav aria-label={t.groups.trail} className="flex items-center gap-1.5 text-sm">
             <Link href={`/w/${ws}/admin/groups`} className="text-primary hover:underline">
-                Grupos
+                {t.common.groups}
             </Link>
             <ChevronRight className="size-3 text-muted-foreground" />
             <span className="text-muted-foreground">{children}</span>
