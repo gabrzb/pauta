@@ -1,10 +1,11 @@
 {{template "mails.base" .}}
 
 {{define "content"}}
-<h1>Seu código de acesso</h1>
-<p>Você foi adicionado a {{.Workspace}}. Para entrar, abra <a href="{{.Link}}">{{.Link}}</a> e digite o código abaixo. No primeiro acesso você cria a sua senha; depois, é só entrar com este e-mail e ela.</p>
+<h1>{{.T "Your access code"}}</h1>
+<p>{{.T "You were added to %s. To log in, open the link and enter the code below. On your first access you create your password; after that, just log in with this e-mail and the password." .Workspace}}</p>
+<p><a href="{{.Link}}">{{.Link}}</a></p>
 {{template "mail::panel" (render "code" .)}}
-<p>O código vale por {{.Days}} {{if eq .Days 1}}dia{{else}}dias{{end}} e só funciona uma vez. Se não esperava este e-mail, ignore-o.</p>
+<p>{{if eq .Days 1}}{{.T "The code works for 1 day and only once. If you didn't expect this e-mail, ignore it."}}{{else}}{{.T "The code works for %d days and only once. If you didn't expect this e-mail, ignore it." .Days}}{{end}}</p>
 {{end}}
 
 {{define "code"}}<strong style="font-size:28px;letter-spacing:6px">{{.Code}}</strong>{{end}}

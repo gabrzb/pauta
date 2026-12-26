@@ -53,7 +53,13 @@ func inviteByEmail(ctx context.Context, ws *models.Workspace, inviter *models.Us
 	if err != nil {
 		return err
 	}
-	brand, err := platform.Brand(ctx)
+	var invitee *models.User
+	if user, err := model.Query[models.User]().WhereEq("email", email).First(ctx); err == nil {
+		invitee = &user
+	} else if !db.IsNotFound(err) {
+		return err
+	}
+	brand, err := platform.Brand(ctx, invitee)
 	if err != nil {
 		return err
 	}
@@ -69,7 +75,7 @@ func CreateLink(ctx context.Context, ws *models.Workspace, inviterID int64) erro
 	return err
 }
 
-var ErrSuperadmin = errors.New("Esta conta é de superadmin e não participa de workspaces.")
+var ErrSuperadmin = errors.New("This is a superadmin account and can't join workspaces.")
 
 func InviteAdmin(ctx context.Context, ws *models.Workspace, inviter *models.User, email string) error {
 	if ws.SuspendedAt != nil {

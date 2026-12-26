@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/hash"
 	"go.laravel.com/model"
 
+	"app/lang"
 	"app/models"
 	"app/services"
 	"app/services/access"
@@ -31,7 +32,7 @@ const (
 )
 
 var (
-	ErrEmailTaken = errors.New("Já existe uma conta com este e-mail. Use outro.")
+	ErrEmailTaken = errors.New("There is already an account with this e-mail. Use another one.")
 	ErrStarted    = errors.New("setup: the superadmin already exists")
 	ErrUnfinished = errors.New("setup: a required step is missing")
 )
@@ -84,7 +85,8 @@ func CreateSuperadmin(ctx context.Context, name, email, password string) (*model
 
 	return db.TransactionValue(ctx, func(ctx context.Context) (*models.User, error) {
 		// The lock makes two submits take turns, so only one account comes out.
-		if _, err := model.Query[models.Settings]().LockForUpdate().First(ctx); err != nil {
+		settings, err := model.Query[models.Settings]().LockForUpdate().First(ctx)
+		if err != nil {
 			return nil, err
 		}
 		existing, err := Superadmin(ctx)
@@ -95,6 +97,10 @@ func CreateSuperadmin(ctx context.Context, name, email, password string) (*model
 			return nil, ErrStarted
 		}
 		if err := free(ctx, email); err != nil {
+			return nil, err
+		}
+		// What they install in becomes the platform's language, which they then follow like everyone.
+		if err := model.Update(ctx, &settings, db.Values{"language": lang.Of(ctx)}); err != nil {
 			return nil, err
 		}
 		user := models.User{Name: name, Email: email, Password: &hashed, Superadmin: true}

@@ -89,7 +89,7 @@ func SendCode(ctx context.Context, user *models.User, purpose Purpose, deviceID 
 			return err
 		}
 
-		brand, err := platform.Brand(ctx)
+		brand, err := platform.Brand(ctx, user)
 		if err != nil {
 			return err
 		}

@@ -20,7 +20,7 @@ const testTimeout = 15 * time.Second
 
 // ErrPasswordNeeded asks for the password again when the server or the user
 // changed: the saved one belongs to the old ones and isn't sent elsewhere.
-var ErrPasswordNeeded = errors.New("Digite a senha de novo: o servidor ou o usuário mudou.")
+var ErrPasswordNeeded = errors.New("Enter the password again: the server or the user changed.")
 
 type MailRefused struct{ Err error }
 
@@ -106,7 +106,7 @@ func SaveMailServer(ctx context.Context, user *models.User, server MailServer) e
 }
 
 func test(ctx context.Context, user *models.User, server MailServer) error {
-	brand, err := Brand(ctx)
+	brand, err := Brand(ctx, user)
 	if err != nil {
 		return err
 	}

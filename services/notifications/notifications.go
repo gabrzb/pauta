@@ -86,13 +86,13 @@ func digest(ctx context.Context, now time.Time, list []pending) error {
 		return nil
 	}
 
-	brand, err := platform.Brand(ctx)
+	brand, err := platform.Brand(ctx, &user)
 	if err != nil {
 		return err
 	}
 	m := mails.Digest{Brand: brand, Total: len(list), More: max(len(list)-digestLimit, 0)}
 	for _, p := range list[:min(len(list), digestLimit)] {
-		where := "uma conversa direta"
+		where := brand.T("a direct conversation")
 		if p.Kind == models.KindChannel && p.Channel != nil {
 			where = "#" + *p.Channel
 		}

@@ -1,10 +1,20 @@
 package mails
 
-import "go.laravel.com/mail"
+import (
+	"go.laravel.com/mail"
+
+	"app/lang"
+)
 
 type Brand struct {
-	Name string
-	Logo string
+	Name     string
+	Logo     string
+	Language string
+}
+
+// T puts text in the language of whoever gets the e-mail.
+func (b Brand) T(text string, args ...any) string {
+	return lang.In(b.Language, text, args...)
 }
 
 type Test struct {
@@ -13,5 +23,5 @@ type Test struct {
 }
 
 func (m Test) Build() mail.Message {
-	return mail.Message{To: []mail.Address{m.To}, From: m.From, Subject: "Teste de envio de e-mail", View: "mails.test", Data: m}
+	return mail.Message{To: []mail.Address{m.To}, From: m.From, Subject: m.T("E-mail test"), View: "mails.test", Data: m}
 }

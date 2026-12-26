@@ -1,8 +1,6 @@
 package mails
 
 import (
-	"fmt"
-
 	"go.laravel.com/mail"
 )
 
@@ -15,7 +13,7 @@ type Invite struct {
 }
 
 func (m Invite) Build() mail.Message {
-	return mail.Message{Subject: m.Inviter + " convidou você para " + m.Workspace, View: "mails.invite", Data: m}
+	return mail.Message{Subject: m.T("%s invited you to %s", m.Inviter, m.Workspace), View: "mails.invite", Data: m}
 }
 
 type AccessCode struct {
@@ -27,7 +25,7 @@ type AccessCode struct {
 }
 
 func (m AccessCode) Build() mail.Message {
-	return mail.Message{Subject: "Seu código de acesso a " + m.Workspace, View: "mails.access-code", Data: m}
+	return mail.Message{Subject: m.T("Your access code for %s", m.Workspace), View: "mails.access-code", Data: m}
 }
 
 type Digest struct {
@@ -44,9 +42,9 @@ type Mention struct {
 }
 
 func (m Digest) Build() mail.Message {
-	subject := "Você tem 1 menção não lida"
+	subject := m.T("You have 1 unread mention")
 	if m.Total > 1 {
-		subject = fmt.Sprintf("Você tem %d menções não lidas", m.Total)
+		subject = m.T("You have %d unread mentions", m.Total)
 	}
 
 	return mail.Message{Subject: subject, View: "mails.digest", Data: m}

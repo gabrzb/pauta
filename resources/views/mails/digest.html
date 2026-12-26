@@ -1,10 +1,11 @@
 {{template "mails.base" .}}
 
 {{define "content"}}
-<h1>Menções não lidas</h1>
+<h1>{{.T "Unread mentions"}}</h1>
+{{$mail := .}}
 {{range .Mentions}}
-<p><strong>{{.Author}}</strong> em {{.Where}}:<br>{{.Body}}<br><a href="{{.Link}}">Abrir conversa</a></p>
+<p><strong>{{.Author}}</strong> {{$mail.T "in %s:" .Where}}<br>{{.Body}}<br><a href="{{.Link}}">{{$mail.T "Open conversation"}}</a></p>
 {{end}}
-{{if .More}}<p>E mais {{.More}}.</p>{{end}}
-<p>Para não receber este resumo, desligue "Resumo por e-mail" em Preferências.</p>
+{{if .More}}<p>{{.T "And %d more." .More}}</p>{{end}}
+<p>{{.T "To stop receiving this summary, turn off \"E-mail summary\" in Preferences."}}</p>
 {{end}}

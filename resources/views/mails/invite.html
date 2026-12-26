@@ -1,8 +1,8 @@
 {{template "mails.base" .}}
 
 {{define "content"}}
-<h1>{{.Inviter}} te convidou</h1>
-<p>Entre no workspace {{.Workspace}} para conversar com a equipe.</p>
-{{template "mail::button" (dict "Label" "Aceitar convite" "URL" (url (printf "/invite/%s" .Code)))}}
-<p>O convite vale por {{.Days}} {{if eq .Days 1}}dia{{else}}dias{{end}}. Se você não esperava este e-mail, ignore.</p>
+<h1>{{.T "%s invited you" .Inviter}}</h1>
+<p>{{.T "Join the workspace %s to talk with the team." .Workspace}}</p>
+{{template "mail::button" (dict "Label" (.T "Accept invite") "URL" (url (printf "/invite/%s" .Code)))}}
+<p>{{if eq .Days 1}}{{.T "The invite works for 1 day. If you didn't expect this e-mail, ignore it."}}{{else}}{{.T "The invite works for %d days. If you didn't expect this e-mail, ignore it." .Days}}{{end}}</p>
 {{end}}

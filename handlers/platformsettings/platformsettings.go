@@ -6,12 +6,14 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/lang"
 	"app/models"
 	"app/services/platform"
 )
 
 type Form struct {
 	Name       string `json:"name"`
+	Language   string `json:"language"`
 	InviteOnly bool   `json:"invite_only"`
 	MaxFileMB  int    `json:"max_file_mb"`
 	InviteDays int    `json:"invite_days"`
@@ -20,10 +22,11 @@ type Form struct {
 }
 
 func (f *Form) Rules() validation.Rules {
-	const size, days, space = "Use um número de 1 a 100.", "Use um número de 1 a 30.", "Use um número a partir de 1, ou deixe vazio."
+	const size, days, space = "Use a number from 1 to 100.", "Use a number from 1 to 30.", "Use a number from 1 up, or leave it empty."
 
 	return validation.For(f,
-		rule.Field(&f.Name, rule.Required.Message("Dê um nome à plataforma."), rule.Max(40).Message("Use até 40 caracteres.")),
+		rule.Field(&f.Name, rule.Required.Message("Give the platform a name."), rule.Max(40).Message("Use up to 40 characters.")),
+		rule.Field(&f.Language, rule.Required, rule.In(lang.All...)),
 		rule.Field(&f.MaxFileMB, rule.Required.Message(size), rule.Between(1, 100).Message(size)),
 		rule.Field(&f.InviteDays, rule.Required.Message(days), rule.Between(1, 30).Message(days)),
 		rule.Field(&f.CodeDays, rule.Required.Message(days), rule.Between(1, 30).Message(days)),
@@ -49,7 +52,7 @@ func Update(r *web.Request) *web.Response {
 	if err := platform.SaveGeneral(r, models.CurrentUser(r), platform.General(form)); err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "success", "Alterações salvas")
+	inertia.Flash(r, "success", lang.T(r, "Changes saved"))
 
 	return web.Back()
 }

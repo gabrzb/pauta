@@ -13,12 +13,13 @@ import (
 	"go.laravel.com/mail"
 	"go.laravel.com/model"
 
+	"app/lang"
 	"app/mails"
 	"app/models"
 	"app/services/platform"
 )
 
-var ErrSignUpClosed = errors.New("O cadastro é só para quem tem convite. Abra o link do convite que você recebeu.")
+var ErrSignUpClosed = errors.New("Only people with an invite can sign up. Open the invite link you received.")
 
 func Register(ctx context.Context, name, email, password string) (*models.User, error) {
 	hashed, err := hash.Make(ctx, password)
@@ -29,7 +30,7 @@ func Register(ctx context.Context, name, email, password string) (*models.User, 
 	return db.TransactionValue(ctx, func(ctx context.Context) (*models.User, error) {
 		existing, err := model.Query[models.User]().WhereEq("email", email).First(ctx)
 		if err == nil {
-			brand, err := platform.Brand(ctx)
+			brand, err := platform.Brand(ctx, &existing)
 			if err != nil {
 				return nil, err
 			}
@@ -40,7 +41,7 @@ func Register(ctx context.Context, name, email, password string) (*models.User, 
 			return nil, err
 		}
 
-		user := models.User{Name: name, Email: email, Password: &hashed}
+		user := models.User{Name: name, Email: email, Password: &hashed, Language: lang.Own(ctx)}
 		if err := model.Create(ctx, &user); err != nil {
 			return nil, err
 		}
@@ -84,6 +85,7 @@ func UserFromProfile(ctx context.Context, profile *social.Profile, mayCreate boo
 			EmailVerifiedAt: &now,
 			Provider:        &profile.Provider,
 			ProviderID:      &profile.ID,
+			Language:        lang.Own(ctx),
 		}
 
 		return &user, model.Create(ctx, &user)
