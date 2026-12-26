@@ -102,6 +102,7 @@ In **Geral** (general):
 | Setting | Default | Range |
 | --- | --- | --- |
 | Platform name and logo | Pauta | Logo in PNG or JPG, up to 2 MB |
+| Idioma (language) | Portuguese | Portuguese, English or Spanish, for whoever [hasn't picked another](user-guide.md#language) |
 | Só por convite (invite only) | off | When on, only people with an invite sign up |
 | Size per file | 25 MB | 1 to 100 MB |
 | Space per workspace | no limit | from 1 GB |

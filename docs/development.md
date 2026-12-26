@@ -85,9 +85,26 @@ A new action on a resource usually touches:
 
 For a table change, run `laravel make:migration` and write a new migration. Never edit one that has shipped.
 
-Interface text is in Brazilian Portuguese; code, documentation, commits and branches are in English.
+Interface text is [in three languages](#translate); code, documentation, commits and branches are in English.
 
 The apps have their own end-to-end test, on the five platforms: see [Desktop and phone apps](apps.md#test).
+
+## Translate
+
+Everything Pauta says is in Portuguese, English and Spanish. A person sees the language they picked (`users.language`, or a cookie before the login), or else the platform's (`settings.language`).
+
+On the pages, the texts are in `resources/js/lang/<language>/<area>.ts` and used as `t.<area>.<key>`. The English files set the keys: a text missing in another language fails `npm run types:check`. Only the active language is loaded, so changing it reloads the page.
+
+On the server, write the text in English and add its translations to `lang/pt/<area>.json` and `lang/es/<area>.json`, with the English text as the key:
+
+- `lang.T(r, "Message sent")` for what the person sees now: flash messages, denials, exports.
+- `lang.In(lang.General(ctx), "general")` for what is stored and seen by everyone, like a channel's name.
+- `{{.T "Accept invite"}}` in an e-mail, which goes in its recipient's language.
+- Validation messages need only the translation, because `security.TranslateErrors` handles them. Laravel's own messages become "Check this field.", so give each rule a message.
+
+The apps' few warnings are in `client/lang.go`.
+
+To add a language, copy the folder of another one in both places, and add it to `lang.All`, `resources/js/lang/index.ts`, the `Language` type and `translations` in `client/lang.go`.
 
 ## Release
 

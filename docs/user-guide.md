@@ -45,7 +45,7 @@ A message holds up to 4,000 characters.
 
 - `@Person's Name` notifies one person.
 - `@group-handle` notifies everyone in the group.
-- `@canal` notifies everyone in the channel, if your profile allows it.
+- `@canal` (or `@channel`) notifies everyone in the channel, if your profile allows it.
 
 Only people in the conversation are notified. Mentioning someone outside doesn't add them.
 
@@ -81,6 +81,12 @@ In **Preferências > Notificações** (preferences, notifications) you choose:
 - **Não perturbe** (do not disturb): the hours of each day without notifications or summary e-mails. It starts as 20:00 to 08:00.
 
 The browser needs permission to show notifications, and they only arrive while Pauta is open, even if in another tab. To quiet a single channel, turn on **Silenciar canal** in its settings.
+
+## Language
+
+Pauta speaks Portuguese, English and Spanish. You start in the platform's language, which the superadmin picks in **Geral**. To use another one, open **Preferências** and choose it in **Idioma**: it changes only for you, on every device, and your e-mails follow it. **Padrão da plataforma** goes back to the platform's.
+
+Before logging in, the login page has the same choice. Messages, channel names and everything else people write stay as they were written.
 
 ## Account security
 

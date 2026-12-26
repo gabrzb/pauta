@@ -6,6 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- Pauta in Portuguese, English and Spanish: the pages, the messages, the e-mails, the exports and the apps. The superadmin picks the platform's language in **Geral**, and each person can pick another one in **Preferências**, only for themselves. Until somebody changes it, everything stays in Portuguese.
+- `@channel` works like `@canal`.
+
 ### Changed
 
 - Access codes now have 8 characters after `AT-`. Updating the server cancels the codes nobody used yet: send those people a new one in **Funcionários**.
