@@ -1,8 +1,8 @@
 package sessions
 
 import (
+	"context"
 	"errors"
-	"fmt"
 	"math"
 	"time"
 
@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/lang"
 	"app/models"
 	"app/security"
 	"app/services/identity"
@@ -27,11 +28,11 @@ type Login struct {
 }
 
 func (f *Login) Rules() validation.Rules {
-	short := "A senha tem pelo menos 8 caracteres."
+	short := "The password has at least 8 characters."
 	return validation.For(f,
 		rule.Field(&f.Email,
-			rule.Required.Message("Digite um e-mail válido, como nome@empresa.com.br."),
-			rule.Email.Message("Digite um e-mail válido, como nome@empresa.com.br.")),
+			rule.Required.Message("Enter a valid e-mail, like name@company.com."),
+			rule.Email.Message("Enter a valid e-mail, like name@company.com.")),
 		rule.Field(&f.Password, rule.Required.Message(short), rule.Min(8).Message(short), hash.Password),
 	)
 }
@@ -61,7 +62,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if wait > 0 {
-		return web.Invalid("password", lockedMessage(wait))
+		return web.Invalid("password", lockedMessage(r, wait))
 	}
 
 	user, err := auth.Validate[models.User](r, form.Email, form.Password)
@@ -73,10 +74,10 @@ func Store(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 		if left == 0 {
-			return web.Invalid("password", lockedMessage(identity.LoginLockout))
+			return web.Invalid("password", lockedMessage(r, identity.LoginLockout))
 		}
 
-		return web.Invalid("password", fmt.Sprintf("Senha incorreta. Restam %d tentativas antes do bloqueio por 15 min.", left))
+		return web.Invalid("password", lang.T(r, "Wrong password. %d tries left before a 15 min lock.", left))
 	}
 	if err := throttle.Succeeded(r); err != nil {
 		return web.Fail(err)
@@ -104,6 +105,6 @@ func Destroy(r *web.Request) *web.Response {
 	return web.RedirectRoute("login")
 }
 
-func lockedMessage(wait time.Duration) string {
-	return fmt.Sprintf("Muitas tentativas. Tente de novo em %d min.", int(math.Ceil(wait.Minutes())))
+func lockedMessage(ctx context.Context, wait time.Duration) string {
+	return lang.T(ctx, "Too many tries. Try again in %d min.", int(math.Ceil(wait.Minutes())))
 }

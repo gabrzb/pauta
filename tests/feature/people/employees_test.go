@@ -15,6 +15,7 @@ import (
 
 	"app/database/factories"
 	"app/handlers/codelogins"
+	"app/lang"
 	"app/mails"
 	"app/models"
 	"app/services/people"
@@ -200,7 +201,7 @@ func TestTheFirstAccessSetsAPasswordAndThenTheEmployeeLogsInWithIt(t *testing.T)
 	phone.From("/w/atlas").Post("/logout", nil)
 	phone.WithoutRedirects().Post("/login", url.Values{"email": {"roberto@gmail.com"}, "password": {"senha-forte-1"}}).AssertRedirect("/w/atlas")
 	d.client.NewBrowser().From("/login/code").PostJSON("/login/code", map[string]string{"code": code}).
-		AssertInvalidMessage("code", codelogins.InvalidMessage).AssertGuest()
+		AssertInvalidMessage("code", lang.In(lang.Portuguese, codelogins.InvalidMessage)).AssertGuest()
 }
 
 func TestThePasswordStepNeedsACodeSpentInThisSession(t *testing.T) {
@@ -235,7 +236,7 @@ func TestACodeExpiresAfterSevenDays(t *testing.T) {
 	d.client.Travel(7*24*time.Hour + time.Minute)
 
 	d.client.NewBrowser().From("/login/code").PostJSON("/login/code", map[string]string{"code": code}).
-		AssertInvalidMessage("code", codelogins.ExpiredMessage).AssertGuest()
+		AssertInvalidMessage("code", lang.In(lang.Portuguese, codelogins.ExpiredMessage)).AssertGuest()
 	d.client.ActingAs(&d.owner).Get("/w/atlas/admin/employees").AssertProp("employees.0.access_state", "expired")
 }
 
@@ -250,7 +251,7 @@ func TestANewCodeReplacesTheOldOne(t *testing.T) {
 	fresh := sent[len(sent)-1].Mailable.Code
 
 	d.client.NewBrowser().From("/login/code").PostJSON("/login/code", map[string]string{"code": old}).
-		AssertInvalidMessage("code", codelogins.InvalidMessage)
+		AssertInvalidMessage("code", lang.In(lang.Portuguese, codelogins.InvalidMessage))
 	firstAccess(t, d.client, fresh)
 }
 
@@ -312,7 +313,7 @@ func TestPromotingAnEmployeeTakesThemOffTheList(t *testing.T) {
 func TestTheCodeLoginPageTakesTheCode(t *testing.T) {
 	client := tests.New(t)
 	client.Get("/login/code").AssertOK()
-	client.From("/login/code").Post("/login/code", url.Values{"code": {"AT-ZZZZZZZZ"}}).AssertInvalidMessage("code", codelogins.InvalidMessage)
+	client.From("/login/code").Post("/login/code", url.Values{"code": {"AT-ZZZZZZZZ"}}).AssertInvalidMessage("code", lang.In(lang.Portuguese, codelogins.InvalidMessage))
 }
 
 func itoa(id int64) string { return strconv.FormatInt(id, 10) }

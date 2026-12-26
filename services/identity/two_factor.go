@@ -32,7 +32,7 @@ const (
 	ByKey           Method = "key"
 )
 
-var ErrLastMethod = errors.New("Mantenha pelo menos um tipo de confirmação ativo.")
+var ErrLastMethod = errors.New("Keep at least one confirmation method on.")
 
 const totpPeriod = 30
 

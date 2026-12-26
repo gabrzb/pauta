@@ -7,6 +7,7 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
+	"app/lang"
 	"app/security"
 	"app/services/identity"
 	"app/services/workspaces"
@@ -38,7 +39,7 @@ func Callback(r *web.Request) *web.Response {
 	}
 	user, err := identity.UserFromProfile(r, profile, mayCreate)
 	if errors.Is(err, identity.ErrSignUpClosed) {
-		inertia.Flash(r, "error", err.Error())
+		inertia.Flash(r, "error", lang.T(r, err.Error()))
 
 		return web.RedirectRoute("login")
 	}
@@ -46,7 +47,7 @@ func Callback(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if user == nil {
-		inertia.Flash(r, "error", "Não conseguimos confirmar seu e-mail com o Google. Entre com e-mail e senha.")
+		inertia.Flash(r, "error", lang.T(r, "We couldn't confirm your e-mail with Google. Log in with your e-mail and password."))
 
 		return web.RedirectRoute("login")
 	}

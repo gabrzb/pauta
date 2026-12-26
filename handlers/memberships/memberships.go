@@ -17,7 +17,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Redirect("/invite/" + url.PathEscape(r.PathValue("code")))
 	}
 	if elsewhere, ok := errors.AsType[*access.AdministersElsewhere](err); ok {
-		return web.Invalid("invite", elsewhere.Error())
+		return web.Invalid("invite", elsewhere.Text(r))
 	}
 	if err != nil {
 		return web.Fail(err)

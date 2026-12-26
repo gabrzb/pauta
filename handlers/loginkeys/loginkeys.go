@@ -6,6 +6,7 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
+	"app/lang"
 	"app/models"
 	"app/security"
 	"app/services/identity"
@@ -20,7 +21,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	inertia.Flash(r, "key", key)
-	inertia.Flash(r, "success", "Chave gerada")
+	inertia.Flash(r, "success", lang.T(r, "Key created"))
 
 	return web.Back()
 }
@@ -36,7 +37,7 @@ func Destroy(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "success", "Chave removida")
+	inertia.Flash(r, "success", lang.T(r, "Key removed"))
 
 	return web.Back()
 }

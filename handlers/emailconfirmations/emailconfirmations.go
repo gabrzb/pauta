@@ -6,6 +6,7 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
+	"app/lang"
 	"app/models"
 	"app/security"
 	"app/services/identity"
@@ -23,9 +24,9 @@ func Update(r *web.Request) *web.Response {
 	if err := security.ConfirmPassword(r); err != nil {
 		return web.Fail(err)
 	}
-	user, message := models.CurrentUser(r), "Código por e-mail desativado"
+	user, message := models.CurrentUser(r), "Codes by e-mail turned off"
 	if form.Enabled {
-		message = "Código por e-mail ativado"
+		message = "Codes by e-mail turned on"
 		err = identity.TurnOnEmail(r, user.ID)
 	} else {
 		err = identity.TurnOff(r, user.ID, identity.ByEmail)
@@ -36,7 +37,7 @@ func Update(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "success", message)
+	inertia.Flash(r, "success", lang.T(r, message))
 
 	return web.Back()
 }

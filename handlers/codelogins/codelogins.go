@@ -9,15 +9,16 @@ import (
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
+	"app/lang"
 	"app/models"
 	"app/security"
 	"app/services/identity"
 )
 
 const (
-	ExpiredMessage = "Este código expirou. Peça um novo ao seu responsável."
-	InvalidMessage = "Código inválido. Confira com o seu responsável."
-	tooManyMessage = "Muitas tentativas. Tente de novo em :seconds s."
+	ExpiredMessage = "This code expired. Ask your manager for a new one."
+	InvalidMessage = "Invalid code. Check it with your manager."
+	tooManyMessage = "Too many tries. Try again in :seconds s."
 )
 
 type CodeLogin struct {
@@ -64,7 +65,7 @@ func Store(r *web.Request) *web.Response {
 func Attempt(r *web.Request) error {
 	err := identity.AttemptAccessCode(r, r.IP())
 	if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
-		return tooMany.On("code", tooManyMessage)
+		return tooMany.On("code", lang.T(r, tooManyMessage))
 	}
 
 	return err
