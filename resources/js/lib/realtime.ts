@@ -24,7 +24,7 @@ interface Outgoing {
 }
 
 /**
- * Messages on their way to the server: "fila" while offline, "erro" when the send failed.
+ * Messages on their way to the server: "queued" while offline, "failed" when the send failed.
  * The server dedupes by client_id, so sending one again never doubles it.
  */
 const outbox = store<Outgoing[]>([]);
@@ -33,7 +33,7 @@ const setStatus = (id: string, status: Message['status']) =>
 const drop = (id: string) => outbox.set(outbox.get().filter((o) => o.msg.id !== id));
 
 function deliver(o: Outgoing) {
-    if (!navigator.onLine) return setStatus(o.msg.id, 'fila');
+    if (!navigator.onLine) return setStatus(o.msg.id, 'queued');
     setStatus(o.msg.id, undefined);
     router.post(o.url, o.body as never, {
         preserveScroll: true,
@@ -42,10 +42,10 @@ function deliver(o: Outgoing) {
         // A full answer comes without these and would empty the picker or the inbox if one is open.
         except: ['findable', 'mentions'],
         onSuccess: () => drop(o.msg.id),
-        onError: () => setStatus(o.msg.id, 'erro'),
-        onHttpException: () => setStatus(o.msg.id, 'erro'),
+        onError: () => setStatus(o.msg.id, 'failed'),
+        onHttpException: () => setStatus(o.msg.id, 'failed'),
         onNetworkError: () => {
-            setStatus(o.msg.id, navigator.onLine ? 'erro' : 'fila');
+            setStatus(o.msg.id, navigator.onLine ? 'failed' : 'queued');
             return false;
         },
     });
@@ -65,7 +65,7 @@ export function resend(id: string) {
 addEventListener('online', () =>
     outbox
         .get()
-        .filter((o) => o.msg.status === 'fila')
+        .filter((o) => o.msg.status === 'queued')
         .forEach(deliver),
 );
 

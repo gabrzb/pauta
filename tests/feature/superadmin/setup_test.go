@@ -64,8 +64,8 @@ func TestTheSetupGoesFromNothingToAWorkingSuperadmin(t *testing.T) {
 	client.From("/setup").PutJSON("/superadmin/mail", map[string]any{"host": "127.0.0.1", "port": server, "username": "", "password": "", "from": "oi@conversa.app"}).
 		AssertOK().AssertProp("step", "confirm")
 	next(t, received)
-	client.Get("/setup?etapa=servidor").AssertProp("step", "mail")
-	client.Get("/setup?etapa=workspace").AssertProp("step", "confirm")
+	client.Get("/setup?step=server").AssertProp("step", "mail")
+	client.Get("/setup?step=workspace").AssertProp("step", "confirm")
 
 	emails := mailtest.New(client)
 	client.From("/setup").Post("/setup/code", url.Values{"email": {"rita@errado.app"}}).AssertOK()
@@ -78,8 +78,8 @@ func TestTheSetupGoesFromNothingToAWorkingSuperadmin(t *testing.T) {
 
 	client.WithoutRedirects().Put("/setup", nil).AssertRedirect("/setup")
 	client.Post("/setup/key", nil).AssertOK().AssertProp("step", "ready")
-	client.Get("/setup?etapa=aparencia").AssertProp("step", "aparencia")
-	client.Get("/setup?etapa=workspace").AssertProp("step", "workspace")
+	client.Get("/setup?step=appearance").AssertProp("step", "appearance")
+	client.Get("/setup?step=workspace").AssertProp("step", "workspace")
 	step("ready")
 
 	client.WithoutRedirects().Put("/setup", nil).AssertRedirect("/superadmin")

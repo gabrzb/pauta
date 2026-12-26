@@ -57,7 +57,7 @@ GitHub Actions runs this on every pull request to `develop` or `main` and before
 | macOS | Not signed: the first opening takes an extra step | An Apple developer account |
 | iOS | Tested, not released | An Apple developer account |
 
-The Android key is in the `ANDROID_KEYSTORE` (base64) and `ANDROID_KEYSTORE_PASSWORD` secrets. **Keep a copy outside GitHub.** Without this key, nobody who installed the app can update it.
+The Android key is in the `ANDROID_KEYSTORE` (base64) and `ANDROID_KEYSTORE_PASSWORD` secrets. Only the `sign` job reads them, and only on a tag: every other build, on GitHub or on your machine, is signed with a debug key and can't update an installed release. **Keep a copy outside GitHub.** Without this key, nobody who installed the app can update it.
 
 For the Play Store, upload this same key when Play App Signing asks for one, instead of letting Google create another. Otherwise the store can't update an app installed from the APK. The identifier `app.pauta.client` can't change after the first release either.
 

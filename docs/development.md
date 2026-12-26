@@ -66,6 +66,8 @@ npx playwright test e2e/chat.spec.ts          # one file
 
 They build the assets with their own Reverb key. If you serve the built assets, run `npm run build` afterwards.
 
+GitHub Actions runs all of these on every pull request to `develop` or `main` and before every release (`.github/workflows/server.yml`).
+
 Behavior goes in a feature test under `tests/feature/<domain>`. Use end-to-end tests for whole journeys and for what only a browser shows.
 
 ## Make a change
@@ -99,7 +101,7 @@ The server and the apps share one version.
 git tag v1.2.0 && git push origin v1.2.0
 ```
 
-The tag must match the version and have its section in the changelog, or the release stops there. Then the server's tests and the apps' tests run. If all pass, both images go to the GitHub Container Registry, for x86-64 and ARM64, and the apps go to a **draft** in this repository's [releases](https://github.com/gabrzb/pauta/releases). Read the draft and publish it.
+The tag must match the version and have its section in the changelog, or the release stops there. Then the server's tests, the browser tests and the apps' tests run. If all pass, both images go to the GitHub Container Registry, for x86-64 and ARM64, and the apps go to a **draft** in this repository's [releases](https://github.com/gabrzb/pauta/releases). Read the draft and publish it.
 
 A tag with a hyphen, such as `v1.2.0-rc.1`, rehearses everything and drafts no release. Its images are only installed by name: `./pauta update 1.2.0-rc.1`.
 

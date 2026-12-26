@@ -1,0 +1,70 @@
+# Tests the server and the site, and uses the site in a browser.
+name: Server
+
+on:
+    pull_request:
+        branches: [develop, main]
+    workflow_dispatch:
+    workflow_call:
+
+concurrency:
+    group: server-${{ github.ref }}
+    cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+    contents: read
+
+jobs:
+    test:
+        name: Tests
+        runs-on: ubuntu-latest
+        timeout-minutes: 30
+        steps:
+            - uses: actions/checkout@v7
+            - uses: actions/setup-go@v7
+              with:
+                  go-version-file: go.mod
+            - uses: actions/setup-node@v7
+              with:
+                  node-version: 24
+                  cache: npm
+            - run: npm ci
+            - run: npm run check
+            - run: npm run build
+            - run: docker compose up -d --wait postgres rustfs mailpit && docker compose up -d
+            - run: cp .env.example .env && go run . key:generate
+            - run: go vet ./... && go test ./...
+            - run: go vet . && go test .
+              working-directory: client
+            - name: Install, back up, restore and update a server
+              run: |
+                  docker build -f deploy/Dockerfile -t localhost/pauta:test . &
+                  docker build -t localhost/pauta-reverb:test deploy/reverb
+                  wait $!
+                  deploy/test.sh
+
+    e2e:
+        name: Browser
+        runs-on: ubuntu-latest
+        timeout-minutes: 30
+        steps:
+            - uses: actions/checkout@v7
+            - uses: actions/setup-go@v7
+              with:
+                  go-version-file: go.mod
+            - uses: actions/setup-node@v7
+              with:
+                  node-version: 24
+                  cache: npm
+            - run: npm ci
+            - run: npx playwright install --with-deps chromium
+            - run: docker compose up -d --wait postgres rustfs mailpit && docker compose up -d
+            - run: cp .env.example .env && go run . key:generate
+            - run: npm run test:e2e
+            - uses: actions/upload-artifact@v7
+              if: failure()
+              with:
+                  name: playwright
+                  if-no-files-found: ignore
+                  retention-days: 14
+                  path: test-results

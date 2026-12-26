@@ -11,21 +11,21 @@ import { RowsSkeleton } from '@/components/loading';
 import { formatSize } from '@/lib/uploads';
 
 interface Results {
-    mensagens: { id: string; convId: string; parentId: string | null; userId: string; text: string; ts: string }[];
-    arquivos: { id: string; name: string; size: number; convId: string }[];
-    canais: { id: string; name: string; members: number; archived: boolean }[];
-    pessoas: { id: string; name: string; title: string }[];
+    messages: { id: string; convId: string; parentId: string | null; userId: string; text: string; ts: string }[];
+    files: { id: string; name: string; size: number; convId: string }[];
+    channels: { id: string; name: string; members: number; archived: boolean }[];
+    people: { id: string; name: string; title: string }[];
 }
 
-const EMPTY: Results = { mensagens: [], arquivos: [], canais: [], pessoas: [] };
+const EMPTY: Results = { messages: [], files: [], channels: [], people: [] };
 
-const DATES = { qualquer: 'Qualquer data', hoje: 'Hoje', '7d': 'Últimos 7 dias', '30d': 'Últimos 30 dias' } as const;
+const DATES = { any: 'Qualquer data', today: 'Hoje', '7d': 'Últimos 7 dias', '30d': 'Últimos 30 dias' } as const;
 const TYPES = {
-    tudo: 'Tudo',
-    mensagens: 'Mensagens',
-    arquivos: 'Arquivos',
-    canais: 'Canais',
-    pessoas: 'Pessoas',
+    all: 'Tudo',
+    messages: 'Mensagens',
+    files: 'Arquivos',
+    channels: 'Canais',
+    people: 'Pessoas',
 } as const;
 
 function Filter<T extends string>({
@@ -69,12 +69,12 @@ export function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChan
     const s = useWorkspace();
     const ws = s.ws;
     const [q, setQ] = useState('');
-    const [who, setWho] = useState('todos');
-    const [where, setWhere] = useState('todos');
-    const [date, setDate] = useState<keyof typeof DATES>('qualquer');
-    const [type, setType] = useState<keyof typeof TYPES>('tudo');
-    const people = Object.fromEntries([['todos', 'Qualquer pessoa'], ...s.members.map((u) => [u.id, u.name])]);
-    const chans = Object.fromEntries([['todos', 'Qualquer lugar'], ...s.convs.map((c) => [c.id, convLabel(c)])]);
+    const [who, setWho] = useState('all');
+    const [where, setWhere] = useState('all');
+    const [date, setDate] = useState<keyof typeof DATES>('any');
+    const [type, setType] = useState<keyof typeof TYPES>('all');
+    const people = Object.fromEntries([['all', 'Qualquer pessoa'], ...s.members.map((u) => [u.id, u.name])]);
+    const chans = Object.fromEntries([['all', 'Qualquer lugar'], ...s.convs.map((c) => [c.id, convLabel(c)])]);
 
     const [r, setR] = useState<Results>(EMPTY);
     const [searching, setSearching] = useState(true);
@@ -83,10 +83,10 @@ export function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChan
         if (!open) return;
         setSearching(true);
         const params = new URLSearchParams({ q });
-        if (who !== 'todos') params.set('de', who);
-        if (where !== 'todos') params.set('em', where);
-        if (date !== 'qualquer') params.set('data', date);
-        if (type !== 'tudo') params.set('tipo', type);
+        if (who !== 'all') params.set('from', who);
+        if (where !== 'all') params.set('in', where);
+        if (date !== 'any') params.set('since', date);
+        if (type !== 'all') params.set('type', type);
         const ctl = new AbortController();
         const t = setTimeout(
             () =>
@@ -104,8 +104,8 @@ export function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChan
     }, [open, ws, q, who, where, date, type]);
 
     const go = (path: string) => (onOpenChange(false), router.visit(path));
-    const clear = () => (setWho('todos'), setWhere('todos'), setDate('qualquer'), setType('tudo'));
-    const any = who !== 'todos' || where !== 'todos' || date !== 'qualquer' || type !== 'tudo';
+    const clear = () => (setWho('all'), setWhere('all'), setDate('any'), setType('all'));
+    const any = who !== 'all' || where !== 'all' || date !== 'any' || type !== 'all';
     const Hi = ({ text }: { text: string }) => {
         const t = q.trim();
         if (!t) return <>{text}</>;
@@ -139,10 +139,10 @@ export function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChan
                         role="group"
                         aria-label="Filtros"
                     >
-                        <Filter label="De" value={who} options={people} onChange={setWho} def="todos" />
-                        <Filter label="Em" value={where} options={chans} onChange={setWhere} def="todos" />
-                        <Filter label="Data" value={date} options={DATES} onChange={setDate} def="qualquer" />
-                        <Filter label="Tipo" value={type} options={TYPES} onChange={setType} def="tudo" />
+                        <Filter label="De" value={who} options={people} onChange={setWho} def="all" />
+                        <Filter label="Em" value={where} options={chans} onChange={setWhere} def="all" />
+                        <Filter label="Data" value={date} options={DATES} onChange={setDate} def="any" />
+                        <Filter label="Tipo" value={type} options={TYPES} onChange={setType} def="all" />
                         {any && (
                             <button
                                 onClick={clear}
@@ -162,9 +162,9 @@ export function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChan
                                 </span>
                             </CommandEmpty>
                         )}
-                        {r.mensagens.length > 0 && (
-                            <CommandGroup heading={`Mensagens · ${r.mensagens.length}`}>
-                                {r.mensagens.map((m) => {
+                        {r.messages.length > 0 && (
+                            <CommandGroup heading={`Mensagens · ${r.messages.length}`}>
+                                {r.messages.map((m) => {
                                     const c = s.conv(m.convId);
                                     return (
                                         <CommandItem key={m.id} value={m.id} onSelect={() => go(messagePath(ws, m))}>
@@ -183,9 +183,9 @@ export function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChan
                                 })}
                             </CommandGroup>
                         )}
-                        {r.arquivos.length > 0 && (
-                            <CommandGroup heading={`Arquivos · ${r.arquivos.length}`}>
-                                {r.arquivos.map((a) => (
+                        {r.files.length > 0 && (
+                            <CommandGroup heading={`Arquivos · ${r.files.length}`}>
+                                {r.files.map((a) => (
                                     <CommandItem
                                         key={a.id}
                                         value={`f-${a.id}`}
@@ -200,9 +200,9 @@ export function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChan
                                 ))}
                             </CommandGroup>
                         )}
-                        {r.canais.length > 0 && (
+                        {r.channels.length > 0 && (
                             <CommandGroup heading="Canais">
-                                {r.canais.map((c) => (
+                                {r.channels.map((c) => (
                                     <CommandItem
                                         key={c.id}
                                         value={`c-${c.id}`}
@@ -220,9 +220,9 @@ export function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChan
                                 ))}
                             </CommandGroup>
                         )}
-                        {r.pessoas.length > 0 && (
+                        {r.people.length > 0 && (
                             <CommandGroup heading="Pessoas">
-                                {r.pessoas.map((u) => (
+                                {r.people.map((u) => (
                                     <CommandItem
                                         key={u.id}
                                         value={`u-${u.id}`}

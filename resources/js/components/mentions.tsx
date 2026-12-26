@@ -39,7 +39,7 @@ export function NoteRow({ n, onOpen }: { n: Note; onOpen?: () => void }) {
                     <Monogram ws={n.workspace} size={16} />
                     <span className="sr-only">{workspaces.find((w) => w.id === n.workspace)?.name}</span>
                     <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
-                        {n.kind === 'resposta' ? 'resposta em ' : n.parentId ? 'thread em ' : ''}
+                        {n.kind === 'reply' ? 'resposta em ' : n.parentId ? 'thread em ' : ''}
                         {place}
                     </span>
                     <time
@@ -124,7 +124,7 @@ export function MentionsInbox() {
                             )}
                         </ul>
                         <Link
-                            href={`/w/${ws}/activity?tipo=mencao`}
+                            href={`/w/${ws}/activity?type=mention`}
                             onClick={() => setOpen(false)}
                             className="border-t px-4 py-2.5 text-center text-[13px] font-semibold text-primary outline-none hover:bg-accent focus-visible:bg-accent"
                         >

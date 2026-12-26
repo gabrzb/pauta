@@ -14,7 +14,7 @@ import { cn } from '@/lib/utils';
 import type { Conversation, User, WorkspaceProps } from '@/types';
 
 type Match = { id: string; convId: string; parentId?: string; text: string; ts: string };
-type Filter = 'todas' | 'unread' | 'mentions';
+type Filter = 'all' | 'unread' | 'mentions';
 
 const sum = (list: Conversation[], key: 'unread' | 'mentions') => list.reduce((n, c) => n + (c[key] ?? 0), 0);
 
@@ -22,7 +22,7 @@ export function DmList() {
     const s = useWorkspace();
     const { dms = [] } = usePage<WorkspaceProps>().props;
     const onlineIds = useOnlineIds();
-    const [filter, setFilter] = useState<Filter>('todas');
+    const [filter, setFilter] = useState<Filter>('all');
     const [q, setQ] = useState('');
     const [found, setFound] = useState<{ q: string; list: Match[] }>({ q: '', list: [] });
     const term = q.trim().toLowerCase();
@@ -50,7 +50,7 @@ export function DmList() {
     const shown = (c: Conversation) =>
         term
             ? c.name.toLowerCase().includes(term) || !!match(c.id)
-            : filter === 'todas' || c.id === openId || !!c[filter];
+            : filter === 'all' || c.id === openId || !!c[filter];
     const groups = s.workspaces
         .map((w) => ({ w, dms: dms.find((g) => g.workspace === w.id) }))
         .map(({ w, dms }) => ({ w, people: dms?.people ?? [], list: dms?.conversations.filter(shown) ?? [] }))
@@ -88,7 +88,7 @@ export function DmList() {
                     <div role="group" aria-label="Filtrar conversas" className="flex flex-wrap gap-1.5">
                         {(
                             [
-                                ['todas', 'Todas', 0],
+                                ['all', 'Todas', 0],
                                 ['unread', 'Não lidas', sum(all, 'unread')],
                                 ['mentions', 'Menções', sum(all, 'mentions')],
                             ] as const
@@ -165,7 +165,7 @@ export function DmList() {
                                                                 c.unread ? 'font-bold' : 'font-semibold',
                                                             )}
                                                         >
-                                                            {c.kind === 'grupo'
+                                                            {c.kind === 'group'
                                                                 ? others.map((u) => u.name.split(' ')[0]).join(', ')
                                                                 : c.name || 'Pessoa removida'}
                                                         </span>

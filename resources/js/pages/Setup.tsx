@@ -19,7 +19,7 @@ interface Settings {
 }
 
 interface Props {
-    step: 'account' | 'mail' | 'confirm' | 'key' | 'ready' | 'aparencia' | 'workspace';
+    step: 'account' | 'mail' | 'confirm' | 'key' | 'ready' | 'appearance' | 'workspace';
     email: string;
     settings: Settings;
 }
@@ -34,7 +34,7 @@ export default function Setup({ step, email, settings }: Props) {
             return <MailServer email={email} />;
         case 'confirm':
             return <ConfirmEmail email={email} />;
-        case 'aparencia':
+        case 'appearance':
             return <Appearance settings={settings} />;
         case 'workspace':
             return <Workspace email={email} />;
@@ -116,7 +116,7 @@ function MailServer({ email }: { email: string }) {
                 autoComplete="off"
                 onSubmit={submit(() =>
                     form.put('/superadmin/mail', {
-                        // Coming from ?etapa=servidor, the answer is this same step.
+                        // Coming from ?step=server, the answer is this same step.
                         onSuccess: (page) => {
                             if (page.url !== '/setup') router.visit('/setup');
                         },
@@ -181,7 +181,7 @@ function ConfirmEmail({ email }: { email: string }) {
             </form>
             <p className="text-muted-foreground">
                 Não chegou? Veja o spam ou{' '}
-                <Link href="/setup?etapa=servidor" className="font-semibold text-primary hover:underline">
+                <Link href="/setup?step=server" className="font-semibold text-primary hover:underline">
                     troque o servidor de e-mail
                 </Link>
                 .
@@ -194,7 +194,7 @@ function LoginKey({ issued }: { issued: boolean }) {
     const { key } = usePage().flash;
     const generate = () => router.post('/setup/key');
     const next = (label: string) => (
-        <Button className="h-10 w-full" onClick={() => router.visit('/setup?etapa=aparencia')}>
+        <Button className="h-10 w-full" onClick={() => router.visit('/setup?step=appearance')}>
             {label}
         </Button>
     );
@@ -247,7 +247,7 @@ function Appearance({ settings }: { settings: Settings }) {
                 className="space-y-5"
                 noValidate
                 onSubmit={submit(() =>
-                    form.put('/superadmin/settings', { onSuccess: () => router.visit('/setup?etapa=workspace') }),
+                    form.put('/superadmin/settings', { onSuccess: () => router.visit('/setup?step=workspace') }),
                 )}
             >
                 <Field

@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils';
 import { convLabel, messagePath, useWorkspace } from '@/lib/workspace';
 import type { Attachment, Message } from '@/types';
 
-export const fileIcon = { pdf: FileText, imagem: Image, planilha: FileSpreadsheet, texto: FileText };
+export const fileIcon = { pdf: FileText, image: Image, spreadsheet: FileSpreadsheet, text: FileText };
 type Sent = Pick<Message, 'userId' | 'convId' | 'ts'>;
 
 export function ImageViewer({ a, by, m, onClose }: { a: Attachment; by: Sent; m?: Message; onClose: () => void }) {
@@ -136,7 +136,7 @@ export function AttachmentCard({ a, by, m, sending }: { a: Attachment; by: Sent;
     const [open, setOpen] = useState(false);
     const [loaded, setLoaded] = useState(false);
     const Icon = fileIcon[a.kind];
-    if (a.kind === 'imagem' && !sending)
+    if (a.kind === 'image' && !sending)
         return (
             <figure className="mt-1.5 w-fit max-w-full sm:max-w-md">
                 {open && <ImageViewer a={a} by={by} m={m} onClose={() => setOpen(false)} />}

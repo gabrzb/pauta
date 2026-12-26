@@ -1,6 +1,7 @@
 package files_test
 
 import (
+	"bytes"
 	"fmt"
 	"net/http"
 	"strings"
@@ -10,6 +11,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
+	"go.laravel.com/queuetest"
 	"go.laravel.com/storage"
 	"go.laravel.com/webtest"
 
@@ -159,6 +161,45 @@ func TestAnObjectOverTheLimitIsRefusedEvenWhenAnnouncedSmall(t *testing.T) {
 	r.client.Disk("local").AssertMissing(a.DiskPath)
 }
 
+func TestAnUploadCantBeSwappedAfterItIsSent(t *testing.T) {
+	r := newRoom(t)
+	queued := queuetest.New(r.client, queuetest.Only(files.DeleteUpload{}))
+	a := r.start(t, &r.carla, "nota.pdf", len(pdf), "application/pdf")
+	r.upload(t, a, pdf)
+	r.send(&r.carla, a.ID).AssertOK()
+
+	r.upload(t, a, []byte("<script>alert(1)</script>"))
+
+	sent, err := model.Find[models.Attachment](r.client.Context(), a.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := storage.Get(r.client.Context(), sent.DiskPath); err != nil || !bytes.Equal(got, pdf) {
+		t.Errorf("the sent file is %q (%v)", got, err)
+	}
+	queued.AssertPushed(func(j queuetest.Job[files.DeleteUpload]) bool { return j.Job.Path == a.DiskPath })
+	if err := (files.DeleteUpload{Path: a.DiskPath}).Handle(r.client.Context()); err != nil {
+		t.Fatal(err)
+	}
+	r.client.Disk("local").AssertMissing(a.DiskPath)
+}
+
+func TestARefusedFileLeavesNoCopyOfTheOthers(t *testing.T) {
+	r := newRoom(t)
+	good := r.start(t, &r.carla, "nota.pdf", len(pdf), "application/pdf")
+	r.upload(t, good, pdf)
+	missing := r.start(t, &r.carla, "outra.pdf", len(pdf), "application/pdf")
+
+	r.send(&r.carla, good.ID, missing.ID).AssertUnprocessable()
+
+	for path, err := range storage.AllFiles(r.client.Context(), "workspaces") {
+		if err != nil || path != good.DiskPath {
+			t.Errorf("found %s (%v)", path, err)
+		}
+	}
+	r.send(&r.carla, good.ID).AssertOK()
+}
+
 func TestSomeoneElsesUploadCantBeAttached(t *testing.T) {
 	r := newRoom(t)
 	a := r.start(t, &r.owner, "nota.pdf", len(pdf), "application/pdf")
@@ -208,9 +249,14 @@ func TestDeletingAMessageDeletesItsFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	sent, err := model.Find[models.Attachment](r.client.Context(), a.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+
 	r.client.ActingAs(&r.carla).From("/w/atlas").Delete(fmt.Sprintf("/w/atlas/messages/%d", msg.ID)).AssertOK()
 
-	r.client.Disk("local").AssertMissing(a.DiskPath)
+	r.client.Disk("local").AssertMissing(sent.DiskPath)
 	r.client.AssertDatabaseMissing("attachments", db.Values{"id": a.ID})
 }
 

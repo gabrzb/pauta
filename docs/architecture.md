@@ -81,7 +81,7 @@ The browser shows a message before the server confirms it, and queues it while o
 
 1. The browser asks for an upload. The app checks the permission, declared type, size and space left, and answers with a signed URL valid for 10 minutes.
 2. The browser sends the file straight to the bucket.
-3. When the message is sent, the app confirms that the file arrived with the declared size, and reads its first bytes to detect the real type.
+3. When the message is sent, the app copies the file to a path no signed URL can write to. On that copy, it confirms the declared size and reads the first bytes to detect the real type. The upload itself is deleted an hour later, when its URL has expired.
 4. A download goes through the app, which checks access and redirects to a link valid for 5 minutes.
 
 Uploads that no message took in 24 hours are deleted by the scheduler.
@@ -95,6 +95,7 @@ A job may run twice, so each one is written to be repeated safely: a direct mess
 | `DirectMessage` | An admin writes to people selected in a group |
 | `ResizeAvatar` | Someone changes their photo |
 | `DeleteAttachments` | A message with files is deleted |
+| `DeleteUpload` | An hour after its file is sent or refused |
 | `PurgeStaleUploads` | Every hour |
 | `SendDigests` | Every 15 minutes |
 

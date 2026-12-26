@@ -54,7 +54,7 @@ func Options() laravel.Options {
 			}
 			m.Global.Prepend(security.Headers{})
 
-			m.Web.Append(auth.Session[models.User]{}, security.SessionEpoch{})
+			m.Web.Append(security.OldLinks{}, auth.Session[models.User]{}, security.SessionEpoch{})
 
 			m.Web.Append(inertia.Middleware{
 				Share:          share,

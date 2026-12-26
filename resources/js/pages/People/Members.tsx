@@ -87,9 +87,9 @@ function Invite({ link }: { link: string }) {
                     </DialogDescription>
                 </DialogHeader>
                 <div className="space-y-1.5">
-                    <Label htmlFor="em">E-mails</Label>
+                    <Label htmlFor="emails">E-mails</Label>
                     <Input
-                        id="em"
+                        id="emails"
                         placeholder="nome@empresa.com.br, outro@empresa.com.br"
                         value={emails}
                         onChange={(e) => setEmails(e.target.value)}
@@ -271,9 +271,9 @@ export default function Members({ members, pendingInvites, inviteLink }: Props) 
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <div className="space-y-1.5">
-                        <Label htmlFor="conf">Digite REMOVER para confirmar</Label>
+                        <Label htmlFor="confirm">Digite REMOVER para confirmar</Label>
                         <Input
-                            id="conf"
+                            id="confirm"
                             autoComplete="off"
                             className="font-mono"
                             value={typed}

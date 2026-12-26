@@ -7,7 +7,7 @@ import { lastConversation, useWorkspace } from '@/lib/workspace';
 
 export default function Home() {
     const { ws, convs: mine } = useWorkspace();
-    const channels = mine.filter((c) => c.kind === 'canal');
+    const channels = mine.filter((c) => c.kind === 'channel');
     const convs = channels.length ? channels : mine;
     const last = lastConversation.get(ws);
     const id = (convs.find((c) => c.id === last) ?? convs[0])?.id;

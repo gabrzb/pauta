@@ -80,7 +80,7 @@ func TestAnAdminInvitePromotesAMemberAndNeverDemotesTheOwner(t *testing.T) {
 			t.Fatal(err)
 		}
 		client.ActingAs(&c.user).Post("/invite/"+tests.LastInvite(t, emails), nil).AssertOK()
-		client.AssertDatabaseHas("workspace_members", db.Values{"user_id": c.user.ID, "role": c.want, "access_state": "ativo"})
+		client.AssertDatabaseHas("workspace_members", db.Values{"user_id": c.user.ID, "role": c.want, "access_state": "active"})
 	}
 	client.AssertDatabaseMissing("invites", db.Values{"email": nil, "invited_by": carla.ID})
 	client.AssertDatabaseHas("conversations", db.Values{"name": "geral", "created_by": owner.ID})
@@ -156,5 +156,5 @@ func TestAnAdminInviteDoesNotUndoALaterBlock(t *testing.T) {
 
 	client.ActingAs(&rui).WithoutRedirects().Post("/invite/"+code, nil).AssertRedirect("/invite/" + code)
 
-	client.AssertDatabaseHas("workspace_members", db.Values{"id": member.ID, "role": "messages_only", "access_state": "bloqueado"})
+	client.AssertDatabaseHas("workspace_members", db.Values{"id": member.ID, "role": "messages_only", "access_state": "blocked"})
 }

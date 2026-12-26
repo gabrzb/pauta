@@ -58,7 +58,12 @@ function linkedIn(m: Message) {
     const text = m.text.replace(/https?:\/\/\S+#m-(\d+)/g, (url, id: string) => {
         const link = url.startsWith(`${location.origin}/w/`) && m.links?.find((l) => l.id === id);
         if (!link) return url;
-        cards.push({ ...link, path: url.slice(location.origin.length) });
+        // The server also redirects old links, but Inertia loses the #m- on a redirect.
+        const path = url
+            .slice(location.origin.length)
+            .replace(/([?&])desde=/, '$1from=')
+            .replace(/([?&])painel=/, '$1panel=');
+        cards.push({ ...link, path });
         return '';
     });
     return { cards, text: cards.length ? text.trim() : m.text };
@@ -168,6 +173,15 @@ function MessageSheet({
     );
 }
 
+export function threadOf(root: Message, messages: Message[]) {
+    const sending = messages.filter((m) => m.parentId === root.id && m.id.startsWith('local:'));
+    return {
+        total: (root.thread?.replies ?? 0) + sending.length,
+        users: [...new Set([...(root.thread?.users ?? []), ...sending.map((m) => m.userId)])].slice(0, 3),
+        last: sending.at(-1)?.ts ?? root.thread?.last ?? root.ts,
+    };
+}
+
 export function MessageRow({
     m,
     compact,
@@ -190,7 +204,7 @@ export function MessageRow({
     const [sheet, setSheet] = useState(false);
     const press = useRef(0);
     const from = useRef(0);
-    const replies = s.messages.filter((r) => r.parentId === m.id);
+    const { total: replies, users: repliers, last: lastReply } = threadOf(m, s.messages);
     const mine = m.userId === s.me.id;
     const me = `@${s.me.name}`;
     const mentionsMe =
@@ -274,7 +288,7 @@ export function MessageRow({
             ) : (
                 <button
                     className="h-fit rounded-md focus-visible:ring-2 focus-visible:ring-ring outline-none"
-                    onClick={() => setPanel(`perfil:${author.id}`)}
+                    onClick={() => setPanel(`profile:${author.id}`)}
                     aria-label={`Ver perfil de ${author.name}`}
                 >
                     <Avatar user={author} />
@@ -283,7 +297,7 @@ export function MessageRow({
             <div className="min-w-0 flex-1">
                 {!compact && (
                     <div className="flex items-baseline gap-2">
-                        <button className="font-bold hover:underline" onClick={() => setPanel(`perfil:${author.id}`)}>
+                        <button className="font-bold hover:underline" onClick={() => setPanel(`profile:${author.id}`)}>
                             {author.name}
                         </button>
                         <time dateTime={m.ts} className="text-xs text-muted-foreground">
@@ -332,7 +346,7 @@ export function MessageRow({
                 {m.attachments?.map((a) => (
                     <AttachmentCard key={a.id} a={a} by={m} m={m} sending={m.id.startsWith('local:')} />
                 ))}
-                {m.status === 'erro' && act && (
+                {m.status === 'failed' && act && (
                     <p className="mt-1 flex items-center gap-1.5 text-xs text-destructive" role="alert">
                         <CircleAlert className="size-3.5" /> Não enviada.
                         <button className="font-semibold text-primary hover:underline" onClick={() => act?.retry(m.id)}>
@@ -340,7 +354,7 @@ export function MessageRow({
                         </button>
                     </p>
                 )}
-                {m.status === 'fila' && (
+                {m.status === 'queued' && (
                     <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
                         <Clock className="size-3.5" /> Na fila, sai quando a conexão voltar
                     </p>
@@ -390,20 +404,20 @@ export function MessageRow({
                         )}
                     </div>
                 )}
-                {!inThread && replies.length > 0 && (
+                {!inThread && replies > 0 && (
                     <button
                         onClick={() => setPanel(`thread:${m.id}`)}
                         className="mt-1 flex items-center gap-2 rounded-md py-0.5 pr-2 text-left max-md:min-h-9 hover:bg-card focus-visible:ring-2 focus-visible:ring-ring outline-none"
                     >
                         <span className="flex -space-x-0.5">
-                            {[...new Set(replies.map((r) => r.userId))].slice(0, 3).map((u) => (
+                            {repliers.map((u) => (
                                 <Avatar key={u} user={s.user(u)} size={20} />
                             ))}
                         </span>
                         <span className="text-[0.8rem] font-semibold text-primary">
-                            {replies.length} {replies.length === 1 ? 'resposta' : 'respostas'}
+                            {replies} {replies === 1 ? 'resposta' : 'respostas'}
                         </span>
-                        <span className="text-xs text-muted-foreground">Última {when(replies.at(-1)!.ts)}</span>
+                        <span className="text-xs text-muted-foreground">Última {when(lastReply)}</span>
                     </button>
                 )}
             </div>
@@ -507,8 +521,8 @@ export function MessageRow({
                         <AlertDialogTitle>Excluir esta mensagem?</AlertDialogTitle>
                         <AlertDialogDescription>
                             Ela some para todos
-                            {replies.length
-                                ? `, junto com ${replies.length === 1 ? 'a resposta' : `as ${replies.length} respostas`} da thread`
+                            {replies
+                                ? `, junto com ${replies === 1 ? 'a resposta' : `as ${replies} respostas`} da thread`
                                 : ''}
                             . Não dá para desfazer.
                         </AlertDialogDescription>
@@ -559,7 +573,7 @@ export function MessageList({ list, inThread, unread = 0 }: { list: Message[]; i
                             </div>
                         )}
                         {m.id === firstNew && (
-                            <div id="novas" role="separator" className="flex items-center gap-3 px-4 py-1">
+                            <div id="new-messages" role="separator" className="flex items-center gap-3 px-4 py-1">
                                 <span className="h-px flex-1 bg-primary" />
                                 <span className="text-xs font-semibold text-primary">Novas mensagens</span>
                                 <span className="h-px flex-1 bg-primary" />

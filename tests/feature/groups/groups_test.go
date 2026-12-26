@@ -22,18 +22,18 @@ type team struct {
 	client *laraveltest.Client
 	ws     *models.Workspace
 	owner  models.User
-	rota   models.Conversation
-	frota  models.Conversation
+	routes models.Conversation
+	fleet  models.Conversation
 }
 
 func newTeam(t *testing.T) team {
 	client := tests.New(t)
 	owner := client.Create(factories.User)
 	ws := tests.Workspace(t, client, &owner, "Atlas")
-	rota := tests.Channel(t, client, ws, "rotas", false, &owner)
-	frota := tests.Channel(t, client, ws, "avisos-frota", false, &owner)
+	routes := tests.Channel(t, client, ws, "rotas", false, &owner)
+	fleet := tests.Channel(t, client, ws, "avisos-frota", false, &owner)
 
-	return team{client, ws, owner, rota, frota}
+	return team{client, ws, owner, routes, fleet}
 }
 
 func (tm team) create(t *testing.T, name string, profile models.Role, people []int64, channels ...int64) models.Group {
@@ -73,7 +73,7 @@ func TestCreatingAGroupPutsItsPeopleInItsChannels(t *testing.T) {
 
 	tm.client.ActingAs(&tm.owner).From("/w/atlas/admin/groups/new").PostJSON("/w/atlas/admin/groups", map[string]any{
 		"name": "Motoristas Curitiba", "profile": "messages_only", "user_ids": []int64{rafa.ID},
-		"channel_ids": []int64{tm.rota.ID}, "own_channel": true,
+		"channel_ids": []int64{tm.routes.ID}, "own_channel": true,
 	}).AssertRedirectContains("/w/atlas/admin/groups/")
 
 	g, err := model.Query[models.Group]().First(tm.client.Context())
@@ -84,7 +84,7 @@ func TestCreatingAGroupPutsItsPeopleInItsChannels(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !tm.inChannel(t, rafa, tm.rota) || !tm.inChannel(t, rafa, own) || tm.inChannel(t, rafa, tm.frota) {
+	if !tm.inChannel(t, rafa, tm.routes) || !tm.inChannel(t, rafa, own) || tm.inChannel(t, rafa, tm.fleet) {
 		t.Error("rafa should be in #rotas and #motoristas-curitiba only")
 	}
 	tm.client.AssertDatabaseHas("audit_log", db.Values{"action": "group.created", "target_id": g.ID})
@@ -109,8 +109,8 @@ func TestAHandleIsUniqueInTheWorkspace(t *testing.T) {
 func TestTheBroadestProfileWinsAndLeavingAGroupDropsIt(t *testing.T) {
 	tm := newTeam(t)
 	rafa, _ := tests.Member(t, tm.client, tm.ws, models.RoleMessagesOnly)
-	tm.create(t, "Motoristas", models.RoleMessagesOnly, []int64{rafa.ID}, tm.rota.ID)
-	office := tm.create(t, "Escritório", models.RoleMember, []int64{rafa.ID}, tm.rota.ID, tm.frota.ID)
+	tm.create(t, "Motoristas", models.RoleMessagesOnly, []int64{rafa.ID}, tm.routes.ID)
+	office := tm.create(t, "Escritório", models.RoleMember, []int64{rafa.ID}, tm.routes.ID, tm.fleet.ID)
 
 	tm.assertRole(rafa, models.RoleMember)
 
@@ -118,10 +118,10 @@ func TestTheBroadestProfileWinsAndLeavingAGroupDropsIt(t *testing.T) {
 		DeleteJSON(tm.path(office, "/members"), map[string]any{"user_ids": []int64{rafa.ID}}).AssertOK()
 
 	tm.assertRole(rafa, models.RoleMessagesOnly)
-	if !tm.inChannel(t, rafa, tm.rota) || tm.inChannel(t, rafa, tm.frota) {
+	if !tm.inChannel(t, rafa, tm.routes) || tm.inChannel(t, rafa, tm.fleet) {
 		t.Error("rafa should keep #rotas and lose #avisos-frota")
 	}
-	tm.client.ActingAs(&rafa).PostJSON(fmt.Sprintf("/w/atlas/c/%d/members", tm.frota.ID), nil).AssertForbidden()
+	tm.client.ActingAs(&rafa).PostJSON(fmt.Sprintf("/w/atlas/c/%d/members", tm.fleet.ID), nil).AssertForbidden()
 }
 
 func TestAnIndividualAdminIsNeverDemotedByAGroup(t *testing.T) {
@@ -136,15 +136,15 @@ func TestMovingPeopleBetweenGroups(t *testing.T) {
 	tm := newTeam(t)
 	rafa, _ := tests.Member(t, tm.client, tm.ws, models.RoleMessagesOnly)
 	both := tests.Channel(t, tm.client, tm.ws, "todos-os-turnos", false, &tm.owner)
-	from := tm.create(t, "Turno A", models.RoleMessagesOnly, []int64{rafa.ID}, tm.rota.ID, both.ID)
-	to := tm.create(t, "Turno B", models.RoleMessagesOnly, []int64{tm.owner.ID}, tm.frota.ID, both.ID)
+	from := tm.create(t, "Turno A", models.RoleMessagesOnly, []int64{rafa.ID}, tm.routes.ID, both.ID)
+	to := tm.create(t, "Turno B", models.RoleMessagesOnly, []int64{tm.owner.ID}, tm.fleet.ID, both.ID)
 
 	tm.client.ActingAs(&tm.owner).From(tm.path(from, "")).
 		PostJSON(tm.path(from, "/moves"), map[string]any{"user_ids": []int64{rafa.ID}, "to": to.ID}).AssertOK()
 
 	tm.client.AssertDatabaseMissing("group_members", db.Values{"group_id": from.ID, "user_id": rafa.ID})
 	tm.client.AssertDatabaseHas("group_members", db.Values{"group_id": to.ID, "user_id": rafa.ID})
-	if tm.inChannel(t, rafa, tm.rota) || !tm.inChannel(t, rafa, tm.frota) {
+	if tm.inChannel(t, rafa, tm.routes) || !tm.inChannel(t, rafa, tm.fleet) {
 		t.Error("rafa should have moved from #rotas to #avisos-frota")
 	}
 	if !tm.inChannel(t, rafa, both) {
@@ -195,13 +195,13 @@ func TestABulkMessageGoesAsADMToEachSelectedMember(t *testing.T) {
 func TestDeletingAGroupKeepsItsPeopleWithoutItsProfile(t *testing.T) {
 	tm := newTeam(t)
 	rafa, _ := tests.Member(t, tm.client, tm.ws, models.RoleMessagesOnly)
-	g := tm.create(t, "Escritório", models.RoleMember, []int64{rafa.ID}, tm.rota.ID)
+	g := tm.create(t, "Escritório", models.RoleMember, []int64{rafa.ID}, tm.routes.ID)
 
 	tm.client.ActingAs(&tm.owner).Delete(tm.path(g, "")).AssertOK()
 
 	tm.client.AssertDatabaseMissing("groups", db.Values{"id": g.ID})
 	tm.client.AssertDatabaseHas("audit_log", db.Values{"action": "group.deleted", "target_id": g.ID})
-	if !tm.inChannel(t, rafa, tm.rota) {
+	if !tm.inChannel(t, rafa, tm.routes) {
 		t.Error("rafa should stay in #rotas")
 	}
 	tm.assertRole(rafa, models.RoleMessagesOnly)
@@ -212,14 +212,14 @@ func TestMentioningAGroupNotifiesItsCurrentMembers(t *testing.T) {
 	tm := newTeam(t)
 	rafa, _ := tests.Member(t, tm.client, tm.ws, models.RoleMessagesOnly)
 	edu, _ := tests.Member(t, tm.client, tm.ws, models.RoleMessagesOnly)
-	g := tm.create(t, "Motoristas", models.RoleMessagesOnly, []int64{rafa.ID, edu.ID}, tm.rota.ID)
+	g := tm.create(t, "Motoristas", models.RoleMessagesOnly, []int64{rafa.ID, edu.ID}, tm.routes.ID)
 	tm.client.ActingAs(&tm.owner).From(tm.path(g, "")).
 		DeleteJSON(tm.path(g, "/members"), map[string]any{"user_ids": []int64{edu.ID}}).AssertOK()
-	if err := model.Create(tm.client.Context(), &models.ConversationMember{ConversationID: tm.rota.ID, UserID: edu.ID}); err != nil {
+	if err := model.Create(tm.client.Context(), &models.ConversationMember{ConversationID: tm.routes.ID, UserID: edu.ID}); err != nil {
 		t.Fatal(err)
 	}
 	broadcasts := broadcasttest.New(tm.client)
-	convPath := fmt.Sprintf("/w/atlas/c/%d", tm.rota.ID)
+	convPath := fmt.Sprintf("/w/atlas/c/%d", tm.routes.ID)
 
 	tm.client.ActingAs(&tm.owner).From(convPath).PostJSON(convPath+"/messages", map[string]any{"body": "@motoristas atenção à rota 12"}).AssertOK()
 

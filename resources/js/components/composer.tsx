@@ -36,12 +36,12 @@ type Pending = Attachment & { key: string; progress: number };
 
 const kindOf = (f: File): Attachment['kind'] =>
     f.type.startsWith('image')
-        ? 'imagem'
+        ? 'image'
         : f.name.endsWith('.pdf')
           ? 'pdf'
           : /\.(xlsx?|csv|ods)$/.test(f.name)
-            ? 'planilha'
-            : 'texto';
+            ? 'spreadsheet'
+            : 'text';
 
 export function Composer({
     convId,
@@ -95,7 +95,7 @@ export function Composer({
     const matches =
         mention !== null
             ? [
-                  ...(convId && s.conv(convId)?.kind === 'canal' && s.can('pin_and_channel_mention')
+                  ...(convId && s.conv(convId)?.kind === 'channel' && s.can('pin_and_channel_mention')
                       ? [{ text: 'canal', name: '@canal', sub: 'Avisa todos do canal' }]
                       : []),
                   ...s.members.map((u) => ({ text: u.name, name: u.name, sub: u.title, user: u })),

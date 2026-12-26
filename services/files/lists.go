@@ -58,7 +58,7 @@ func SharedWith(ctx context.Context, actor *models.Actor) ([]Shared, error) {
 
 func InConversation(ctx context.Context, actor *models.Actor, convID int64) ([]Shared, error) {
 	return shared(ctx, actor, func(q *db.Query) *db.Query {
-		return q.WhereEq("attachments.conversation_id", convID).Limit(5)
+		return q.WhereEq("attachments.conversation_id", convID).Limit(50)
 	})
 }
 

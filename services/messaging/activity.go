@@ -10,8 +10,8 @@ import (
 )
 
 const (
-	KindMention = "mencao"
-	KindReply   = "resposta"
+	KindMention = "mention"
+	KindReply   = "reply"
 )
 
 const (

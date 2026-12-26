@@ -30,7 +30,7 @@ export default function Drafts({ items }: { items: Draft[] }) {
                             <li key={d.key} className="flex items-start gap-3 border-b px-4 py-3">
                                 <PencilLine className="mt-1 size-4 text-muted-foreground" />
                                 <Link
-                                    href={`/w/${s.ws}/c/${d.convId}${d.parentId ? `?painel=thread:${d.parentId}` : ''}`}
+                                    href={`/w/${s.ws}/c/${d.convId}${d.parentId ? `?panel=thread:${d.parentId}` : ''}`}
                                     className="min-w-0 flex-1 outline-none focus-visible:underline"
                                 >
                                     <p className="text-xs text-muted-foreground">

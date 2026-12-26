@@ -42,28 +42,24 @@ export default function Settings({ conversation: c }: { conversation: Conversati
                 }}
             >
                 <div className="space-y-1.5">
-                    <Label htmlFor="nome">Nome</Label>
+                    <Label htmlFor="name">Nome</Label>
                     <Input
-                        id="nome"
+                        id="name"
                         value={form.data.name}
                         onChange={(e) => form.setData('name', e.target.value.toLowerCase().replace(/\s/g, '-'))}
                         aria-invalid={!!nameError}
-                        aria-describedby="nome-ajuda"
+                        aria-describedby="name-help"
                     />
                     <p
-                        id="nome-ajuda"
+                        id="name-help"
                         className={nameError ? 'text-xs text-destructive' : 'text-xs text-muted-foreground'}
                     >
                         {nameError ?? 'Letras minúsculas, números e hífen, de 2 a 40 caracteres.'}
                     </p>
                 </div>
                 <div className="space-y-1.5">
-                    <Label htmlFor="topico">Tópico</Label>
-                    <Input
-                        id="topico"
-                        value={form.data.topic}
-                        onChange={(e) => form.setData('topic', e.target.value)}
-                    />
+                    <Label htmlFor="topic">Tópico</Label>
+                    <Input id="topic" value={form.data.topic} onChange={(e) => form.setData('topic', e.target.value)} />
                 </div>
                 <div className="space-y-1.5">
                     <Label htmlFor="desc">Descrição</Label>

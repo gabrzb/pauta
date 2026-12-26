@@ -15,7 +15,7 @@ type Preferences struct {
 }
 
 var DefaultPreferences = Preferences{
-	Theme: "sistema", Density: "compacta", Notify: "mencoes", Sound: true,
+	Theme: "system", Density: "compact", Notify: "mentions", Sound: true,
 	QuietFrom: "20:00", QuietTo: "08:00", EnterSends: true, Timezone: "America/Sao_Paulo",
 }
 

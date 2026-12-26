@@ -83,23 +83,23 @@ export default function Page({ security }: { security: SecurityMethods }) {
         <>
             <PageHeader title="Preferências" sub="Valem só para você" />
             <div className="flex-1 overflow-y-auto p-4 md:p-6">
-                <Tabs defaultValue="aparencia" className="md:max-w-2xl">
+                <Tabs defaultValue="appearance" className="md:max-w-2xl">
                     <TabsList className="max-w-full justify-start overflow-x-auto max-md:w-full">
-                        <TabsTrigger value="aparencia">Aparência</TabsTrigger>
-                        <TabsTrigger value="notificacoes">Notificações</TabsTrigger>
-                        <TabsTrigger value="mensagens">Mensagens</TabsTrigger>
-                        <TabsTrigger value="seguranca">Segurança</TabsTrigger>
+                        <TabsTrigger value="appearance">Aparência</TabsTrigger>
+                        <TabsTrigger value="notifications">Notificações</TabsTrigger>
+                        <TabsTrigger value="messages">Mensagens</TabsTrigger>
+                        <TabsTrigger value="security">Segurança</TabsTrigger>
                     </TabsList>
-                    <TabsContent value="aparencia" className="mt-4">
+                    <TabsContent value="appearance" className="mt-4">
                         <Row title="Tema" desc="“Sistema” segue a configuração do seu aparelho.">
                             <Seg
                                 label="Tema"
                                 value={p.theme}
                                 onChange={(theme) => setPrefs({ theme })}
                                 options={[
-                                    ['claro', 'Claro'],
-                                    ['escuro', 'Escuro'],
-                                    ['sistema', 'Sistema'],
+                                    ['light', 'Claro'],
+                                    ['dark', 'Escuro'],
+                                    ['system', 'Sistema'],
                                 ]}
                             />
                         </Row>
@@ -109,22 +109,22 @@ export default function Page({ security }: { security: SecurityMethods }) {
                                 value={p.density}
                                 onChange={(density) => setPrefs({ density })}
                                 options={[
-                                    ['compacta', 'Compacta'],
-                                    ['confortavel', 'Confortável'],
+                                    ['compact', 'Compacta'],
+                                    ['comfortable', 'Confortável'],
                                 ]}
                             />
                         </Row>
                     </TabsContent>
-                    <TabsContent value="notificacoes" className="mt-4">
+                    <TabsContent value="notifications" className="mt-4">
                         <Row title="Notificar sobre">
                             <Seg<Prefs['notify']>
                                 label="Notificar sobre"
                                 value={p.notify}
-                                onChange={(notify) => (notifyOn(notify !== 'nada'), setPrefs({ notify }))}
+                                onChange={(notify) => (notifyOn(notify !== 'none'), setPrefs({ notify }))}
                                 options={[
-                                    ['tudo', 'Todas as mensagens'],
-                                    ['mencoes', 'Menções e DMs'],
-                                    ['nada', 'Nada'],
+                                    ['all', 'Todas as mensagens'],
+                                    ['mentions', 'Menções e DMs'],
+                                    ['none', 'Nada'],
                                 ]}
                             />
                         </Row>
@@ -162,7 +162,7 @@ export default function Page({ security }: { security: SecurityMethods }) {
                             </div>
                         </Row>
                     </TabsContent>
-                    <TabsContent value="mensagens" className="mt-4">
+                    <TabsContent value="messages" className="mt-4">
                         <Row title="Enter envia a mensagem" desc="Desligado: Enter quebra linha e Ctrl+Enter envia.">
                             <Switch
                                 checked={p.enterSends}
@@ -184,7 +184,7 @@ export default function Page({ security }: { security: SecurityMethods }) {
                             </dl>
                         </div>
                     </TabsContent>
-                    <TabsContent value="seguranca" className="mt-4">
+                    <TabsContent value="security" className="mt-4">
                         <Security security={security} />
                     </TabsContent>
                 </Tabs>

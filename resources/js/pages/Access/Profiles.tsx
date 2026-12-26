@@ -144,9 +144,9 @@ export default function Profiles({ profiles, counts, groups }: Props) {
                     </div>
                 </div>
 
-                <section className="overflow-hidden rounded-lg border bg-card" aria-labelledby="perfil-titulo">
+                <section className="overflow-hidden rounded-lg border bg-card" aria-labelledby="profile-title">
                     <header className="border-b p-4">
-                        <h2 id="perfil-titulo" className="text-lg font-bold">
+                        <h2 id="profile-title" className="text-lg font-bold">
                             {ROLE_LABELS[sel]}
                         </h2>
                         <p className="text-xs text-muted-foreground">{DESC[sel]}</p>

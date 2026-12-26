@@ -5,9 +5,9 @@ import "time"
 type ConversationKind string
 
 const (
-	KindChannel ConversationKind = "canal"
+	KindChannel ConversationKind = "channel"
 	KindDM      ConversationKind = "dm"
-	KindGroupDM ConversationKind = "grupo"
+	KindGroupDM ConversationKind = "group"
 )
 
 type Conversation struct {

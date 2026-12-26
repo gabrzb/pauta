@@ -11,7 +11,7 @@ What you see depends on your access profile. If something here isn't on your scr
 | You got | What to do |
 | --- | --- |
 | An invite by e-mail or a link | Open the link and log in, or sign up with the same e-mail the invite was sent to |
-| An access code (`AT-` and 5 more characters) | On the login page, choose **Entrar com código** (enter with a code), type it and create your password |
+| An access code (`AT-` and 8 more characters) | On the login page, choose **Entrar com código** (enter with a code), type it and create your password |
 | Nothing yet | Ask whoever runs your company's workspace for an invite |
 
 When you log in on a new browser, Pauta asks for a confirmation, usually a 6-digit code sent to your e-mail. It is valid for 10 minutes. Whoever runs a workspace confirms every login.

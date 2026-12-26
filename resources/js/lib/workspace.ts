@@ -23,9 +23,9 @@ export const ROLE_LABELS: Record<Role, string> = {
 };
 
 export const DEFAULT_PREFS: Prefs = {
-    theme: 'sistema',
-    density: 'compacta',
-    notify: 'mencoes',
+    theme: 'system',
+    density: 'compact',
+    notify: 'mentions',
     sound: true,
     email: false,
     quietFrom: '20:00',
@@ -63,7 +63,7 @@ const removedUser = (id: string): User => ({
 
 const conversationIn = (url: string) => url.match(/\/c\/(\d+)/)?.[1];
 
-export const convLabel = (c: Pick<Conversation, 'kind' | 'name'>) => (c.kind === 'canal' ? `#${c.name}` : c.name);
+export const convLabel = (c: Pick<Conversation, 'kind' | 'name'>) => (c.kind === 'channel' ? `#${c.name}` : c.name);
 
 export const isChannelName = (name: string) => /^[a-z0-9-]{2,40}$/.test(name);
 
@@ -148,20 +148,24 @@ export function seenAgo(at?: string | null) {
 export function usePanel() {
     const { url } = usePage();
     const { pathname, searchParams } = new URL(url, 'http://localhost');
-    const open = (spec: string | null) => {
-        const { painel: _, ...rest } = Object.fromEntries(searchParams);
-        router.get(pathname, spec ? { ...rest, painel: spec } : rest, {
+    const open = (spec: string | null, onSuccess?: () => void) => {
+        const { panel: _, reply: __, ...rest } = Object.fromEntries(searchParams);
+        router.get(pathname, spec ? { ...rest, panel: spec } : rest, {
             preserveState: true,
             preserveScroll: true,
             replace: true,
+            onSuccess,
         });
     };
 
-    return [searchParams.get('painel'), open] as const;
+    return [searchParams.get('panel'), open] as const;
 }
 
-export const messagePath = (ws: string, m: { id: string; convId: string; parentId?: string | null }) =>
-    `/w/${ws}/c/${m.convId}?desde=${m.parentId ?? m.id}${m.parentId ? `&painel=thread:${m.parentId}` : ''}#m-${m.id}`;
+export const messagePath = (ws: string, m: { id: string; convId: string; parentId?: string | null }) => {
+    const thread = m.parentId ? `&panel=thread:${m.parentId}` : '';
+    const reply = m.parentId && m.parentId !== m.id ? `&reply=${m.id}` : '';
+    return `/w/${ws}/c/${m.convId}?from=${m.parentId ?? m.id}${thread}${reply}#m-${m.id}`;
+};
 
 export const lastConversation = {
     get: (ws: string) => localStorage.getItem(`last-conversation:${ws}`),

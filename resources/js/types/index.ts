@@ -41,7 +41,7 @@ export interface Workspace {
 
 export interface Conversation {
     id: string;
-    kind: 'canal' | 'dm' | 'grupo';
+    kind: 'channel' | 'dm' | 'group';
     name: string;
     topic?: string;
     description?: string;
@@ -69,7 +69,7 @@ export interface Note {
     parentId?: string;
     ts: string;
     text: string;
-    kind: 'mencao' | 'resposta';
+    kind: 'mention' | 'reply';
     new: boolean;
     author: Pick<User, 'id' | 'name' | 'initials' | 'avatar'>;
     workspace: string;
@@ -80,7 +80,7 @@ export interface Attachment {
     id: string;
     name: string;
     size: number;
-    kind: 'pdf' | 'imagem' | 'planilha' | 'texto';
+    kind: 'pdf' | 'image' | 'spreadsheet' | 'text';
 }
 
 export interface Reaction {
@@ -102,13 +102,14 @@ export interface Message {
     replyTo?: { id: string; userId: string; text: string };
     links?: { id: string; channel: string; text: string }[];
     clientId?: string;
-    status?: 'fila' | 'erro';
+    thread?: { replies: number; users: string[]; last: string };
+    status?: 'queued' | 'failed';
 }
 
 export interface Prefs {
-    theme: 'claro' | 'escuro' | 'sistema';
-    density: 'compacta' | 'confortavel';
-    notify: 'tudo' | 'mencoes' | 'nada';
+    theme: 'light' | 'dark' | 'system';
+    density: 'compact' | 'comfortable';
+    notify: 'all' | 'mentions' | 'none';
     sound: boolean;
     email: boolean;
     quietFrom: string;
