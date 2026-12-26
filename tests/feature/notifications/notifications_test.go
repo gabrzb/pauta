@@ -65,21 +65,21 @@ func (r room) digest(t *testing.T) []mails.Digest {
 func TestPreferencesAreSavedAndPaintedBeforeTheScripts(t *testing.T) {
 	r := newRoom(t)
 	r.client.ActingAs(&r.carla).Get("/w/atlas/preferences").AssertOK().
-		AssertProp("prefs.theme", "sistema").AssertSee(`data-theme="sistema"`)
+		AssertProp("prefs.theme", "system").AssertSee(`data-theme="system"`)
 
 	prefs := models.DefaultPreferences
-	prefs.Theme, prefs.Density, prefs.EnterSends = "escuro", "confortavel", false
+	prefs.Theme, prefs.Density, prefs.EnterSends = "dark", "comfortable", false
 	r.client.ActingAs(&r.carla).From("/w/atlas/preferences").PutJSON("/w/atlas/preferences", prefs).AssertRedirect("/w/atlas/preferences")
 
-	r.client.AssertDatabaseHas("users", db.Values{"id": r.carla.ID, "preferences->theme": "escuro"})
+	r.client.AssertDatabaseHas("users", db.Values{"id": r.carla.ID, "preferences->theme": "dark"})
 	carla, err := model.Find[models.User](r.client.Context(), r.carla.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	r.client.ActingAs(&carla).Get("/w/atlas").AssertOK().
-		AssertProp("prefs.theme", "escuro").AssertProp("prefs.enterSends", false).
-		AssertSee(`data-theme="escuro"`).AssertSee(`data-density="confortavel"`)
-	r.client.ActingAs(&r.owner).Get("/w/atlas").AssertProp("prefs.theme", "sistema")
+		AssertProp("prefs.theme", "dark").AssertProp("prefs.enterSends", false).
+		AssertSee(`data-theme="dark"`).AssertSee(`data-density="comfortable"`)
+	r.client.ActingAs(&r.owner).Get("/w/atlas").AssertProp("prefs.theme", "system")
 }
 
 func TestPreferencesRejectWhatThePageNeverSends(t *testing.T) {
@@ -88,7 +88,7 @@ func TestPreferencesRejectWhatThePageNeverSends(t *testing.T) {
 	prefs.Theme, prefs.QuietFrom, prefs.Timezone = "roxo", "25:00", "Lua/Base"
 	r.client.ActingAs(&r.carla).From("/w/atlas/preferences").PutJSON("/w/atlas/preferences", prefs).
 		AssertInvalid("theme", "quietFrom", "timezone")
-	r.client.ActingAs(&r.carla).Get("/w/atlas").AssertProp("prefs.theme", "sistema")
+	r.client.ActingAs(&r.carla).Get("/w/atlas").AssertProp("prefs.theme", "system")
 }
 
 func TestTheDigestWaitsAnHourAndNeverRepeats(t *testing.T) {

@@ -27,7 +27,7 @@ type depot struct {
 	ws     *models.Workspace
 	owner  models.User
 	group  models.Group
-	rota   models.Conversation
+	routes models.Conversation
 }
 
 func newDepot(t *testing.T) depot {
@@ -35,16 +35,16 @@ func newDepot(t *testing.T) depot {
 	emails := mailtest.New(client)
 	owner := client.Create(factories.User)
 	ws := tests.Workspace(t, client, &owner, "Atlas")
-	rota := tests.Channel(t, client, ws, "rotas", false, &owner)
+	routes := tests.Channel(t, client, ws, "rotas", false, &owner)
 	client.ActingAs(&owner).From("/w/atlas/admin/groups/new").PostJSON("/w/atlas/admin/groups", map[string]any{
-		"name": "Motoristas Curitiba", "profile": "messages_only", "user_ids": []int64{owner.ID}, "channel_ids": []int64{rota.ID},
+		"name": "Motoristas Curitiba", "profile": "messages_only", "user_ids": []int64{owner.ID}, "channel_ids": []int64{routes.ID},
 	}).AssertRedirectContains("/w/atlas/admin/groups/")
 	group, err := model.Query[models.Group]().Latest("id").First(client.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	return depot{client, emails, ws, owner, group, rota}
+	return depot{client, emails, ws, owner, group, routes}
 }
 
 func (d depot) add(t *testing.T, lines ...people.NewEmployee) []string {
@@ -95,11 +95,11 @@ func TestAddingEmployeesEmailsEachTheirCode(t *testing.T) {
 
 	roberto := d.member(t, "20431")
 	if roberto.Role != models.RoleMessagesOnly || roberto.AccessState != models.AccessWaiting {
-		t.Errorf("Roberto is %s/%s, want messages_only/aguardando", roberto.Role, roberto.AccessState)
+		t.Errorf("Roberto is %s/%s, want messages_only/waiting", roberto.Role, roberto.AccessState)
 	}
 	d.client.AssertDatabaseHas("users", db.Values{"id": roberto.UserID, "email": "roberto@gmail.com", "password": nil})
 	d.client.AssertDatabaseHas("group_members", db.Values{"group_id": d.group.ID, "user_id": roberto.UserID})
-	d.client.AssertDatabaseHas("conversation_members", db.Values{"conversation_id": d.rota.ID, "user_id": roberto.UserID})
+	d.client.AssertDatabaseHas("conversation_members", db.Values{"conversation_id": d.routes.ID, "user_id": roberto.UserID})
 	d.client.AssertDatabaseMissing("access_codes", db.Values{"code_hash": codes[0]})
 
 	d.client.ActingAs(&d.owner).From("/w/atlas/admin/employees").PostJSON("/w/atlas/admin/employees", map[string]any{
@@ -108,7 +108,7 @@ func TestAddingEmployeesEmailsEachTheirCode(t *testing.T) {
 
 	d.client.ActingAs(&d.owner).Get("/w/atlas/admin/employees").AssertOK().
 		AssertProp("employees.0.name", "Aline Costa").
-		AssertProp("employees.0.access_state", "aguardando").
+		AssertProp("employees.0.access_state", "waiting").
 		AssertProp("employees.0.group_name", "Motoristas Curitiba").
 		AssertProp("employees.1.email", "roberto@gmail.com")
 }
@@ -190,7 +190,7 @@ func TestTheFirstAccessSetsAPasswordAndThenTheEmployeeLogsInWithIt(t *testing.T)
 		AssertInvalidMessage("password", "Use pelo menos 8 caracteres.")
 	phone.WithoutRedirects().PostJSON("/login/code/password", map[string]string{"password": "senha-forte-1", "password_confirmation": "senha-forte-1"}).
 		AssertRedirect("/w/atlas")
-	phone.Get("/w/atlas/c/"+itoa(d.rota.ID)).AssertOK().AssertProp("role", "messages_only")
+	phone.Get("/w/atlas/c/"+itoa(d.routes.ID)).AssertOK().AssertProp("role", "messages_only")
 
 	if d.member(t, "20431").AccessState != models.AccessActive {
 		t.Error("the first access didn't make the employee active")
@@ -236,7 +236,7 @@ func TestACodeExpiresAfterSevenDays(t *testing.T) {
 
 	d.client.NewBrowser().From("/login/code").PostJSON("/login/code", map[string]string{"code": code}).
 		AssertInvalidMessage("code", codelogins.ExpiredMessage).AssertGuest()
-	d.client.ActingAs(&d.owner).Get("/w/atlas/admin/employees").AssertProp("employees.0.access_state", "expirado")
+	d.client.ActingAs(&d.owner).Get("/w/atlas/admin/employees").AssertProp("employees.0.access_state", "expired")
 }
 
 func TestANewCodeReplacesTheOldOne(t *testing.T) {
@@ -266,7 +266,7 @@ func TestBlockingEndsTheSessionAtOnceAndUnblockingLetsTheEmployeeBack(t *testing
 	phone.WithoutRedirects().Get("/w/atlas").AssertRedirect("/login")
 	phone.Post("/login", url.Values{"email": {"diego@gmail.com"}, "password": {"senha-forte-1"}})
 	phone.Get("/w/atlas").AssertNotFound()
-	d.client.ActingAs(&d.owner).Get("/w/atlas/admin/employees").AssertProp("employees.0.access_state", "bloqueado")
+	d.client.ActingAs(&d.owner).Get("/w/atlas/admin/employees").AssertProp("employees.0.access_state", "blocked")
 	d.client.AssertDatabaseHas("audit_log", db.Values{"action": "member.blocked", "target_id": diego.ID})
 	d.client.ActingAs(&d.owner).From("/w/atlas/admin/employees").Post(d.path(diego, "/codes"), nil).AssertForbidden()
 

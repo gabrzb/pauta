@@ -56,7 +56,7 @@ import type { WorkspaceProps } from '@/types';
 
 function inDms(s: ReturnType<typeof useWorkspace>) {
     const open = s.conv(s.openId ?? '');
-    return !s.isRestricted && (isCurrent(s.url, `/w/${s.ws}/dms`) || (!!open && open.kind !== 'canal'));
+    return !s.isRestricted && (isCurrent(s.url, `/w/${s.ws}/dms`) || (!!open && open.kind !== 'channel'));
 }
 
 const railButton =
@@ -319,8 +319,8 @@ export function SidebarContent({ onSearch }: { onSearch: () => void }) {
     const s = useWorkspace();
     const w = s.workspace;
     const base = `/w/${s.ws}`;
-    const channels = s.convs.filter((c) => c.kind === 'canal');
-    const dms = s.convs.filter((c) => c.kind !== 'canal');
+    const channels = s.convs.filter((c) => c.kind === 'channel');
+    const dms = s.convs.filter((c) => c.kind !== 'channel');
     const name = (
         <>
             <span
@@ -470,7 +470,7 @@ export function SidebarContent({ onSearch }: { onSearch: () => void }) {
                         <Item
                             key={c.id}
                             to={`${base}/c/${c.id}`}
-                            label={c.kind === 'grupo' ? others.map((u) => u.name.split(' ')[0]).join(', ') : c.name}
+                            label={c.kind === 'group' ? others.map((u) => u.name.split(' ')[0]).join(', ') : c.name}
                             count={s.unread(c.id)}
                             sub={c.last}
                             avatar={<Avatar user={others[0]} size={36} />}
@@ -558,7 +558,7 @@ function BottomNav({ onSearch }: { onSearch: () => void }) {
     const open = s.convs.find((c) => c.id === s.openId);
     const current = (t: (typeof tabs)[number]) =>
         isCurrent(s.url, t.to, t.end) ||
-        (!!open && (open.kind === 'canal' || s.isRestricted ? t.end : t.label === 'DMs'));
+        (!!open && (open.kind === 'channel' || s.isRestricted ? t.end : t.label === 'DMs'));
     const you = ['profile', 'threads', 'drafts', 'saved', 'files', 'people', 'preferences'].some((p) =>
         isCurrent(s.url, `/w/${ws}/${p}`),
     );
@@ -616,7 +616,7 @@ function useOnline() {
 export function OfflineBanner() {
     const online = useOnline();
     const { messages } = useWorkspace();
-    const queued = messages.filter((m) => m.status === 'fila').length;
+    const queued = messages.filter((m) => m.status === 'queued').length;
     return (
         <AnimatePresence>
             {!online && (
@@ -679,7 +679,7 @@ export default function Shell({ children }: { children: ReactNode }) {
         <WorkspaceActionsContext.Provider value={actions}>
             <div className="group/shell flex h-dvh flex-col">
                 <a
-                    href="#conteudo"
+                    href="#content"
                     className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:m-2 focus:rounded focus:bg-primary focus:px-3 focus:py-1.5 focus:text-primary-foreground"
                 >
                     Pular para o conteúdo
@@ -703,7 +703,7 @@ export default function Shell({ children }: { children: ReactNode }) {
                         </>
                     )}
                     <main
-                        id="conteudo"
+                        id="content"
                         {...slide.page}
                         className={cn(
                             'min-w-0 flex-1 touch-pan-y flex-col bg-background max-md:absolute max-md:inset-0 max-md:z-20 md:relative',

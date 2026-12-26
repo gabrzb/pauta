@@ -10,15 +10,15 @@ import (
 
 type Params struct {
 	Q     string `json:"q"`
-	From  int64  `json:"de"`
-	In    int64  `json:"em"`
-	Since string `json:"data"`
-	Type  string `json:"tipo"`
+	From  int64  `json:"from"`
+	In    int64  `json:"in"`
+	Since string `json:"since"`
+	Type  string `json:"type"`
 }
 
 var (
-	dates = map[string]bool{"": true, "hoje": true, "7d": true, "30d": true}
-	types = map[string]bool{"": true, "mensagens": true, "arquivos": true, "canais": true, "pessoas": true}
+	dates = map[string]bool{"": true, "today": true, "7d": true, "30d": true}
+	types = map[string]bool{"": true, "messages": true, "files": true, "channels": true, "people": true}
 )
 
 func Index(r *web.Request) *web.Response {

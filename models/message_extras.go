@@ -7,7 +7,7 @@ type MentionKind string
 const (
 	MentionUser    MentionKind = "user"
 	MentionGroup   MentionKind = "group"
-	MentionChannel MentionKind = "canal"
+	MentionChannel MentionKind = "channel"
 )
 
 type MessageMention struct {

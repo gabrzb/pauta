@@ -28,10 +28,10 @@ type Row struct {
 type Status string
 
 const (
-	StatusActive    Status = "ativos"
-	StatusSuspended Status = "suspensos"
-	StatusNoAdmin   Status = "sem-admin"
-	StatusInvited   Status = "convite"
+	StatusActive    Status = "active"
+	StatusSuspended Status = "suspended"
+	StatusNoAdmin   Status = "no-admin"
+	StatusInvited   Status = "invited"
 )
 
 type OverviewFilters struct {

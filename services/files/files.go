@@ -28,19 +28,19 @@ import (
 
 var kinds = map[string]string{
 	"application/pdf":          "pdf",
-	"image/jpeg":               "imagem",
-	"image/png":                "imagem",
-	"image/gif":                "imagem",
-	"image/webp":               "imagem",
-	"image/heic":               "imagem",
-	"text/csv":                 "planilha",
-	"application/vnd.ms-excel": "planilha",
-	"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "planilha",
-	"application/vnd.oasis.opendocument.spreadsheet":                    "planilha",
-	"text/plain":         "texto",
-	"application/msword": "texto",
-	"application/vnd.openxmlformats-officedocument.wordprocessingml.document": "texto",
-	"application/vnd.oasis.opendocument.text":                                 "texto",
+	"image/jpeg":               "image",
+	"image/png":                "image",
+	"image/gif":                "image",
+	"image/webp":               "image",
+	"image/heic":               "image",
+	"text/csv":                 "spreadsheet",
+	"application/vnd.ms-excel": "spreadsheet",
+	"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "spreadsheet",
+	"application/vnd.oasis.opendocument.spreadsheet":                    "spreadsheet",
+	"text/plain":         "text",
+	"application/msword": "text",
+	"application/vnd.openxmlformats-officedocument.wordprocessingml.document": "text",
+	"application/vnd.oasis.opendocument.text":                                 "text",
 }
 
 var (

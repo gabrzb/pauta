@@ -23,7 +23,7 @@ export function CreateChannel({ trigger, children }: { trigger: ReactElement; ch
     const [open, setOpen] = useState(false);
     const form = useForm({ name: '', description: '', private: false });
     const { name } = form.data;
-    const taken = [...s.convs, ...s.others].some((c) => c.kind === 'canal' && c.name === name);
+    const taken = [...s.convs, ...s.others].some((c) => c.kind === 'channel' && c.name === name);
     const valid = isChannelName(name) && !taken;
     const error = form.errors.name ?? (taken ? 'Já existe um canal com esse nome.' : undefined);
     return (

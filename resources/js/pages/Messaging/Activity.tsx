@@ -9,7 +9,7 @@ import type { Note } from '@/types';
 
 export default function Activity({ items }: { items: Note[] }) {
     const { ws } = useWorkspace();
-    const tab = new URLSearchParams(usePage().url.split('?')[1]).get('tipo') ?? 'tudo';
+    const tab = new URLSearchParams(usePage().url.split('?')[1]).get('type') ?? 'all';
     return (
         <>
             <PageHeader title="Atividade" sub="Menções e respostas às suas threads, de todos os seus workspaces">
@@ -21,12 +21,12 @@ export default function Activity({ items }: { items: Note[] }) {
                 )}
                 <Tabs
                     value={tab}
-                    onValueChange={(v) => router.get(`/w/${ws}/activity`, v === 'tudo' ? {} : { tipo: v as string })}
+                    onValueChange={(v) => router.get(`/w/${ws}/activity`, v === 'all' ? {} : { type: v as string })}
                 >
                     <TabsList>
-                        <TabsTrigger value="tudo">Tudo</TabsTrigger>
-                        <TabsTrigger value="mencao">Menções</TabsTrigger>
-                        <TabsTrigger value="resposta">Threads</TabsTrigger>
+                        <TabsTrigger value="all">Tudo</TabsTrigger>
+                        <TabsTrigger value="mention">Menções</TabsTrigger>
+                        <TabsTrigger value="reply">Threads</TabsTrigger>
                     </TabsList>
                 </Tabs>
             </PageHeader>

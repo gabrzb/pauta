@@ -46,7 +46,7 @@ const dark = matchMedia('(prefers-color-scheme: dark)');
 const applyTheme = () => {
     const on = html.classList.toggle(
         'dark',
-        html.dataset.theme === 'escuro' || (html.dataset.theme === 'sistema' && dark.matches),
+        html.dataset.theme === 'dark' || (html.dataset.theme === 'system' && dark.matches),
     );
     document.querySelector('[name=theme-color]')?.setAttribute('content', on ? '#1c1917' : '#fafaf9');
 };

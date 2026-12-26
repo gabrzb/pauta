@@ -51,10 +51,10 @@ type Person struct {
 }
 
 type Results struct {
-	Messages []Message `json:"mensagens"`
-	Files    []File    `json:"arquivos"`
-	Channels []Channel `json:"canais"`
-	People   []Person  `json:"pessoas"`
+	Messages []Message `json:"messages"`
+	Files    []File    `json:"files"`
+	Channels []Channel `json:"channels"`
+	People   []Person  `json:"people"`
 }
 
 func Search(ctx context.Context, actor *models.Actor, f Filters) (*Results, error) {
@@ -62,22 +62,22 @@ func Search(ctx context.Context, actor *models.Actor, f Filters) (*Results, erro
 	res := &Results{Messages: []Message{}, Files: []File{}, Channels: []Channel{}, People: []Person{}}
 	var err error
 	filtered := f.Q != "" || f.From != 0 || f.In != 0 || f.Since != ""
-	if wants(f, "mensagens") && filtered {
+	if wants(f, "messages") && filtered {
 		if res.Messages, err = messages(ctx, actor, f); err != nil {
 			return nil, err
 		}
 	}
-	if wants(f, "arquivos") && (filtered || f.Type == "arquivos") {
+	if wants(f, "files") && (filtered || f.Type == "files") {
 		if res.Files, err = files(ctx, actor, f); err != nil {
 			return nil, err
 		}
 	}
-	if wants(f, "canais") && f.From == 0 && f.Since == "" {
+	if wants(f, "channels") && f.From == 0 && f.Since == "" {
 		if res.Channels, err = channels(ctx, actor, f.Q); err != nil {
 			return nil, err
 		}
 	}
-	if wants(f, "pessoas") && f.In == 0 && f.Since == "" {
+	if wants(f, "people") && f.In == 0 && f.Since == "" {
 		if res.People, err = people(ctx, actor, f.Q); err != nil {
 			return nil, err
 		}
@@ -191,7 +191,7 @@ func narrow(ctx context.Context, q *db.Query, table, author string, f Filters) *
 	}
 	now := date.Now(ctx)
 	switch f.Since {
-	case "hoje":
+	case "today":
 		today := now.In(f.Zone)
 		q = q.WhereGe(table+".created_at", time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, f.Zone))
 	case "7d":

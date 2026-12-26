@@ -108,10 +108,10 @@ func TestJoiningAChannelPutsItInTheSidebar(t *testing.T) {
 	owner := client.Create(factories.User)
 	ws := tests.Workspace(t, client, &owner, "Atlas")
 	carla, _ := tests.Member(t, client, ws, models.RoleMember)
-	produto := tests.Channel(t, client, ws, "produto", false, &owner)
-	tests.Message(t, client, produto, &owner, nil)
+	product := tests.Channel(t, client, ws, "produto", false, &owner)
+	tests.Message(t, client, product, &owner, nil)
 
-	client.ActingAs(&carla).WithoutRedirects().Post(path(produto, "/members"), nil).AssertRedirect(path(produto, ""))
+	client.ActingAs(&carla).WithoutRedirects().Post(path(product, "/members"), nil).AssertRedirect(path(product, ""))
 
 	res := client.ActingAs(&carla).Get("/w/atlas/channels").
 		AssertProp("conversations.0.name", "produto").
@@ -127,12 +127,12 @@ func TestLeavingAChannel(t *testing.T) {
 	owner := client.Create(factories.User)
 	ws := tests.Workspace(t, client, &owner, "Atlas")
 	carla, _ := tests.Member(t, client, ws, models.RoleMember)
-	produto := tests.Channel(t, client, ws, "produto", true, &owner, &carla)
+	product := tests.Channel(t, client, ws, "produto", true, &owner, &carla)
 
-	client.ActingAs(&carla).WithoutRedirects().Delete(path(produto, "/members")).AssertStatus(302)
+	client.ActingAs(&carla).WithoutRedirects().Delete(path(product, "/members")).AssertStatus(302)
 
-	client.AssertDatabaseMissing("conversation_members", db.Values{"conversation_id": produto.ID, "user_id": carla.ID})
-	client.ActingAs(&carla).Get(path(produto, "")).AssertNotFound()
+	client.AssertDatabaseMissing("conversation_members", db.Values{"conversation_id": product.ID, "user_id": carla.ID})
+	client.ActingAs(&carla).Get(path(product, "")).AssertNotFound()
 }
 
 func TestConfiguringAChannel(t *testing.T) {
@@ -141,16 +141,16 @@ func TestConfiguringAChannel(t *testing.T) {
 	ws := tests.Workspace(t, client, &owner, "Atlas")
 	carla, _ := tests.Member(t, client, ws, models.RoleMember)
 	roberto, _ := tests.Member(t, client, ws, models.RoleMessagesOnly)
-	produto := tests.Channel(t, client, ws, "produto", false, &carla, &roberto)
+	product := tests.Channel(t, client, ws, "produto", false, &carla, &roberto)
 
-	client.ActingAs(&carla).Get(path(produto, "/settings")).AssertOK().
+	client.ActingAs(&carla).Get(path(product, "/settings")).AssertOK().
 		AssertInertia("Conversations/Settings").AssertProp("conversation.name", "produto")
-	client.ActingAs(&carla).From(path(produto, "/settings")).
-		PutJSON(path(produto, ""), map[string]any{"name": "produto-3", "topic": "Roadmap", "description": "Tudo de produto"}).
+	client.ActingAs(&carla).From(path(product, "/settings")).
+		PutJSON(path(product, ""), map[string]any{"name": "produto-3", "topic": "Roadmap", "description": "Tudo de produto"}).
 		AssertFlash("success", "Canal atualizado")
-	client.AssertDatabaseHas("conversations", db.Values{"id": produto.ID, "name": "produto-3", "topic": "Roadmap", "description": "Tudo de produto"})
+	client.AssertDatabaseHas("conversations", db.Values{"id": product.ID, "name": "produto-3", "topic": "Roadmap", "description": "Tudo de produto"})
 
-	client.ActingAs(&roberto).PutJSON(path(produto, ""), map[string]any{"name": "meu-canal"}).AssertForbidden()
+	client.ActingAs(&roberto).PutJSON(path(product, ""), map[string]any{"name": "meu-canal"}).AssertForbidden()
 }
 
 func TestMutingAChannelHidesItsUnreadCount(t *testing.T) {
@@ -158,13 +158,13 @@ func TestMutingAChannelHidesItsUnreadCount(t *testing.T) {
 	owner := client.Create(factories.User)
 	ws := tests.Workspace(t, client, &owner, "Atlas")
 	carla, _ := tests.Member(t, client, ws, models.RoleMember)
-	produto := tests.Channel(t, client, ws, "produto", false, &owner, &carla)
-	tests.Message(t, client, produto, &owner, nil)
+	product := tests.Channel(t, client, ws, "produto", false, &owner, &carla)
+	tests.Message(t, client, product, &owner, nil)
 
 	client.ActingAs(&carla).Get("/w/atlas/channels").AssertProp("conversations.0.unread", 1)
-	client.ActingAs(&carla).From(path(produto, "/settings")).Post(path(produto, "/mute"), nil).AssertOK()
+	client.ActingAs(&carla).From(path(product, "/settings")).Post(path(product, "/mute"), nil).AssertOK()
 	client.ActingAs(&carla).Get("/w/atlas/channels").AssertProp("conversations.0.unread", 0).AssertProp("conversations.0.muted", true)
-	client.ActingAs(&carla).From(path(produto, "/settings")).Delete(path(produto, "/mute")).AssertOK()
+	client.ActingAs(&carla).From(path(product, "/settings")).Delete(path(product, "/mute")).AssertOK()
 	client.ActingAs(&carla).Get("/w/atlas/channels").AssertProp("conversations.0.unread", 1)
 }
 
@@ -173,21 +173,21 @@ func TestUnreadCountsLikeThePrototype(t *testing.T) {
 	owner := client.Create(factories.User)
 	ws := tests.Workspace(t, client, &owner, "Atlas")
 	carla, _ := tests.Member(t, client, ws, models.RoleMember)
-	produto := tests.Channel(t, client, ws, "produto", false, &owner, &carla)
+	product := tests.Channel(t, client, ws, "produto", false, &owner, &carla)
 
-	first := tests.Message(t, client, produto, &owner, nil)
-	tests.Message(t, client, produto, &carla, nil)
-	tests.Message(t, client, produto, &owner, &first)
-	deleted := tests.Message(t, client, produto, &owner, nil)
+	first := tests.Message(t, client, product, &owner, nil)
+	tests.Message(t, client, product, &carla, nil)
+	tests.Message(t, client, product, &owner, &first)
+	deleted := tests.Message(t, client, product, &owner, nil)
 	if _, err := model.Query[models.Message]().WhereEq("id", deleted.ID).Update(client.Context(), db.Values{"deleted_at": db.Raw("now()")}); err != nil {
 		t.Fatal(err)
 	}
-	tests.Message(t, client, produto, &owner, nil)
+	tests.Message(t, client, product, &owner, nil)
 
 	client.ActingAs(&carla).Get("/w/atlas/channels").AssertProp("conversations.0.unread", 2)
-	client.ActingAs(&carla).Get(path(produto, "")).AssertProp("access", "member").AssertProp("conversations.0.unread", 0)
+	client.ActingAs(&carla).Get(path(product, "")).AssertProp("access", "member").AssertProp("conversations.0.unread", 0)
 	client.ActingAs(&carla).Get("/w/atlas/channels").AssertProp("conversations.0.unread", 0)
-	tests.Message(t, client, produto, &owner, nil)
+	tests.Message(t, client, product, &owner, nil)
 	client.ActingAs(&carla).Get("/w/atlas/channels").AssertProp("conversations.0.unread", 1)
 }
 
@@ -197,22 +197,22 @@ func TestArchivingAndRestoringAChannel(t *testing.T) {
 	ws := tests.Workspace(t, client, &owner, "Atlas")
 	carla, _ := tests.Member(t, client, ws, models.RoleMember)
 	bruno, _ := tests.Member(t, client, ws, models.RoleMember)
-	produto := tests.Channel(t, client, ws, "produto", false, &owner, &carla, &bruno)
-	if err := model.Update(client.Context(), &produto, db.Values{"created_by": carla.ID}); err != nil {
+	product := tests.Channel(t, client, ws, "produto", false, &owner, &carla, &bruno)
+	if err := model.Update(client.Context(), &product, db.Values{"created_by": carla.ID}); err != nil {
 		t.Fatal(err)
 	}
 
-	client.ActingAs(&bruno).Post(path(produto, "/archive"), nil).AssertForbidden()
-	client.ActingAs(&carla).Post(path(produto, "/archive"), nil).AssertFlash("toast", "#produto arquivado")
+	client.ActingAs(&bruno).Post(path(product, "/archive"), nil).AssertForbidden()
+	client.ActingAs(&carla).Post(path(product, "/archive"), nil).AssertFlash("toast", "#produto arquivado")
 	client.ActingAs(&carla).Get("/w/atlas/channels").AssertProp("conversations", []any{})
-	client.ActingAs(&carla).Get(path(produto, "")).AssertProp("conversation.archived", true)
+	client.ActingAs(&carla).Get(path(product, "")).AssertProp("conversation.archived", true)
 
 	stranger, _ := tests.Member(t, client, ws, models.RoleMember)
-	client.ActingAs(&stranger).Post(path(produto, "/members"), nil).AssertForbidden()
+	client.ActingAs(&stranger).Post(path(product, "/members"), nil).AssertForbidden()
 
-	client.ActingAs(&carla).Delete(path(produto, "/archive")).AssertForbidden()
-	client.ActingAs(&owner).From(path(produto, "")).Delete(path(produto, "/archive")).AssertFlash("success", "#produto restaurado")
-	client.AssertDatabaseHas("conversations", db.Values{"id": produto.ID, "archived_at": nil})
+	client.ActingAs(&carla).Delete(path(product, "/archive")).AssertForbidden()
+	client.ActingAs(&owner).From(path(product, "")).Delete(path(product, "/archive")).AssertFlash("success", "#produto restaurado")
+	client.AssertDatabaseHas("conversations", db.Values{"id": product.ID, "archived_at": nil})
 }
 
 func TestNewMessageOpensTheExistingDM(t *testing.T) {
@@ -258,9 +258,9 @@ func TestUnreadMentionsCountUntilRead(t *testing.T) {
 	owner := client.Create(factories.User)
 	ws := tests.Workspace(t, client, &owner, "Atlas")
 	carla, _ := tests.Member(t, client, ws, models.RoleMember)
-	produto := tests.Channel(t, client, ws, "produto", false, &owner, &carla)
+	product := tests.Channel(t, client, ws, "produto", false, &owner, &carla)
 	send := func(body string) {
-		client.ActingAs(&owner).From(path(produto, "")).PostJSON(path(produto, "/messages"), map[string]any{"body": body}).AssertOK()
+		client.ActingAs(&owner).From(path(product, "")).PostJSON(path(product, "/messages"), map[string]any{"body": body}).AssertOK()
 	}
 
 	send("Bom dia")
@@ -269,7 +269,7 @@ func TestUnreadMentionsCountUntilRead(t *testing.T) {
 	client.ActingAs(&carla).Get("/w/atlas/channels").
 		AssertProp("conversations.0.unread", 3).AssertProp("conversations.0.mentions", 2)
 
-	client.ActingAs(&carla).Get(path(produto, "")).AssertOK()
+	client.ActingAs(&carla).Get(path(product, "")).AssertOK()
 	client.ActingAs(&carla).Get("/w/atlas/channels").AssertProp("conversations.0.mentions", 0)
 }
 
@@ -283,18 +283,18 @@ func TestAddingPeopleToAPrivateChannel(t *testing.T) {
 	guest, _ := tests.Member(t, client, ws, models.RoleGuest)
 	roberto, _ := tests.Member(t, client, ws, models.RoleMessagesOnly)
 	stranger := client.Create(factories.User)
-	diretoria := tests.Channel(t, client, ws, "diretoria", true, &owner, &guest)
-	people := path(diretoria, "/people")
+	board := tests.Channel(t, client, ws, "diretoria", true, &owner, &guest)
+	people := path(board, "/people")
 	add := func(ids ...int64) map[string]any { return map[string]any{"user_ids": ids} }
 
 	client.ActingAs(&rafael).PostJSON(people, add(rafael.ID)).AssertNotFound()
 	client.ActingAs(&guest).PostJSON(people, add(carla.ID)).AssertForbidden()
 	client.ActingAs(&owner).PostJSON(people, add(carla.ID, stranger.ID)).AssertNotFound()
 	client.ActingAs(&owner).PostJSON(people, add(roberto.ID)).AssertNotFound()
-	client.AssertDatabaseMissing("conversation_members", db.Values{"conversation_id": diretoria.ID, "user_id": carla.ID})
+	client.AssertDatabaseMissing("conversation_members", db.Values{"conversation_id": board.ID, "user_id": carla.ID})
 
-	client.ActingAs(&owner).From(path(diretoria, "")).PostJSON(people, add(carla.ID, guest.ID)).AssertOK()
-	client.ActingAs(&carla).Get(path(diretoria, "")).AssertProp("access", "member")
+	client.ActingAs(&owner).From(path(board, "")).PostJSON(people, add(carla.ID, guest.ID)).AssertOK()
+	client.ActingAs(&carla).Get(path(board, "")).AssertProp("access", "member")
 	broadcasts.AssertBroadcasted(func(e events.InboxChanged, _ broadcasttest.Broadcast) bool {
 		return e.Joined && slices.Equal(e.UserIDs, []int64{carla.ID})
 	})
@@ -305,16 +305,16 @@ func TestTheConversationTellsWhereTheUnreadStart(t *testing.T) {
 	owner := client.Create(factories.User)
 	ws := tests.Workspace(t, client, &owner, "Atlas")
 	carla, _ := tests.Member(t, client, ws, models.RoleMember)
-	produto := tests.Channel(t, client, ws, "produto", false, &owner, &carla)
-	tests.Message(t, client, produto, &owner, nil)
-	client.ActingAs(&carla).Get(path(produto, "")).AssertOK()
+	product := tests.Channel(t, client, ws, "produto", false, &owner, &carla)
+	tests.Message(t, client, product, &owner, nil)
+	client.ActingAs(&carla).Get(path(product, "")).AssertOK()
 
-	tests.Message(t, client, produto, &carla, nil)
-	first := tests.Message(t, client, produto, &owner, nil)
-	tests.Message(t, client, produto, &owner, nil)
+	tests.Message(t, client, product, &carla, nil)
+	first := tests.Message(t, client, product, &owner, nil)
+	tests.Message(t, client, product, &owner, nil)
 
-	client.ActingAs(&carla).Get(path(produto, "")).AssertProp("unread", first.ID)
-	client.ActingAs(&carla).Get(path(produto, "")).AssertProp("unread", 0)
+	client.ActingAs(&carla).Get(path(product, "")).AssertProp("unread", first.ID)
+	client.ActingAs(&carla).Get(path(product, "")).AssertProp("unread", 0)
 }
 
 func TestThePeoplePickerAndGroupHandlesFollowTheDirectory(t *testing.T) {

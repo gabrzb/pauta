@@ -91,7 +91,7 @@ func TestAConversationPagesByCursor(t *testing.T) {
 		t.Fatalf("first page = %d messages, older = %v", len(page), older)
 	}
 
-	res = r.client.ActingAs(&r.carla).Get(fmt.Sprintf("%s?desde=%d", r.convPath(), int64(older))).AssertOK()
+	res = r.client.ActingAs(&r.carla).Get(fmt.Sprintf("%s?from=%d", r.convPath(), int64(older))).AssertOK()
 	page = res.Prop[[]map[string]any]("messages")
 	if len(page) != 55 || page[0]["id"] != fmt.Sprint(first.ID) {
 		t.Errorf("window = %d messages, want the older ones and the newest", len(page))
@@ -118,7 +118,7 @@ func TestRepliesComeInPagesAndOnlyForTheOpenThread(t *testing.T) {
 	res.AssertProp("messages.0.thread.replies", 55).
 		AssertProp("messages.0.thread.users", []any{fmt.Sprint(r.owner.ID), fmt.Sprint(r.carla.ID)})
 
-	thread := fmt.Sprintf("?painel=thread:%d", root.ID)
+	thread := fmt.Sprintf("?panel=thread:%d", root.ID)
 	res, page = get(thread)
 	if len(page) != 1+messaging.PageSize {
 		t.Errorf("the thread brought %d messages", len(page))
@@ -136,6 +136,17 @@ func TestRepliesComeInPagesAndOnlyForTheOpenThread(t *testing.T) {
 	res.AssertProp("messages", []any{})
 }
 
+func TestLinksWithTheOldParametersStillOpen(t *testing.T) {
+	r := newRoom(t)
+	browser := r.client.ActingAs(&r.carla).WithoutRedirects()
+
+	browser.Get(r.convPath() + "?desde=7&painel=thread:7").AssertRedirect(r.convPath() + "?from=7&panel=thread%3A7")
+	browser.Get("/w/atlas/activity?tipo=mencao").AssertRedirect("/w/atlas/activity?type=mention")
+	browser.Get(r.convPath() + "?painel=perfil:7").AssertRedirect(r.convPath() + "?panel=profile%3A7")
+	browser.Get("/superadmin?status=sem-admin").AssertRedirect("/superadmin?status=no-admin")
+	browser.Get("/setup?etapa=servidor").AssertRedirect("/setup?step=server")
+}
+
 func TestAConversationOpensAtAnOldMessageEvenFarFromTheNewest(t *testing.T) {
 	r := newRoom(t)
 	rows := make([]models.Message, messaging.MaxWindow+60)
@@ -147,14 +158,14 @@ func TestAConversationOpensAtAnOldMessageEvenFarFromTheNewest(t *testing.T) {
 	}
 	old := last(t, r.client).ID - messaging.MaxWindow - 5
 
-	res := r.client.ActingAs(&r.carla).Get(fmt.Sprintf("%s?desde=%d", r.convPath(), old)).AssertOK()
+	res := r.client.ActingAs(&r.carla).Get(fmt.Sprintf("%s?from=%d", r.convPath(), old)).AssertOK()
 	page := res.Prop[[]map[string]any]("messages")
 	if len(page) != messaging.MaxWindow || page[0]["id"] != fmt.Sprint(old) {
 		t.Errorf("window = %d messages", len(page))
 	}
 	res.AssertProp("newer", true).AssertProp("older", old-messaging.PageSize)
 
-	res = r.client.ActingAs(&r.carla).Get(fmt.Sprintf("%s?desde=%d", r.convPath(), last(t, r.client).ID)).AssertOK()
+	res = r.client.ActingAs(&r.carla).Get(fmt.Sprintf("%s?from=%d", r.convPath(), last(t, r.client).ID)).AssertOK()
 	if page := res.Prop[[]map[string]any]("messages"); len(page) != messaging.PageSize {
 		t.Errorf("page = %d messages", len(page))
 	}
@@ -322,10 +333,10 @@ func TestMentionsAreRecordedOnTheServer(t *testing.T) {
 	r.send(&r.owner, map[string]any{"body": "@Carla Mendes pode revisar? @canal"})
 	msg := last(t, r.client)
 	r.client.AssertDatabaseHas("message_mentions", db.Values{"message_id": msg.ID, "kind": "user", "user_id": r.carla.ID})
-	r.client.AssertDatabaseHas("message_mentions", db.Values{"message_id": msg.ID, "kind": "canal"})
+	r.client.AssertDatabaseHas("message_mentions", db.Values{"message_id": msg.ID, "kind": "channel"})
 
 	r.client.ActingAs(&r.owner).From(r.convPath()).PatchJSON(msgPath(msg, ""), map[string]any{"body": "@Carla Mendes pode revisar?"}).AssertOK()
-	r.client.AssertDatabaseMissing("message_mentions", db.Values{"message_id": msg.ID, "kind": "canal"})
+	r.client.AssertDatabaseMissing("message_mentions", db.Values{"message_id": msg.ID, "kind": "channel"})
 	r.client.AssertDatabaseHas("message_mentions", db.Values{"message_id": msg.ID, "kind": "user", "user_id": r.carla.ID})
 
 	r.send(&roberto, map[string]any{"body": "@canal cheguei"})

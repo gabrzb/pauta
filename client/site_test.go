@@ -62,7 +62,7 @@ func TestConnectKeepsOnlyAPautaServer(t *testing.T) {
 func TestOnlyTheServersOwnPagesStayInTheWindow(t *testing.T) {
 	const base = "https://chat.empresa.com.br"
 	for raw, want := range map[string]place{
-		base + "/w/atlas/c/2?desde=1#m-1":           page,
+		base + "/w/atlas/c/2?from=1#m-1":           page,
 		base:                                        page,
 		base + "/w/atlas/files/7":                   file,
 		base + "/superadmin/history/export":         page,
@@ -87,7 +87,7 @@ func TestAFileLinkCarriesTheLoginOnlyToTheServer(t *testing.T) {
 	defer storage.Close()
 	web := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		target := storage.URL + "/ata.pdf?assinatura=1"
-		if c, err := r.Cookie("sessao"); err != nil || c.Value != "abc" {
+		if c, err := r.Cookie("session"); err != nil || c.Value != "abc" {
 			target = "/login"
 		}
 		http.Redirect(w, r, target, http.StatusFound)
@@ -95,7 +95,7 @@ func TestAFileLinkCarriesTheLoginOnlyToTheServer(t *testing.T) {
 	defer web.Close()
 	link := web.URL + "/w/atlas/files/7"
 
-	got, err := signedLink(context.Background(), link, []*http.Cookie{{Name: "sessao", Value: "abc"}})
+	got, err := signedLink(context.Background(), link, []*http.Cookie{{Name: "session", Value: "abc"}})
 	if err != nil || got != storage.URL+"/ata.pdf?assinatura=1" {
 		t.Errorf("signedLink = %q, %v", got, err)
 	}

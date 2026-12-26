@@ -115,7 +115,7 @@ function Thread({ id, onClose }: { id: string; onClose: () => void }) {
                     />
                     <label className="flex items-center gap-2 text-xs text-muted-foreground">
                         <Checkbox checked={alsoSend} onCheckedChange={(v) => setAlsoSend(!!v)} />
-                        Também enviar para {conv.kind === 'canal' ? `#${conv.name}` : 'a conversa'}
+                        Também enviar para {conv.kind === 'channel' ? `#${conv.name}` : 'a conversa'}
                     </label>
                 </div>
             )}
@@ -143,7 +143,7 @@ function Profile({ id, onClose }: { id: string; onClose: () => void }) {
                     {u.status && <p className="mt-1">{u.status}</p>}
                 </div>
                 {u.id === s.me.id ? (
-                    <Button variant="outline" render={<Link href={`/w/${s.ws}/profile?editar`} />}>
+                    <Button variant="outline" render={<Link href={`/w/${s.ws}/profile?edit`} />}>
                         Editar perfil
                     </Button>
                 ) : (
@@ -226,7 +226,7 @@ function InThisDm({ person }: { person: string }) {
                                     <a
                                         href={`/w/${s.ws}/files/${f.id}`}
                                         {...newTab}
-                                        onClick={(e) => f.kind === 'imagem' && (e.preventDefault(), setViewing(f))}
+                                        onClick={(e) => f.kind === 'image' && (e.preventDefault(), setViewing(f))}
                                         className="group flex items-center gap-2.5 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                     >
                                         <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted">
@@ -293,7 +293,7 @@ function Details({ id, onClose }: { id: string; onClose: () => void }) {
             </>
         );
     const canAdd =
-        c.kind === 'canal' && !c.archived && c.members.includes(s.me.id) && s.me.role !== 'guest' && !s.isRestricted;
+        c.kind === 'channel' && !c.archived && c.members.includes(s.me.id) && s.me.role !== 'guest' && !s.isRestricted;
     const { files = [] } = usePage<{ files?: SharedFile[] }>().props;
     return (
         <>
@@ -356,7 +356,7 @@ function Details({ id, onClose }: { id: string; onClose: () => void }) {
                         ))}
                     </section>
                 )}
-                {c.kind === 'canal' && !s.isRestricted && (
+                {c.kind === 'channel' && !s.isRestricted && (
                     <Button variant="outline" render={<Link href={`/w/${s.ws}/c/${id}/settings`} />}>
                         <Settings />
                         Configurar canal
@@ -402,8 +402,8 @@ function AccessCard() {
 export function RightPanel({ spec, onClose }: { spec: string; onClose: () => void }) {
     const [kind, id] = spec.split(':');
     if (kind === 'thread') return <Thread id={id} onClose={onClose} />;
-    if (kind === 'perfil') return <Profile id={id} onClose={onClose} />;
-    if (kind === 'fixadas')
+    if (kind === 'profile') return <Profile id={id} onClose={onClose} />;
+    if (kind === 'pinned')
         return (
             <>
                 <Head title="Mensagens fixadas" onClose={onClose} />

@@ -15,10 +15,10 @@ export function InviteCodeForm() {
                 router.visit(`/invite/${encodeURIComponent(code.trim())}`);
             }}
         >
-            <Label htmlFor="cod">Código do convite</Label>
+            <Label htmlFor="invite-code">Código do convite</Label>
             <div className="flex gap-2">
                 <Input
-                    id="cod"
+                    id="invite-code"
                     placeholder="Ex.: AT-7K2Q9"
                     value={code}
                     onChange={(e) => setCode(e.target.value.toUpperCase())}

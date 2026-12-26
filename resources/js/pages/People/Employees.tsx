@@ -46,7 +46,7 @@ import { asUser, seenAgo, useWorkspace } from '@/lib/workspace';
 import { cn } from '@/lib/utils';
 import { SearchInput } from '@/components/search-input';
 
-type Access = 'ativo' | 'aguardando' | 'expirado' | 'bloqueado';
+type Access = 'active' | 'waiting' | 'expired' | 'blocked';
 
 interface Employee {
     id: number;
@@ -75,18 +75,18 @@ interface Line {
 }
 
 const ACCESS = {
-    ativo: { label: 'Ativo', icon: Check, cls: 'text-muted-foreground' },
-    aguardando: { label: 'Aguardando primeiro acesso', icon: Clock4, cls: 'text-muted-foreground' },
-    expirado: { label: 'Código expirado', icon: ClockAlert, cls: 'text-destructive' },
-    bloqueado: { label: 'Bloqueado', icon: Ban, cls: 'text-destructive' },
+    active: { label: 'Ativo', icon: Check, cls: 'text-muted-foreground' },
+    waiting: { label: 'Aguardando primeiro acesso', icon: Clock4, cls: 'text-muted-foreground' },
+    expired: { label: 'Código expirado', icon: ClockAlert, cls: 'text-destructive' },
+    blocked: { label: 'Bloqueado', icon: Ban, cls: 'text-destructive' },
 } as const;
 
 const blank = (): Line => ({ name: '', employee_number: '', email: '' });
 
 function note(e: Employee) {
-    if (e.access_state === 'bloqueado' && e.blocked_at)
+    if (e.access_state === 'blocked' && e.blocked_at)
         return `Suspenso em ${new Date(e.blocked_at).toLocaleDateString('pt-BR')}`;
-    if (e.access_state === 'aguardando' && e.code_sent_at) return `Código enviado ${seenAgo(e.code_sent_at)}`;
+    if (e.access_state === 'waiting' && e.code_sent_at) return `Código enviado ${seenAgo(e.code_sent_at)}`;
     return ACCESS[e.access_state].label;
 }
 
@@ -104,13 +104,13 @@ function AddEmployees({
     const { ws } = useWorkspace();
     const { errors } = usePage().props;
     const lineErrors = usePage().flash.lineErrors as LineError[] | undefined;
-    const [mode, setMode] = useState<'um' | 'planilha'>(sheet ? 'planilha' : 'um');
+    const [mode, setMode] = useState<'single' | 'sheet'>(sheet ? 'sheet' : 'single');
     const [rows, setRows] = useState<Line[]>([blank()]);
     const [paste, setPaste] = useState('');
     const fieldTeams = groups.filter((g) => g.profile === 'messages_only');
     const [group, setGroup] = useState(fieldTeams[0]?.id ?? '');
     const [busy, setBusy] = useState(false);
-    useEffect(() => setMode(sheet ? 'planilha' : 'um'), [sheet, open]);
+    useEffect(() => setMode(sheet ? 'sheet' : 'single'), [sheet, open]);
 
     const parsed: Line[] = useMemo(
         () =>
@@ -121,7 +121,7 @@ function AddEmployees({
                 .map(([name, employee_number = '', email = '']) => ({ name, employee_number, email })),
         [paste],
     );
-    const list = mode === 'um' ? rows.filter((r) => r.name.trim()) : parsed;
+    const list = mode === 'single' ? rows.filter((r) => r.name.trim()) : parsed;
     const bad = list.filter(
         (r) =>
             r.name.trim().split(/\s+/).length < 2 ||
@@ -159,7 +159,7 @@ function AddEmployees({
                 </SheetHeader>
                 <div className="flex-1 space-y-4 overflow-y-auto p-5">
                     <div role="tablist" className="grid grid-cols-2 rounded-lg bg-muted p-0.5">
-                        {(['um', 'planilha'] as const).map((m) => (
+                        {(['single', 'sheet'] as const).map((m) => (
                             <button
                                 key={m}
                                 role="tab"
@@ -170,11 +170,11 @@ function AddEmployees({
                                     mode === m ? 'border bg-card font-semibold' : 'text-muted-foreground',
                                 )}
                             >
-                                {m === 'um' ? 'Um por um' : 'Planilha'}
+                                {m === 'single' ? 'Um por um' : 'Planilha'}
                             </button>
                         ))}
                     </div>
-                    {mode === 'um' ? (
+                    {mode === 'single' ? (
                         <>
                             {rows.map((r, i) => (
                                 <fieldset key={i} className="space-y-2.5 rounded-lg border bg-card p-3">
@@ -246,9 +246,9 @@ function AddEmployees({
                         </>
                     ) : (
                         <div className="space-y-1.5">
-                            <Label htmlFor="cola">Cole da planilha: nome; matrícula; e-mail</Label>
+                            <Label htmlFor="paste">Cole da planilha: nome; matrícula; e-mail</Label>
                             <Textarea
-                                id="cola"
+                                id="paste"
                                 rows={7}
                                 className="font-mono text-xs"
                                 placeholder={
@@ -261,9 +261,9 @@ function AddEmployees({
                         </div>
                     )}
                     <div className="space-y-1.5">
-                        <Label htmlFor="grp">Grupo</Label>
+                        <Label htmlFor="group">Grupo</Label>
                         <select
-                            id="grp"
+                            id="group"
                             value={group}
                             onChange={(e) => setGroup(e.target.value)}
                             className="h-8 w-full rounded-md border bg-background px-2"
@@ -321,20 +321,20 @@ export default function Employees({ employees, groups }: { employees: Employee[]
     const [open, setOpen] = useState(false);
     const [sheet, setSheet] = useState(false);
     const [q, setQ] = useState('');
-    const [status, setStatus] = useState<'todos' | Access>('todos');
-    const [group, setGroup] = useState('todos');
+    const [status, setStatus] = useState<'all' | Access>('all');
+    const [group, setGroup] = useState('all');
     const [blocking, setBlocking] = useState<Employee | null>(null);
 
     const list = employees.filter(
         (u) =>
             `${u.name} ${u.employee_number ?? ''}`.toLowerCase().includes(q.toLowerCase()) &&
-            (status === 'todos' || u.access_state === status) &&
-            (group === 'todos' || String(u.group_id) === group),
+            (status === 'all' || u.access_state === status) &&
+            (group === 'all' || String(u.group_id) === group),
     );
     const count = (k: Access) => employees.filter((u) => u.access_state === k).length;
     const path = (u: Employee) => `/w/${ws}/admin/employees/${u.id}`;
     const newCode = (u: Employee) => router.post(`${path(u)}/codes`, {}, { preserveScroll: true });
-    const add = (planilha: boolean) => (setSheet(planilha), setOpen(true));
+    const add = (sheet: boolean) => (setSheet(sheet), setOpen(true));
 
     return (
         <div className="flex-1 space-y-5 overflow-y-auto p-4 md:p-6">
@@ -360,14 +360,14 @@ export default function Employees({ employees, groups }: { employees: Employee[]
             <div className="grid grid-cols-3 gap-2 sm:gap-3">
                 {(
                     [
-                        ['ativo', 'Ativos', 'já entraram com o código'],
-                        ['aguardando', 'Aguardando primeiro acesso', 'código enviado, ainda não entraram'],
-                        ['bloqueado', 'Bloqueados', 'acesso suspenso pelo administrador'],
+                        ['active', 'Ativos', 'já entraram com o código'],
+                        ['waiting', 'Aguardando primeiro acesso', 'código enviado, ainda não entraram'],
+                        ['blocked', 'Bloqueados', 'acesso suspenso pelo administrador'],
                     ] as const
                 ).map(([k, l, d]) => (
                     <button
                         key={k}
-                        onClick={() => setStatus(status === k ? 'todos' : k)}
+                        onClick={() => setStatus(status === k ? 'all' : k)}
                         aria-pressed={status === k}
                         className={cn(
                             'flex flex-col rounded-lg border bg-card px-4 py-3 text-left max-sm:px-3 outline-none focus-visible:ring-2 focus-visible:ring-ring',
@@ -393,7 +393,7 @@ export default function Employees({ employees, groups }: { employees: Employee[]
                     onChange={(e) => setGroup(e.target.value)}
                     className="h-8 rounded-md border bg-card px-2 max-md:min-w-0 max-md:flex-1"
                 >
-                    <option value="todos">Grupo: todos</option>
+                    <option value="all">Grupo: todos</option>
                     {groups.map((g) => (
                         <option key={g.id} value={g.id}>
                             {g.name}
@@ -406,7 +406,7 @@ export default function Employees({ employees, groups }: { employees: Employee[]
                     onChange={(e) => setStatus(e.target.value as typeof status)}
                     className="h-8 rounded-md border bg-card px-2 max-md:min-w-0 max-md:flex-1"
                 >
-                    <option value="todos">Status: todos</option>
+                    <option value="all">Status: todos</option>
                     {Object.entries(ACCESS).map(([k, v]) => (
                         <option key={k} value={k}>
                             {v.label}
@@ -453,13 +453,13 @@ export default function Employees({ employees, groups }: { employees: Employee[]
                                     </td>
                                     <td data-cell="actions" className="pr-3 text-right">
                                         <span className="inline-flex items-center gap-1">
-                                            {(u.access_state === 'aguardando' || u.access_state === 'expirado') && (
+                                            {(u.access_state === 'waiting' || u.access_state === 'expired') && (
                                                 <Button size="xs" variant="outline" onClick={() => newCode(u)}>
                                                     <RefreshCw />
                                                     Reenviar código
                                                 </Button>
                                             )}
-                                            {u.access_state === 'bloqueado' && (
+                                            {u.access_state === 'blocked' && (
                                                 <Button
                                                     size="xs"
                                                     variant="outline"
@@ -495,7 +495,7 @@ export default function Employees({ employees, groups }: { employees: Employee[]
                                                         <UserIcon />
                                                         Promover a Membro
                                                     </DropdownMenuItem>
-                                                    {u.access_state !== 'bloqueado' && (
+                                                    {u.access_state !== 'blocked' && (
                                                         <>
                                                             <DropdownMenuSeparator />
                                                             <DropdownMenuItem

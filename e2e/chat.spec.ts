@@ -21,10 +21,10 @@ test('a message from one tab shows up in the other without a reload, and offline
     await signUp(page, 'Ana Souza', email('ana'));
     await createWorkspace(page, 'Rede Norte');
     await expect(page).toHaveURL(/\/w\/rede-norte\/c\/\d+$/);
-    const geral = new URL(page.url()).pathname;
+    const general = new URL(page.url()).pathname;
     const other = await context.newPage();
-    await openLive(other, geral);
-    await openLive(page, geral);
+    await openLive(other, general);
+    await openLive(page, general);
 
     await send(page, 'Bom dia, pessoal');
     await expect(other.getByRole('log').getByText('Bom dia, pessoal')).toBeVisible();
@@ -70,6 +70,14 @@ test('a long thread opens at its newest replies and brings the earlier ones on r
     await page.getByRole('button', { name: 'Respostas anteriores' }).click();
     await expect(page.getByText('Resposta 1 aqui', { exact: true })).toBeAttached();
     await expect(page.getByText('Resposta 52 aqui', { exact: true })).toHaveCount(1);
+
+    const root = (await page.getByRole('log').getByRole('article').first().getAttribute('id'))!.slice(2);
+    const old = `${new URL(page.url()).pathname}?desde=${root}#m-${root}`;
+    await page.goto(old);
+    await expect(page).toHaveURL(new RegExp(`\\?from=${root}#m-${root}$`));
+    await send(page, new URL(old, page.url()).href);
+    const card = page.getByRole('log').getByRole('link', { name: /Quem sai hoje/ });
+    await expect(card).toHaveAttribute('href', new RegExp(`\\?from=${root}#m-${root}$`));
 });
 
 test('going back in time keeps the place, still gets new messages, and the search opens at the message', async ({
@@ -80,7 +88,7 @@ test('going back in time keeps the place, still gets new messages, and the searc
     await signUp(page, 'Bia Rocha', email('bia'));
     await createWorkspace(page, 'Rede Sul');
     await expect(page).toHaveURL(/\/w\/rede-sul\/c\/\d+$/);
-    const geral = new URL(page.url()).pathname;
+    const general = new URL(page.url()).pathname;
     const log = page.getByRole('log');
     const composer = page.getByPlaceholder(/^Mensagem em/);
 
@@ -94,7 +102,7 @@ test('going back in time keeps the place, still gets new messages, and the searc
     for (let i = 2; i <= 60; i++) await send(page, `Rota ${i} saiu`);
     await expect(page.locator('[id^="m-local:"]')).toHaveCount(0);
 
-    await openLive(page, geral);
+    await openLive(page, general);
     await expect(log.getByRole('article')).toHaveCount(50);
     await log.evaluate((el) => el.scrollTo(0, 0));
     await page.getByRole('button', { name: 'Mensagens anteriores' }).click();
@@ -102,7 +110,7 @@ test('going back in time keeps the place, still gets new messages, and the searc
     await expect(log.getByText('Rota 11 saiu', { exact: true })).toBeInViewport();
 
     const other = await context.newPage();
-    await other.goto(geral);
+    await other.goto(general);
     await send(other, 'Chegou agora');
     await expect(log.getByText('Chegou agora')).toBeAttached();
     await expect(log.getByText('Rota 11 saiu', { exact: true })).toBeInViewport();
@@ -111,7 +119,7 @@ test('going back in time keeps the place, still gets new messages, and the searc
     await page.reload();
     await expect(log.getByText('Minha resposta')).toBeAttached();
 
-    await page.goto(geral);
+    await page.goto(general);
     await page.getByRole('button', { name: /Buscar em/ }).click();
     await page.getByPlaceholder('Buscar mensagens, arquivos, canais e pessoas').fill('Rota 2 saiu');
     await page
@@ -138,7 +146,7 @@ test('people are added to a private channel, find where the unread start, and wr
     await page.getByRole('switch').click();
     await page.getByRole('button', { name: 'Criar', exact: true }).click();
     await expect(page.getByPlaceholder('Mensagem em #diretoria')).toBeVisible();
-    const diretoria = new URL(page.url()).pathname;
+    const board = new URL(page.url()).pathname;
 
     await page
         .getByRole('button', { name: /^Detalhes/ })
@@ -164,7 +172,7 @@ test('people are added to a private channel, find where the unread start, and wr
     await composer.press('Enter');
     await expect(page.locator('[id^="m-local:"]')).toHaveCount(0);
 
-    await b.goto(diretoria);
+    await b.goto(board);
     await expect(b.getByRole('separator').getByText('Novas mensagens')).toBeInViewport();
     await expect(b.getByRole('log').getByText('Pauta 1', { exact: true })).toBeInViewport();
     await b.getByRole('button', { name: 'Ir para o fim' }).click();
@@ -172,7 +180,7 @@ test('people are added to a private channel, find where the unread start, and wr
     await expect(b.getByRole('button', { name: 'Ir para o fim' })).toHaveCount(0);
 
     await b.goto('/w/rede-leste');
-    await expect(b).toHaveURL(new RegExp(`${diretoria}$`));
+    await expect(b).toHaveURL(new RegExp(`${board}$`));
 
     await page.getByRole('button', { name: 'Nova mensagem', exact: true }).click();
     await page.getByRole('dialog').getByText('Bruno Reis').click();

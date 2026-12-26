@@ -112,7 +112,7 @@ test('on a phone, "Você" leads to the personal pages and logs out', async ({ pa
     for (let x = 80; x <= 300; x += 20) await touch('touchMove', x);
     await touch('touchEnd');
     await expect(page).toHaveURL(/\/w\/doca-norte$/);
-    await expect(page.locator('#conteudo')).toBeHidden();
+    await expect(page.locator('#content')).toBeHidden();
     await page.getByRole('link', { name: 'geral' }).click();
     await expect(list).toBeHidden();
 
@@ -162,7 +162,7 @@ test('on a phone, going back closes the window on top and nothing else', async (
     await expect(page.getByPlaceholder('Mensagem em #avisos')).toBeVisible();
     await page.goBack();
     await expect(page).toHaveURL(/\/w\/cais-sul$/);
-    await expect(page.locator('#conteudo')).toBeHidden();
+    await expect(page.locator('#content')).toBeHidden();
 
     await page.getByRole('button', { name: 'Buscar' }).click();
     await page.getByRole('dialog').locator('input').first().fill('geral');
@@ -170,7 +170,7 @@ test('on a phone, going back closes the window on top and nothing else', async (
     await expect(page.getByPlaceholder('Mensagem em #geral')).toBeVisible();
     await page.goBack();
     await expect(page).toHaveURL(/\/w\/cais-sul$/);
-    await expect(page.locator('#conteudo')).toBeHidden();
+    await expect(page.locator('#content')).toBeHidden();
 
     await page.getByRole('link', { name: 'geral' }).click();
     await page.getByPlaceholder('Mensagem em #geral').fill('Carga liberada');
@@ -190,7 +190,7 @@ test('on a phone, going back closes the window on top and nothing else', async (
     await expect(sent).toBeVisible();
     await page.goBack();
     await expect(page).toHaveURL(/\/w\/cais-sul$/);
-    await expect(page.locator('#conteudo')).toBeHidden();
+    await expect(page.locator('#content')).toBeHidden();
     await page.goBack();
     await expect(page).toHaveURL(/\/people$/);
 });

@@ -20,8 +20,8 @@ func TestActivityShowsMentionsAndRepliesToMyThreads(t *testing.T) {
 	r.send(&r.owner, map[string]any{"body": "@" + r.owner.Name + " nota para mim"})
 
 	r.client.ActingAs(&r.owner).Get("/w/atlas/activity").AssertOK().
-		AssertProp("items.0.text", "respondido").AssertProp("items.0.kind", "resposta").
-		AssertProp("items.1.kind", "mencao").
+		AssertProp("items.0.text", "respondido").AssertProp("items.0.kind", "reply").
+		AssertProp("items.1.kind", "mention").
 		AssertPropMissing("items.2")
 	r.client.ActingAs(&r.carla).Get("/w/atlas/activity").AssertOK().AssertProp("items", []any{})
 }

@@ -112,12 +112,12 @@ func TestABlockedEmployeeLosesTheirChannelsAtOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rota := tests.Channel(t, client, ws, "rotas", false, &ana, &diego)
-	subscribe(client, &diego, fmt.Sprintf("private-conversations.%d", rota.ID)).AssertOK()
+	routes := tests.Channel(t, client, ws, "rotas", false, &ana, &diego)
+	subscribe(client, &diego, fmt.Sprintf("private-conversations.%d", routes.ID)).AssertOK()
 
 	client.ActingAs(&ana).From("/w/atlas/admin/employees").Post(fmt.Sprintf("/w/atlas/admin/employees/%d/block", member.ID), nil).AssertOK()
 
-	subscribe(client, &diego, fmt.Sprintf("private-conversations.%d", rota.ID)).AssertForbidden()
+	subscribe(client, &diego, fmt.Sprintf("private-conversations.%d", routes.ID)).AssertForbidden()
 	subscribe(client, &diego, "presence-workspaces.atlas").AssertForbidden()
 	client.ActingAs(&diego).Get("/w/atlas").AssertNotFound()
 }

@@ -35,15 +35,15 @@ func (r Role) Administers() bool {
 }
 
 // AccessState is whether a member may get in. An employee waits until they
-// redeem the code e-mailed to them; "expirado" is never stored, it is a
+// redeem the code e-mailed to them; "expired" is never stored, it is a
 // waiting member whose last code ran out.
 type AccessState string
 
 const (
-	AccessActive  AccessState = "ativo"
-	AccessWaiting AccessState = "aguardando"
-	AccessExpired AccessState = "expirado"
-	AccessBlocked AccessState = "bloqueado"
+	AccessActive  AccessState = "active"
+	AccessWaiting AccessState = "waiting"
+	AccessExpired AccessState = "expired"
+	AccessBlocked AccessState = "blocked"
 )
 
 type WorkspaceMember struct {

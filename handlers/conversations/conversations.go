@@ -81,7 +81,7 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	replies := &messaging.Window{}
-	if thread, ok := strings.CutPrefix(r.URL.Query().Get("painel"), "thread:"); ok {
+	if thread, ok := strings.CutPrefix(r.URL.Query().Get("panel"), "thread:"); ok {
 		if parentID, err := strconv.ParseInt(thread, 10, 64); err == nil {
 			if err := messaging.ReadThread(r, actor.UserID, id, parentID); err != nil {
 				return web.Fail(err)
@@ -92,7 +92,7 @@ func Show(r *web.Request) *web.Response {
 			}
 		}
 	}
-	from, _ := strconv.ParseInt(r.URL.Query().Get("desde"), 10, 64)
+	from, _ := strconv.ParseInt(r.URL.Query().Get("from"), 10, 64)
 	window, err := messaging.Page(r, actor, id, from)
 	if err != nil {
 		return web.Fail(err)

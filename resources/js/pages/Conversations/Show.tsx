@@ -76,7 +76,7 @@ export default function Show({ conversation: c, access, older = 0, newer = false
     // scrollIntoView returns a Promise in recent Chromium; React would call it as the effect's cleanup.
     useEffect(() => {
         const linked = location.hash.startsWith('#m-') && document.getElementById(location.hash.slice(1));
-        const target = linked || document.getElementById('novas');
+        const target = linked || document.getElementById('new-messages');
         anchor.current = target;
         if (target) {
             target.scrollIntoView({ block: 'center' });
@@ -136,7 +136,7 @@ export default function Show({ conversation: c, access, older = 0, newer = false
 
     const other = c.kind === 'dm' ? s.user(c.members.find((m) => m !== s.me.id) ?? '') : null;
     const label = convLabel(c);
-    const details = other ? `perfil:${other.id}` : `detalhes:${id}`;
+    const details = other ? `profile:${other.id}` : `details:${id}`;
     const first = other ?? s.user(c.members.find((m) => m !== s.me.id) ?? '');
     return (
         <>
@@ -146,13 +146,13 @@ export default function Show({ conversation: c, access, older = 0, newer = false
                     size="icon-sm"
                     className="md:hidden"
                     aria-label="Voltar"
-                    render={<Link href={`/w/${s.ws}${c.kind === 'canal' || s.isRestricted ? '' : '/dms'}`} />}
+                    render={<Link href={`/w/${s.ws}${c.kind === 'channel' || s.isRestricted ? '' : '/dms'}`} />}
                 >
                     <ArrowLeft />
                 </Button>
-                <div className={c.kind === 'canal' ? 'min-w-0 sm:shrink-0' : 'min-w-0'}>
+                <div className={c.kind === 'channel' ? 'min-w-0 sm:shrink-0' : 'min-w-0'}>
                     <h1 className="flex items-center gap-1 text-[0.95rem] font-bold">
-                        {c.kind === 'canal' ? (
+                        {c.kind === 'channel' ? (
                             <>
                                 {c.private ? (
                                     <Lock className="size-4 shrink-0" />
@@ -173,13 +173,13 @@ export default function Show({ conversation: c, access, older = 0, newer = false
                         )}
                         {c.muted && <BellOff className="size-3.5 text-muted-foreground" aria-label="silenciado" />}
                     </h1>
-                    {c.kind === 'canal' && (
+                    {c.kind === 'channel' && (
                         <p className="text-xs text-muted-foreground sm:hidden">
                             {c.members.length} {c.members.length === 1 ? 'membro' : 'membros'}
                         </p>
                     )}
                 </div>
-                {c.kind === 'canal' ? (
+                {c.kind === 'channel' ? (
                     <p className="hidden min-w-0 flex-1 truncate text-muted-foreground sm:block">
                         {c.topic || `${c.members.length} ${c.members.length === 1 ? 'pessoa' : 'pessoas'}`}
                     </p>
@@ -205,14 +205,14 @@ export default function Show({ conversation: c, access, older = 0, newer = false
                             {c.members.length}
                         </Button>
                     )}
-                    {c.kind === 'canal' && (
+                    {c.kind === 'channel' && (
                         <Button
                             variant="ghost"
                             size="icon-sm"
                             className="max-sm:hidden"
                             aria-label="Mensagens fixadas"
                             title="Mensagens fixadas"
-                            onClick={() => openPanel(`fixadas:${id}`)}
+                            onClick={() => openPanel(`pinned:${id}`)}
                         >
                             <Pin />
                         </Button>
@@ -231,7 +231,7 @@ export default function Show({ conversation: c, access, older = 0, newer = false
             </header>
             {pinned.length > 0 && (
                 <button
-                    onClick={() => openPanel(`fixadas:${id}`)}
+                    onClick={() => openPanel(`pinned:${id}`)}
                     className="flex shrink-0 items-center gap-2 truncate border-b bg-muted px-4 max-sm:hidden py-1.5 text-left text-xs hover:bg-accent"
                 >
                     <Pin className="size-3" />
@@ -263,7 +263,7 @@ export default function Show({ conversation: c, access, older = 0, newer = false
                                 const el = document.getElementById(`m-${firstId}`);
                                 kept.current = el && { el, top: el.offsetTop };
                                 router.reload({
-                                    data: { desde: older },
+                                    data: { from: older },
                                     only: ['messages', 'older', 'newer', 'olderReplies', 'newerReplies'],
                                     onStart: () => setLoadingOlder(true),
                                     onFinish: () => setLoadingOlder(false),
@@ -279,7 +279,7 @@ export default function Show({ conversation: c, access, older = 0, newer = false
                     {other ? <Avatar user={other} size={56} /> : null}
                     <h2 className="mt-2 text-xl font-bold">{label}</h2>
                     <p className="text-muted-foreground">
-                        {c.kind === 'canal' ? (
+                        {c.kind === 'channel' ? (
                             <>
                                 Criado por {s.user(c.createdBy ?? '').name} em {longDate(c.createdAt)}. {c.description}
                             </>
@@ -367,7 +367,7 @@ export default function Show({ conversation: c, access, older = 0, newer = false
                             convId={id}
                             draftKey={id}
                             placeholder={
-                                c.kind === 'canal'
+                                c.kind === 'channel'
                                     ? `Mensagem em ${label}`
                                     : other
                                       ? `Mensagem para ${label}`
