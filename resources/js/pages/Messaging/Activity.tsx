@@ -6,17 +6,18 @@ import { Button } from '@/components/ui/button';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useWorkspace } from '@/lib/workspace';
 import type { Note } from '@/types';
+import { t } from '@/lang';
 
 export default function Activity({ items }: { items: Note[] }) {
     const { ws } = useWorkspace();
     const tab = new URLSearchParams(usePage().url.split('?')[1]).get('type') ?? 'all';
     return (
         <>
-            <PageHeader title="Atividade" sub="Menções e respostas às suas threads, de todos os seus workspaces">
+            <PageHeader title={t.common.activity} sub={t.chat.activitySub}>
                 {items.some((n) => n.new) && (
                     <Button variant="ghost" size="sm" onClick={() => readMentions(ws, items)}>
                         <CheckCheck />
-                        <span className="max-md:sr-only">Marcar como lidas</span>
+                        <span className="max-md:sr-only">{t.chat.markRead}</span>
                     </Button>
                 )}
                 <Tabs
@@ -24,9 +25,9 @@ export default function Activity({ items }: { items: Note[] }) {
                     onValueChange={(v) => router.get(`/w/${ws}/activity`, v === 'all' ? {} : { type: v as string })}
                 >
                     <TabsList>
-                        <TabsTrigger value="all">Tudo</TabsTrigger>
-                        <TabsTrigger value="mention">Menções</TabsTrigger>
-                        <TabsTrigger value="reply">Threads</TabsTrigger>
+                        <TabsTrigger value="all">{t.chat.all}</TabsTrigger>
+                        <TabsTrigger value="mention">{t.common.mentions}</TabsTrigger>
+                        <TabsTrigger value="reply">{t.chat.threads}</TabsTrigger>
                     </TabsList>
                 </Tabs>
             </PageHeader>
@@ -39,8 +40,8 @@ export default function Activity({ items }: { items: Note[] }) {
                     ))}
                 </ul>
             ) : (
-                <EmptyState icon={AtSign} title="Tudo em dia">
-                    Quando alguém te mencionar ou responder uma thread sua, aparece aqui.
+                <EmptyState icon={AtSign} title={t.chat.allCaughtUp}>
+                    {t.chat.activityEmpty}
                 </EmptyState>
             )}
         </>

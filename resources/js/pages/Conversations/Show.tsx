@@ -12,6 +12,7 @@ import { Monogram } from '@/components/monogram';
 import { convLabel, lastConversation, usePanel, useWorkspace, useWorkspaceActions } from '@/lib/workspace';
 import { useTypists } from '@/lib/realtime';
 import type { Conversation } from '@/types';
+import { locale, t } from '@/lang';
 
 interface Props {
     conversation: Conversation | null;
@@ -22,7 +23,7 @@ interface Props {
 }
 
 const longDate = (day?: string) =>
-    day ? new Date(`${day}T12:00`).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+    day ? new Date(`${day}T12:00`).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' }) : '';
 
 function Kbd({ children, className }: { children: string; className?: string }) {
     return (
@@ -115,18 +116,18 @@ export default function Show({ conversation: c, access, older = 0, newer = false
 
     if (access === 'denied' || !c)
         return (
-            <EmptyState icon={Lock} title="Sem acesso a este canal">
-                Seu perfil só permite os canais do seu grupo. Peça acesso ao responsável.
+            <EmptyState icon={Lock} title={t.chat.noAccess}>
+                {t.chat.noAccessHelp}
             </EmptyState>
         );
     if (access === 'outside')
         return (
             <EmptyState
                 icon={Hash}
-                title={`Você não está em #${c.name}`}
+                title={t.chat.notIn(c.name)}
                 action={
                     !c.archived && (
-                        <Button onClick={() => router.post(`/w/${s.ws}/c/${c.id}/members`)}>Entrar no canal</Button>
+                        <Button onClick={() => router.post(`/w/${s.ws}/c/${c.id}/members`)}>{t.chat.join}</Button>
                     )
                 }
             >
@@ -145,7 +146,7 @@ export default function Show({ conversation: c, access, older = 0, newer = false
                     variant="ghost"
                     size="icon-sm"
                     className="md:hidden"
-                    aria-label="Voltar"
+                    aria-label={t.common.back}
                     render={<Link href={`/w/${s.ws}${c.kind === 'channel' || s.isRestricted ? '' : '/dms'}`} />}
                 >
                     <ArrowLeft />
@@ -164,24 +165,24 @@ export default function Show({ conversation: c, access, older = 0, newer = false
                         ) : (
                             <button
                                 onClick={() => openPanel(details)}
-                                title={other ? 'Ver perfil' : 'Ver detalhes'}
+                                title={other ? t.chat.seeProfile : t.chat.seeDetails}
                                 className="group flex min-w-0 items-center gap-2.5 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
                             >
                                 <Avatar user={first} size={30} />
                                 <span className="truncate group-hover:underline">{c.name || first.name}</span>
                             </button>
                         )}
-                        {c.muted && <BellOff className="size-3.5 text-muted-foreground" aria-label="silenciado" />}
+                        {c.muted && <BellOff className="size-3.5 text-muted-foreground" aria-label={t.chat.muted} />}
                     </h1>
                     {c.kind === 'channel' && (
                         <p className="text-xs text-muted-foreground sm:hidden">
-                            {c.members.length} {c.members.length === 1 ? 'membro' : 'membros'}
+                            {t.common.memberCount(c.members.length)}
                         </p>
                     )}
                 </div>
                 {c.kind === 'channel' ? (
                     <p className="hidden min-w-0 flex-1 truncate text-muted-foreground sm:block">
-                        {c.topic || `${c.members.length} ${c.members.length === 1 ? 'pessoa' : 'pessoas'}`}
+                        {c.topic || t.common.peopleCount(c.members.length)}
                     </p>
                 ) : (
                     !s.isRestricted && (
@@ -198,8 +199,8 @@ export default function Show({ conversation: c, access, older = 0, newer = false
                             size="sm"
                             className="max-sm:hidden"
                             onClick={() => openPanel(details)}
-                            aria-label={`Detalhes, ${c.members.length} ${c.members.length === 1 ? 'membro' : 'membros'}`}
-                            title="Detalhes: membros, fixadas e arquivos"
+                            aria-label={t.chat.detailsOf(t.common.memberCount(c.members.length))}
+                            title={t.chat.detailsHelp}
                         >
                             <Users />
                             {c.members.length}
@@ -210,8 +211,8 @@ export default function Show({ conversation: c, access, older = 0, newer = false
                             variant="ghost"
                             size="icon-sm"
                             className="max-sm:hidden"
-                            aria-label="Mensagens fixadas"
-                            title="Mensagens fixadas"
+                            aria-label={t.chat.pinnedMessages}
+                            title={t.chat.pinnedMessages}
                             onClick={() => openPanel(`pinned:${id}`)}
                         >
                             <Pin />
@@ -222,7 +223,7 @@ export default function Show({ conversation: c, access, older = 0, newer = false
                         variant="ghost"
                         size="icon-sm"
                         className="sm:hidden"
-                        aria-label={other ? 'Ver perfil' : 'Detalhes'}
+                        aria-label={other ? t.chat.seeProfile : t.chat.details}
                         onClick={() => openPanel(details)}
                     >
                         <Info />
@@ -236,7 +237,7 @@ export default function Show({ conversation: c, access, older = 0, newer = false
                 >
                     <Pin className="size-3" />
                     <strong>
-                        {pinned.length} {pinned.length === 1 ? 'fixada' : 'fixadas'}
+                        {pinned.length} {pinned.length === 1 ? t.chat.pinned : 'fixadas'}
                     </strong>
                     <span className="truncate text-muted-foreground">
                         · {pinned.map((m) => m.text.split(/\n|: /)[0].replace(/\*\*/g, '').slice(0, 48)).join('  ·  ')}
@@ -247,7 +248,7 @@ export default function Show({ conversation: c, access, older = 0, newer = false
                 ref={log}
                 className="flex min-h-0 flex-1 touch-pan-y flex-col overflow-y-auto [overflow-anchor:none]"
                 role="log"
-                aria-label={`Mensagens em ${label}`}
+                aria-label={t.chat.messagesIn(label)}
                 onScroll={measure}
                 onWheel={() => (anchor.current = null)}
                 onPointerDown={() => (anchor.current = null)}
@@ -271,7 +272,7 @@ export default function Show({ conversation: c, access, older = 0, newer = false
                             }}
                         >
                             {loadingOlder && <Loader2 className="animate-spin" />}
-                            Mensagens anteriores
+                            {t.chat.olderMessages}
                         </Button>
                     </div>
                 )}
@@ -281,26 +282,25 @@ export default function Show({ conversation: c, access, older = 0, newer = false
                     <p className="text-muted-foreground">
                         {c.kind === 'channel' ? (
                             <>
-                                Criado por {s.user(c.createdBy ?? '').name} em {longDate(c.createdAt)}. {c.description}
+                                {t.chat.createdBy(s.user(c.createdBy ?? '').name, longDate(c.createdAt))}{' '}
+                                {c.description}
                             </>
                         ) : other ? (
                             <>
-                                Início da conversa com {other.name}. {other.title}
+                                {t.chat.startWith(other.name)} {other.title}
                                 {other.title && '.'}
                             </>
                         ) : (
-                            <>Conversa em grupo com {c.name}.</>
+                            t.chat.groupWith(c.name)
                         )}
                     </p>
                 </div>
-                {list.length === 0 && (
-                    <p className="px-4 pb-4 text-muted-foreground">Nenhuma mensagem ainda. Escreva a primeira.</p>
-                )}
+                {list.length === 0 && <p className="px-4 pb-4 text-muted-foreground">{t.chat.noMessages}</p>}
                 <MessageList list={list} unread={firstUnread} />
                 {newer && (
                     <div className="flex justify-center py-4">
                         <Button variant="outline" size="sm" render={<Link href={`/w/${s.ws}/c/${id}`} />}>
-                            Ir para as mensagens recentes
+                            {t.chat.latestMessages}
                         </Button>
                     </div>
                 )}
@@ -315,20 +315,20 @@ export default function Show({ conversation: c, access, older = 0, newer = false
                         onClick={toEnd}
                     >
                         <ArrowDown />
-                        {missed ? 'Novas mensagens' : 'Ir para o fim'}
+                        {missed ? t.chat.newMessages : t.chat.toBottom}
                     </Button>
                 )}
                 {c.archived ? (
                     <div className="flex items-center gap-3 rounded-lg border bg-muted px-3 py-2.5 text-muted-foreground">
                         <Archive className="size-4" />
-                        <span className="flex-1">Este canal está arquivado. Ninguém pode enviar mensagens.</span>
+                        <span className="flex-1">{t.chat.archived}</span>
                         {s.isAdmin && (
                             <Button
                                 size="sm"
                                 variant="outline"
                                 onClick={() => router.delete(`/w/${s.ws}/c/${id}/archive`)}
                             >
-                                Restaurar
+                                {t.chat.restore}
                             </Button>
                         )}
                     </div>
@@ -351,7 +351,7 @@ export default function Show({ conversation: c, access, older = 0, newer = false
                                     </span>
                                     <span>
                                         <strong className="font-semibold text-foreground">{typists.join(', ')}</strong>{' '}
-                                        {typists.length === 1 ? 'está' : 'estão'} digitando…
+                                        {t.chat.typing(typists.length)}
                                     </span>
                                 </>
                             )}
@@ -368,10 +368,10 @@ export default function Show({ conversation: c, access, older = 0, newer = false
                             draftKey={id}
                             placeholder={
                                 c.kind === 'channel'
-                                    ? `Mensagem em ${label}`
+                                    ? t.chat.messageIn(label)
                                     : other
-                                      ? `Mensagem para ${label}`
-                                      : 'Mensagem para o grupo'
+                                      ? t.chat.messageTo(label)
+                                      : t.chat.messageToGroup
                             }
                             onSubmit={(t, f) => {
                                 const reply = quote
@@ -386,12 +386,12 @@ export default function Show({ conversation: c, access, older = 0, newer = false
                         <p className="mt-1 hidden text-[11px] text-muted-foreground md:block">
                             {s.prefs.enterSends ? (
                                 <>
-                                    <Kbd>Enter</Kbd> envia <Kbd className="ml-2">Shift</Kbd> <Kbd>Enter</Kbd> quebra
-                                    linha
+                                    <Kbd>Enter</Kbd> {t.chat.sends} <Kbd className="ml-2">Shift</Kbd> <Kbd>Enter</Kbd>{' '}
+                                    {t.chat.breaksLine}
                                 </>
                             ) : (
                                 <>
-                                    <Kbd>Ctrl</Kbd> <Kbd>Enter</Kbd> envia
+                                    <Kbd>Ctrl</Kbd> <Kbd>Enter</Kbd> {t.chat.sends}
                                 </>
                             )}
                         </p>

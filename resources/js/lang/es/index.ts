@@ -1,4 +1,5 @@
 export { default as auth } from './auth';
+export { default as chat } from './chat';
 export { default as common } from './common';
 export { default as security } from './security';
 export { default as setup } from './setup';

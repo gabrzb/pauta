@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { toast } from 'sonner';
 import { online, typing } from '@/lib/realtime';
 import { useWorkspace } from '@/lib/workspace';
+import { t } from '@/lang';
 
 interface Inbox {
     conversationId: string;
@@ -72,7 +73,7 @@ export function Realtime() {
                 router.reload({
                     only: ['conversations', 'otherChannels', 'members', 'workspaces', 'dms', 'newMentions', 'items'],
                 });
-            if (e.joined) return void toast('Adicionaram você a um canal');
+            if (e.joined) return void toast(t.chat.addedYou);
             const c = s.conv(e.conversationId);
             const where = c
                 ? c.kind === 'channel'
@@ -80,7 +81,7 @@ export function Realtime() {
                     : c.name
                 : (s.workspaces.find((w) => w.id === e.workspace)?.name ?? '');
             const mentioned = e.mentioned.includes(s.me.id);
-            if (mentioned) toast(where ? `Nova menção em ${where}` : 'Nova menção');
+            if (mentioned) toast(t.chat.newMention(where));
 
             const p = s.prefs;
             const clock = new Date().toTimeString().slice(0, 5);
@@ -88,12 +89,9 @@ export function Realtime() {
             if (!wanted || c?.muted || quiet(clock, p.quietFrom, p.quietTo)) return;
             if (mentioned && p.sound) beep();
             if (!document.hidden || !('Notification' in window) || Notification.permission !== 'granted') return;
-            const n = new Notification(
-                mentioned ? `Nova menção${where && ` em ${where}`}` : `Nova mensagem${where && ` em ${where}`}`,
-                {
-                    tag: e.conversationId,
-                },
-            );
+            const n = new Notification(mentioned ? t.chat.newMention(where) : t.chat.newMessage(where), {
+                tag: e.conversationId,
+            });
             n.onclick = () => {
                 focus();
                 router.visit(`/w/${e.workspace ?? s.ws}/c/${e.conversationId}`);
