@@ -3,6 +3,7 @@ import { router } from '@inertiajs/react';
 import { Button } from '@/components/ui/button';
 import { Logo } from '@/components/logo';
 import { usePlatform } from '@/lib/platform';
+import { t } from '@/lang';
 
 export function LogoPicker() {
     const { logo } = usePlatform();
@@ -20,7 +21,7 @@ export function LogoPicker() {
 
     return (
         <div className="space-y-1.5">
-            <p className="text-sm font-medium">Logo</p>
+            <p className="text-sm font-medium">{t.setup.logo}</p>
             <div className="flex flex-wrap items-center gap-4">
                 <Logo />
                 <input
@@ -28,14 +29,14 @@ export function LogoPicker() {
                     type="file"
                     accept="image/png,image/jpeg"
                     className="hidden"
-                    aria-label="Arquivo do logo"
+                    aria-label={t.setup.logoFile}
                     onChange={(e) => {
                         send(e.target.files?.[0]);
                         e.target.value = '';
                     }}
                 />
                 <Button type="button" variant="outline" size="sm" onClick={() => picker.current?.click()}>
-                    Trocar logo
+                    {t.setup.changeLogo}
                 </Button>
                 {logo && (
                     <Button
@@ -44,11 +45,11 @@ export function LogoPicker() {
                         size="sm"
                         onClick={() => router.delete('/superadmin/logo', { preserveScroll: true, preserveState: true })}
                     >
-                        Remover logo
+                        {t.setup.removeLogo}
                     </Button>
                 )}
             </div>
-            <p className="text-xs text-muted-foreground">PNG ou JPG de até 2 MB. A troca vale na hora.</p>
+            <p className="text-xs text-muted-foreground">{t.setup.logoHelp}</p>
             {error && (
                 <p role="alert" className="text-xs text-destructive">
                     {error}

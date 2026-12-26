@@ -1,0 +1,47 @@
+import type en from '../en/setup';
+
+const messages: typeof en = {
+    step: (n: number) => `Passo ${n} de 5`,
+    accountTitle: 'Crie a conta de superadmin',
+    accountSub:
+        'Ela cria os workspaces e cuida da plataforma, mas não participa das conversas. Para conversar, você vai usar outra conta, com outro e-mail.',
+    mailTitle: 'Configure o envio de e-mails',
+    mailSub: (starttls: string) => `Convites e códigos de acesso saem por aqui. ${starttls}`,
+    testing: 'Testando',
+    testAndSave: 'Testar e salvar',
+    testGoesTo: (email: string) => `Um e-mail de teste vai para ${email}. Se o envio falhar, nada é salvo.`,
+    confirmTitle: 'Confirme seu e-mail',
+    confirmSub: 'Toda vez que você entrar, um código vai para este endereço. Se ele estiver errado, corrija agora.',
+    yourEmail: 'Seu e-mail',
+    sendCode: 'Enviar código',
+    didntArrive: 'Não chegou? Veja o spam ou',
+    changeMail: 'troque o servidor de e-mail',
+    keepKeySub: 'Ela só aparece agora. Guarde num gerenciador de senhas ou anote num lugar seguro.',
+    keyTitle: 'Gere uma chave de acesso',
+    keySub: 'Se o e-mail parar de funcionar, o código para entrar não chega. Com a chave, você entra mesmo assim.',
+    keyAgain: 'Você já gerou uma chave. Se não a guardou, gere outra: a anterior para de funcionar.',
+    createAnotherKey: 'Gerar outra chave',
+    createKey: 'Gerar chave',
+    brandTitle: 'Nome e logo',
+    brandSub: 'Aparecem no login, na aba do navegador e nos e-mails. Dá para mudar depois.',
+    workspaceTitle: 'Crie o primeiro workspace',
+    workspaceSub: (days: string, email: string) =>
+        `Quem administra recebe um convite por e-mail, válido por ${days}. Se for você, use um endereço diferente de ${email}.`,
+    createAndFinish: 'Criar e concluir',
+    finish: 'Concluir sem workspace',
+    logo: 'Logo',
+    logoFile: 'Arquivo do logo',
+    changeLogo: 'Trocar logo',
+    removeLogo: 'Remover logo',
+    logoHelp: 'PNG ou JPG de até 2 MB. A troca vale na hora.',
+    starttls: 'A conexão usa STARTTLS, normalmente na porta 587. A porta 465 não funciona.',
+    server: 'Servidor',
+    serverExample: 'smtp.exemplo.com.br',
+    port: 'Porta',
+    user: 'Usuário',
+    passwordSet: 'Senha definida. Preencha só para trocar.',
+    from: 'E-mail do remetente',
+    fromExample: 'nao-responda@exemplo.com.br',
+};
+
+export default messages;

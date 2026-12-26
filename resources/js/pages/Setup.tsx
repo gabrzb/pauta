@@ -6,8 +6,9 @@ import { MailFromField, MailServerFields, STARTTLS, useMailForm } from '@/compon
 import { Copyable } from '@/components/security';
 import { Button } from '@/components/ui/button';
 import { AuthLayout } from '@/layouts/auth-layout';
-import { days, usePlatform } from '@/lib/platform';
+import { usePlatform } from '@/lib/platform';
 import { Field } from '@/components/field';
+import { t } from '@/lang';
 
 interface Settings {
     name: string;
@@ -57,7 +58,7 @@ function Step({
     return (
         <AuthLayout key={title} title={title} sub={sub}>
             {children}
-            <p className="text-xs text-muted-foreground">Passo {number} de 5</p>
+            <p className="text-xs text-muted-foreground">{t.setup.step(number)}</p>
         </AuthLayout>
     );
 }
@@ -86,16 +87,12 @@ function Account() {
     });
 
     return (
-        <Step
-            number={1}
-            title="Crie a conta de superadmin"
-            sub="Ela cria os workspaces e cuida da plataforma, mas não participa das conversas. Para conversar, você vai usar outra conta, com outro e-mail."
-        >
+        <Step number={1} title={t.setup.accountTitle} sub={t.setup.accountSub}>
             <form className="space-y-4" noValidate onSubmit={submit(() => form.post('/setup'))}>
-                <Field label="Nome completo" autoComplete="name" autoFocus {...field('name')} />
-                <Field label="E-mail" type="email" autoComplete="email" {...field('email')} />
-                <Field label="Senha" type="password" autoComplete="new-password" {...field('password')} />
-                <Submit processing={form.processing}>Criar conta</Submit>
+                <Field label={t.common.fullName} autoComplete="name" autoFocus {...field('name')} />
+                <Field label={t.common.email} type="email" autoComplete="email" {...field('email')} />
+                <Field label={t.common.password} type="password" autoComplete="new-password" {...field('password')} />
+                <Submit processing={form.processing}>{t.common.createAccount}</Submit>
             </form>
         </Step>
     );
@@ -105,11 +102,7 @@ function MailServer({ email }: { email: string }) {
     const form = useMailForm();
 
     return (
-        <Step
-            number={2}
-            title="Configure o envio de e-mails"
-            sub={`Convites e códigos de acesso saem por aqui. ${STARTTLS}`}
-        >
+        <Step number={2} title={t.setup.mailTitle} sub={t.setup.mailSub(STARTTLS)}>
             <form
                 className="space-y-4"
                 noValidate
@@ -125,10 +118,8 @@ function MailServer({ email }: { email: string }) {
             >
                 <MailServerFields form={form} />
                 <MailFromField form={form} />
-                <Submit processing={form.processing}>{form.processing ? 'Testando' : 'Testar e salvar'}</Submit>
-                <p className="text-xs text-muted-foreground">
-                    Um e-mail de teste vai para {email}. Se o envio falhar, nada é salvo.
-                </p>
+                <Submit processing={form.processing}>{form.processing ? t.setup.testing : t.setup.testAndSave}</Submit>
+                <p className="text-xs text-muted-foreground">{t.setup.testGoesTo(email)}</p>
             </form>
         </Step>
     );
@@ -139,11 +130,7 @@ function ConfirmEmail({ email }: { email: string }) {
     const code = useForm({ code: '' });
 
     return (
-        <Step
-            number={2}
-            title="Confirme seu e-mail"
-            sub="Toda vez que você entrar, um código vai para este endereço. Se ele estiver errado, corrija agora."
-        >
+        <Step number={2} title={t.setup.confirmTitle} sub={t.setup.confirmSub}>
             <form
                 className="space-y-4"
                 noValidate
@@ -151,7 +138,7 @@ function ConfirmEmail({ email }: { email: string }) {
             >
                 <Field
                     id="email"
-                    label="Seu e-mail"
+                    label={t.setup.yourEmail}
                     type="email"
                     autoComplete="email"
                     value={address.data.email}
@@ -159,7 +146,7 @@ function ConfirmEmail({ email }: { email: string }) {
                     error={address.errors.email}
                 />
                 <Button type="submit" variant="outline" className="h-10 w-full" disabled={address.processing}>
-                    Enviar código
+                    {t.setup.sendCode}
                 </Button>
             </form>
             <form
@@ -169,7 +156,7 @@ function ConfirmEmail({ email }: { email: string }) {
             >
                 <Field
                     id="code"
-                    label="Código de 6 dígitos"
+                    label={t.common.sixDigitCode}
                     inputMode="numeric"
                     autoComplete="one-time-code"
                     maxLength={6}
@@ -177,12 +164,12 @@ function ConfirmEmail({ email }: { email: string }) {
                     onChange={(e) => code.setData('code', e.target.value.replace(/\D/g, ''))}
                     error={code.errors.code}
                 />
-                <Submit processing={code.processing}>Confirmar</Submit>
+                <Submit processing={code.processing}>{t.common.confirm}</Submit>
             </form>
             <p className="text-muted-foreground">
-                Não chegou? Veja o spam ou{' '}
+                {t.setup.didntArrive}{' '}
                 <Link href="/setup?step=server" className="font-semibold text-primary hover:underline">
-                    troque o servidor de e-mail
+                    {t.setup.changeMail}
                 </Link>
                 .
             </p>
@@ -201,33 +188,25 @@ function LoginKey({ issued }: { issued: boolean }) {
 
     if (typeof key === 'string')
         return (
-            <Step
-                number={3}
-                title="Guarde sua chave"
-                sub="Ela só aparece agora. Guarde num gerenciador de senhas ou anote num lugar seguro."
-            >
-                <Copyable id="generated-key" label="Chave" value={key} />
-                {next('Já guardei a chave')}
+            <Step number={3} title={t.common.keepKey} sub={t.setup.keepKeySub}>
+                <Copyable id="generated-key" label={t.common.key} value={key} />
+                {next(t.common.keyKept)}
             </Step>
         );
 
     return (
-        <Step
-            number={3}
-            title="Gere uma chave de acesso"
-            sub="Se o e-mail parar de funcionar, o código para entrar não chega. Com a chave, você entra mesmo assim."
-        >
+        <Step number={3} title={t.setup.keyTitle} sub={t.setup.keySub}>
             {issued ? (
                 <>
-                    <p>Você já gerou uma chave. Se não a guardou, gere outra: a anterior para de funcionar.</p>
+                    <p>{t.setup.keyAgain}</p>
                     <Button variant="outline" className="h-10 w-full" onClick={generate}>
-                        Gerar outra chave
+                        {t.setup.createAnotherKey}
                     </Button>
-                    {next('Já guardei a chave')}
+                    {next(t.common.keyKept)}
                 </>
             ) : (
                 <Button className="h-10 w-full" onClick={generate}>
-                    Gerar chave
+                    {t.setup.createKey}
                 </Button>
             )}
         </Step>
@@ -238,11 +217,7 @@ function Appearance({ settings }: { settings: Settings }) {
     const form = useForm({ ...settings });
 
     return (
-        <Step
-            number={4}
-            title="Nome e logo"
-            sub="Aparecem no login, na aba do navegador e nos e-mails. Dá para mudar depois."
-        >
+        <Step number={4} title={t.setup.brandTitle} sub={t.setup.brandSub}>
             <form
                 className="space-y-5"
                 noValidate
@@ -252,13 +227,13 @@ function Appearance({ settings }: { settings: Settings }) {
             >
                 <Field
                     id="name"
-                    label="Nome da plataforma"
+                    label={t.common.platformName}
                     value={form.data.name}
                     onChange={(e) => form.setData('name', e.target.value)}
                     error={form.errors.name}
                 />
                 <LogoPicker />
-                <Submit processing={form.processing}>Continuar</Submit>
+                <Submit processing={form.processing}>{t.common.continue}</Submit>
             </form>
         </Step>
     );
@@ -269,11 +244,7 @@ function Workspace({ email }: { email: string }) {
     const form = useForm({ name: '', admin_email: '' });
 
     return (
-        <Step
-            number={5}
-            title="Crie o primeiro workspace"
-            sub={`Quem administra recebe um convite por e-mail, válido por ${days(inviteDays)}. Se for você, use um endereço diferente de ${email}.`}
-        >
+        <Step number={5} title={t.setup.workspaceTitle} sub={t.setup.workspaceSub(t.common.days(inviteDays), email)}>
             <form
                 className="space-y-4"
                 noValidate
@@ -281,7 +252,7 @@ function Workspace({ email }: { email: string }) {
             >
                 <Field
                     id="ws-name"
-                    label="Nome do workspace"
+                    label={t.common.workspaceName}
                     autoFocus
                     value={form.data.name}
                     onChange={(e) => form.setData('name', e.target.value)}
@@ -289,16 +260,16 @@ function Workspace({ email }: { email: string }) {
                 />
                 <Field
                     id="ws-admin"
-                    label="E-mail do administrador"
+                    label={t.common.adminEmail}
                     type="email"
                     value={form.data.admin_email}
                     onChange={(e) => form.setData('admin_email', e.target.value)}
                     error={form.errors.admin_email}
                 />
-                <Submit processing={form.processing}>Criar e concluir</Submit>
+                <Submit processing={form.processing}>{t.setup.createAndFinish}</Submit>
             </form>
             <Button variant="ghost" className="h-10 w-full" onClick={finish}>
-                Concluir sem workspace
+                {t.setup.finish}
             </Button>
         </Step>
     );
