@@ -2,10 +2,12 @@ package files
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"io"
 	"io/fs"
+	"path"
 	"regexp"
 	"strings"
 	"time"
@@ -139,29 +141,71 @@ func fits(ctx context.Context, workspaceID, size int64) error {
 	return nil
 }
 
-func Check(ctx context.Context, actor *models.Actor, convID int64, ids []int64) error {
+// Kept is a checked copy of an upload, at a path no signed URL can write to.
+type Kept struct {
+	ID     int64
+	Upload string
+	Path   string
+}
+
+func Keep(ctx context.Context, actor *models.Actor, convID int64, ids []int64) ([]Kept, error) {
 	if len(ids) == 0 {
-		return nil
+		return nil, nil
 	}
 	list, err := model.Query[models.Attachment]().WhereIn("id", ids).
 		WhereEq("workspace_id", actor.WorkspaceID).WhereEq("conversation_id", convID).
 		WhereEq("uploader_id", actor.UserID).WhereEq("status", models.AttachmentPending).
 		Get(ctx)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if len(list) != len(uniq(ids)) {
-		return auth.DenyAsNotFound()
+		return nil, auth.DenyAsNotFound()
 	}
 
+	var kept []Kept
 	for _, a := range list {
-		err := arrived(ctx, &a)
+		path, err := keep(ctx, &a)
+		if err != nil {
+			Drop(ctx, kept)
+		}
 		if errors.Is(err, ErrForbidden) || errors.Is(err, ErrRejected) {
 			if err := discard(ctx, &a); err != nil {
-				return err
+				return nil, err
+			}
+			if err := deleteUploadLater(ctx, a.DiskPath); err != nil {
+				return nil, err
 			}
 		}
 		if err != nil {
+			return nil, err
+		}
+		kept = append(kept, Kept{ID: a.ID, Upload: a.DiskPath, Path: path})
+	}
+
+	return kept, nil
+}
+
+// Drop deletes copies whose message didn't go out, even if the person has left.
+func Drop(ctx context.Context, kept []Kept) {
+	for _, k := range kept {
+		_ = storage.Delete(context.WithoutCancel(ctx), k.Path)
+	}
+}
+
+func Attach(ctx context.Context, actor *models.Actor, msg *models.Message, kept []Kept) error {
+	for _, k := range kept {
+		n, err := model.Query[models.Attachment]().WhereEq("id", k.ID).
+			WhereEq("uploader_id", actor.UserID).WhereEq("conversation_id", msg.ConversationID).
+			WhereEq("status", models.AttachmentPending).
+			Update(ctx, db.Values{"status": models.AttachmentReady, "message_id": msg.ID, "disk_path": k.Path})
+		if err != nil {
+			return err
+		}
+		if n == 0 {
+			return auth.DenyAsNotFound()
+		}
+		if err := deleteUploadLater(ctx, k.Upload); err != nil {
 			return err
 		}
 	}
@@ -169,17 +213,9 @@ func Check(ctx context.Context, actor *models.Actor, convID int64, ids []int64) 
 	return nil
 }
 
-func Attach(ctx context.Context, actor *models.Actor, msg *models.Message, ids []int64) error {
-	if len(ids) == 0 {
-		return nil
-	}
-	n, err := model.Query[models.Attachment]().WhereIn("id", ids).
-		WhereEq("uploader_id", actor.UserID).WhereEq("conversation_id", msg.ConversationID).
-		WhereEq("status", models.AttachmentPending).
-		Update(ctx, db.Values{"status": models.AttachmentReady, "message_id": msg.ID})
-	if err == nil && n != int64(len(uniq(ids))) {
-		return auth.DenyAsNotFound()
-	}
+// deleteUploadLater waits until the signed URL can't write the upload again.
+func deleteUploadLater(ctx context.Context, path string) error {
+	_, err := queue.Delay(time.Hour).Dispatch(ctx, DeleteUpload{Path: path})
 
 	return err
 }
@@ -210,19 +246,38 @@ func Forget(ctx context.Context, messageID int64) error {
 	return err
 }
 
-func arrived(ctx context.Context, a *models.Attachment) error {
-	meta, err := storage.Stat(ctx, a.DiskPath)
-	if errors.Is(err, fs.ErrNotExist) {
-		return ErrRejected
+func keep(ctx context.Context, a *models.Attachment) (string, error) {
+	// Before the copy too, so an oversized upload isn't copied.
+	if err := hasSize(ctx, a.DiskPath, a.Size); err != nil {
+		return "", err
+	}
+	dir, name := path.Split(a.DiskPath)
+	dest := dir + rand.Text() + "/" + name
+	err := storage.Copy(ctx, a.DiskPath, dest)
+	if err == nil {
+		err = hasSize(ctx, dest, a.Size)
+	}
+	if err == nil {
+		err = hasAllowedType(ctx, dest)
 	}
 	if err != nil {
-		return err
+		Drop(ctx, []Kept{{Path: dest}})
 	}
-	if meta.Size != a.Size {
+
+	return dest, err
+}
+
+func hasSize(ctx context.Context, path string, size int64) error {
+	meta, err := storage.Stat(ctx, path)
+	if errors.Is(err, fs.ErrNotExist) || err == nil && meta.Size != size {
 		return ErrRejected
 	}
 
-	file, err := storage.ReadStream(ctx, a.DiskPath)
+	return err
+}
+
+func hasAllowedType(ctx context.Context, path string) error {
+	file, err := storage.ReadStream(ctx, path)
 	if err != nil {
 		return err
 	}

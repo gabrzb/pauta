@@ -6,6 +6,7 @@ import (
 
 	"go.laravel.com/date"
 	"go.laravel.com/model"
+	"go.laravel.com/storage"
 
 	"app/models"
 )
@@ -21,6 +22,14 @@ func (j DeleteAttachments) Handle(ctx context.Context) error {
 	}
 
 	return discardAll(ctx, list)
+}
+
+type DeleteUpload struct {
+	Path string
+}
+
+func (j DeleteUpload) Handle(ctx context.Context) error {
+	return storage.Delete(ctx, j.Path)
 }
 
 type PurgeStaleUploads struct{}

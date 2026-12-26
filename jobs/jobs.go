@@ -8,6 +8,7 @@ import (
 var All = []any{
 	DirectMessage{},
 	files.DeleteAttachments{},
+	files.DeleteUpload{},
 	files.PurgeStaleUploads{},
 	files.ResizeAvatar{},
 	notifications.SendDigests{},
