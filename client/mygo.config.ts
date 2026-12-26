@@ -5,7 +5,7 @@ const e2e = process.env.GOFLAGS === '-tags=e2e';
 export default defineConfig({
     name: 'Pauta',
     identifier: 'app.pauta.client',
-    version: '0.2.0',
+    version: '0.3.0',
     license: 'Apache-2.0',
     devUrl: 'http://localhost:5174',
     devCommand: 'npx vp dev',
