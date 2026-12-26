@@ -1,11 +1,10 @@
 package archives
 
 import (
-	"fmt"
-
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
+	"app/lang"
 	"app/models"
 	"app/security"
 	"app/services/conversations"
@@ -22,7 +21,7 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "toast", fmt.Sprintf("#%s arquivado", *conv.Name))
+	inertia.Flash(r, "toast", lang.T(r, "#%s archived", *conv.Name))
 	path, err := workspaces.GeneralPath(r, &models.Workspace{ID: actor.WorkspaceID, Slug: r.PathValue("ws")})
 	if err != nil {
 		return web.Fail(err)
@@ -40,7 +39,7 @@ func Destroy(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "success", fmt.Sprintf("#%s restaurado", *conv.Name))
+	inertia.Flash(r, "success", lang.T(r, "#%s restored", *conv.Name))
 
 	return web.Back()
 }

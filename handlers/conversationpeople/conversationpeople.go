@@ -6,6 +6,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/lang"
 	"app/security"
 	"app/services/conversations"
 )
@@ -30,7 +31,7 @@ func Store(r *web.Request) *web.Response {
 	if err := conversations.AddPeople(r, security.CurrentActor(r), id, form.UserIDs); err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "success", "Pessoas adicionadas ao canal")
+	inertia.Flash(r, "success", lang.T(r, "People added to the channel"))
 
 	return web.Back()
 }

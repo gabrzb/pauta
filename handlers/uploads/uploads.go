@@ -36,7 +36,7 @@ func Store(r *web.Request) *web.Response {
 	tooLarge, ok := errors.AsType[*files.TooLargeError](err)
 	switch {
 	case ok:
-		return web.Invalid("size", tooLarge.Error())
+		return web.Invalid("size", tooLarge.Text(r))
 	case errors.Is(err, files.ErrFull):
 		return web.Invalid("size", err.Error())
 	case errors.Is(err, files.ErrForbidden):

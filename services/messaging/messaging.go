@@ -48,7 +48,7 @@ func send(ctx context.Context, actor *models.Actor, convID int64, p Post) (*mode
 		return nil, err
 	}
 	if conv.ArchivedAt != nil {
-		return nil, conversations.ErrArchived
+		return nil, conversations.Archived(ctx)
 	}
 	if p.ParentID != nil {
 		if _, err := model.Query[models.Message]().WhereEq("conversation_id", conv.ID).WhereNull("parent_id").
@@ -145,7 +145,7 @@ func React(ctx context.Context, actor *models.Actor, id int64, emoji string, on 
 		return err
 	}
 	if conv.ArchivedAt != nil {
-		return conversations.ErrArchived
+		return conversations.Archived(ctx)
 	}
 
 	var n int64
@@ -172,7 +172,7 @@ func Pin(ctx context.Context, actor *models.Actor, id int64, pinned bool) error 
 		return err
 	}
 	if conv.ArchivedAt != nil {
-		return conversations.ErrArchived
+		return conversations.Archived(ctx)
 	}
 	if (msg.PinnedAt != nil) == pinned {
 		return nil
@@ -226,7 +226,7 @@ func ownMessage(ctx context.Context, actor *models.Actor, id int64) (*models.Mes
 		return nil, nil, err
 	}
 	if conv.ArchivedAt != nil {
-		return nil, nil, conversations.ErrArchived
+		return nil, nil, conversations.Archived(ctx)
 	}
 
 	return msg, conv, nil

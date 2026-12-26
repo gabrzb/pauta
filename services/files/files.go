@@ -20,6 +20,7 @@ import (
 	"go.laravel.com/queue"
 	"go.laravel.com/storage"
 
+	"app/lang"
 	"app/models"
 	"app/policies"
 	"app/services/conversations"
@@ -44,15 +45,19 @@ var kinds = map[string]string{
 }
 
 var (
-	ErrFull      = errors.New("O workspace não tem mais espaço para este arquivo. Fale com quem administra.")
-	ErrForbidden = errors.New("Esse tipo de arquivo não pode ser enviado. Envie PDF, imagem, planilha ou texto.")
-	ErrRejected  = errors.New("O arquivo enviado não confere com o anunciado. Envie de novo.")
+	ErrFull      = errors.New("The workspace has no more room for this file. Talk to an administrator.")
+	ErrForbidden = errors.New("This kind of file can't be sent. Send a PDF, image, spreadsheet or text.")
+	ErrRejected  = errors.New("The file doesn't match what was announced. Send it again.")
 )
 
 type TooLargeError struct{ MaxMB int }
 
 func (e *TooLargeError) Error() string {
-	return fmt.Sprintf("O arquivo passa do limite de %d MB.", e.MaxMB)
+	return fmt.Sprintf("files: over the limit of %d MB", e.MaxMB)
+}
+
+func (e *TooLargeError) Text(ctx context.Context) string {
+	return lang.T(ctx, "The file is over the limit of %d MB.", e.MaxMB)
 }
 
 func Kind(mime string) string {
@@ -79,7 +84,7 @@ func Start(ctx context.Context, actor *models.Actor, convID int64, name string, 
 		return nil, err
 	}
 	if conv.ArchivedAt != nil {
-		return nil, conversations.ErrArchived
+		return nil, conversations.Archived(ctx)
 	}
 	mime = baseType(mime)
 	if Kind(mime) == "" {

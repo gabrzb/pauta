@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
+	"app/lang"
 	"app/models"
 )
 
@@ -171,13 +172,13 @@ func summaries(ctx context.Context, actor *models.Actor, convs []models.Conversa
 		}
 		if m, ok := last[c.ID]; ok {
 			if m.Body == "" {
-				m.Body = "Arquivo"
+				m.Body = lang.T(ctx, "File")
 			}
 			s.Last = m.Body
 			s.LastAt = &m.CreatedAt
 			switch {
 			case m.UserID == actor.UserID:
-				s.Last = "Você: " + m.Body
+				s.Last = lang.T(ctx, "You: %s", m.Body)
 			case c.Kind == models.KindGroupDM:
 				s.Last = strings.Fields(nameOf[m.UserID] + " ?")[0] + ": " + m.Body
 			}
