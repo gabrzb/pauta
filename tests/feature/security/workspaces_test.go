@@ -2,6 +2,7 @@ package security_test
 
 import (
 	"net/http"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -100,4 +101,17 @@ func TestAcceptingAgainChangesNothing(t *testing.T) {
 	client.AssertDatabaseCount("workspace_members", 2)
 	client.AssertDatabaseHas("workspace_members", db.Values{"user_id": owner.ID, "role": string(models.RoleOwner)})
 	client.AssertDatabaseCount("conversation_members", 2)
+}
+
+func TestInviteCodesAreTooLongToGuess(t *testing.T) {
+	client := tests.New(t)
+	emails := mailtest.New(client)
+	owner := client.Create(factories.User)
+	ws := tests.Workspace(t, client, &owner, "Atlas", "carla@atlas.com.br")
+
+	for _, code := range []string{tests.LinkCode(t, client, ws), tests.LastInvite(t, emails)} {
+		if !regexp.MustCompile(`^[A-Z]{2,}-[A-Z2-9]{10}$`).MatchString(code) {
+			t.Errorf("code = %q, want 10 characters after the prefix", code)
+		}
+	}
 }

@@ -106,8 +106,13 @@ export async function createWorkspace(page: Page, name: string, invite = '') {
     await page.getByLabel('E-mails').fill(invite);
     await page.getByRole('button', { name: 'Enviar convites' }).click();
     await expect(page.getByRole('dialog')).toBeHidden();
+    await wentBack(page);
     await page.goto(general);
 }
+
+// Closing a window goes back in the history, which cancels a goto that starts before it ends.
+export const wentBack = (page: Page) =>
+    page.waitForFunction(() => (window as unknown as { navigation: Navigation }).navigation.canGoForward);
 
 export async function inviteFor(address: string): Promise<string> {
     const link = (await lastMail(address, 'convidou você')).match(/https?:\/\/\S+\/invite\/[A-Z0-9-]+/)?.[0];

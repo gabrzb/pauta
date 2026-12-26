@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { createWorkspace, email, lastMail, logIn, password, signUp } from './support';
+import { createWorkspace, email, lastMail, logIn, password, signUp, wentBack } from './support';
 
 test('a Só mensagens employee redeems the e-mailed code, sets a password and sees only the group channels', async ({
     page,
@@ -22,6 +22,7 @@ test('a Só mensagens employee redeems the e-mailed code, sets a password and se
     expect(shown).toBeTruthy();
     await expect(page.getByRole('row', { name: /Roberto Nunes/ })).toContainText('Código enviado agora');
 
+    await wentBack(page);
     await page.goto('/w/transportes-sul/admin/groups/new');
     await page.getByLabel('Nome do grupo').fill('Motoristas Curitiba');
     await page.getByRole('radio', { name: /Só mensagens/ }).check();
