@@ -4,6 +4,7 @@ import { InviteCodeForm } from '@/components/invite-code-form';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { AuthLayout } from '@/layouts/auth-layout';
 import { cn } from '@/lib/utils';
+import { t } from '@/lang';
 
 interface Props {
     employee: boolean;
@@ -18,50 +19,38 @@ export default function None() {
 
     if (suspended.length > 0)
         return (
-            <AuthLayout
-                title="Workspace suspenso"
-                sub={`O acesso a ${suspended.join(' e ')} está suspenso para todas as pessoas. As conversas e os arquivos continuam guardados.`}
-            >
-                <p className="text-muted-foreground">Fale com quem administra o workspace para saber mais.</p>
+            <AuthLayout title={t.workspace.suspended} sub={t.workspace.suspendedSub(suspended)}>
+                <p className="text-muted-foreground">{t.workspace.suspendedHelp}</p>
                 <Link href="/join" className={cn(buttonVariants({ variant: 'outline' }), 'h-10 w-full')}>
-                    Entrar em outro workspace
+                    {t.workspace.joinAnother}
                 </Link>
                 <Button variant="ghost" className="w-full" onClick={() => logOut()}>
                     <LogOut />
-                    Sair
+                    {t.common.logOut}
                 </Button>
             </AuthLayout>
         );
 
     if (employee)
         return (
-            <AuthLayout
-                title="Seu acesso não está ativo"
-                sub="Você não está em nenhum workspace agora. Isso acontece quando o acesso é bloqueado ou encerrado."
-            >
-                <p className="text-muted-foreground">
-                    Fale com quem administra sua equipe. Se receber um novo código de acesso por e-mail, use-o para
-                    entrar de novo.
-                </p>
+            <AuthLayout title={t.workspace.inactive} sub={t.workspace.inactiveSub}>
+                <p className="text-muted-foreground">{t.workspace.inactiveHelp}</p>
                 <Button className="h-10 w-full" onClick={() => logOut('/login/code')}>
-                    Entrar com um código de acesso
+                    {t.workspace.withAccessCode}
                 </Button>
                 <Button variant="ghost" className="w-full" onClick={() => logOut()}>
                     <LogOut />
-                    Sair
+                    {t.common.logOut}
                 </Button>
             </AuthLayout>
         );
 
     return (
-        <AuthLayout
-            title="Você ainda não está em nenhum workspace"
-            sub="Entre com o código do convite que você recebeu."
-        >
+        <AuthLayout title={t.workspace.none} sub={t.workspace.noneSub}>
             <InviteCodeForm />
             <Button variant="ghost" className="w-full" onClick={() => logOut()}>
                 <LogOut />
-                Sair
+                {t.common.logOut}
             </Button>
         </AuthLayout>
     );

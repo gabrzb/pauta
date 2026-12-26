@@ -3,6 +3,7 @@ import { Link, usePage } from '@inertiajs/react';
 import { ArrowLeft, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useWorkspace } from '@/lib/workspace';
+import { t } from '@/lang';
 
 export interface Menu {
     label: string;
@@ -57,7 +58,7 @@ export function BackToWorkspace() {
             className="flex shrink-0 items-center gap-1.5 px-2.5 text-muted-foreground max-md:h-10 max-md:px-2 max-md:basis-full md:pb-3 hover:text-foreground md:flex"
         >
             <ArrowLeft className="size-3.5" />
-            Voltar ao workspace
+            {t.workspace.backToWorkspace}
         </Link>
     );
 }

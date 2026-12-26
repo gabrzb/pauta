@@ -53,6 +53,7 @@ import { RightPanel } from '@/components/panel';
 import { Realtime } from '@/components/realtime';
 import { echoIsConfigured } from '@laravel/echo-react';
 import type { WorkspaceProps } from '@/types';
+import { t } from '@/lang';
 
 function inDms(s: ReturnType<typeof useWorkspace>) {
     const open = s.conv(s.openId ?? '');
@@ -87,8 +88,8 @@ function AccountMenu() {
             <DropdownMenuTrigger
                 render={
                     <button
-                        aria-label="Conta e configurações"
-                        title="Conta e configurações"
+                        aria-label={t.workspace.account}
+                        title={t.workspace.account}
                         className={cn(railButton, 'mt-auto hover:bg-accent')}
                     />
                 }
@@ -98,16 +99,16 @@ function AccountMenu() {
             <DropdownMenuContent side="right" align="end" className="w-52">
                 <DropdownMenuItem onClick={() => router.visit(`${base}/profile`)}>
                     <UserIcon />
-                    Perfil
+                    {t.common.profile}
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => router.visit(`${base}/preferences`)}>
                     <Settings />
-                    Preferências
+                    {t.common.preferences}
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={() => router.post('/logout')}>
                     <LogOut />
-                    Sair
+                    {t.common.logOut}
                 </DropdownMenuItem>
             </DropdownMenuContent>
         </DropdownMenu>
@@ -115,8 +116,8 @@ function AccountMenu() {
 }
 
 const SETTINGS = [
-    { to: '/profile', label: 'Perfil', icon: UserIcon },
-    { to: '/preferences', label: 'Preferências', icon: Settings },
+    { to: '/profile', label: t.common.profile, icon: UserIcon },
+    { to: '/preferences', label: t.common.preferences, icon: Settings },
 ];
 
 function SettingsMenu() {
@@ -124,7 +125,7 @@ function SettingsMenu() {
     return (
         <SideMenu
             className="max-md:hidden"
-            label="Configurações"
+            label={t.workspace.settings}
             base={`/w/${ws}`}
             items={SETTINGS}
             top={<BackToWorkspace />}
@@ -135,7 +136,7 @@ function SettingsMenu() {
                     onClick={() => router.post('/logout')}
                 >
                     <LogOut />
-                    Sair
+                    {t.common.logOut}
                 </Button>
             }
         />
@@ -148,7 +149,7 @@ function Rail() {
     const unreadDms = s.unreadDms;
     return (
         <nav
-            aria-label="Workspaces"
+            aria-label={t.workspace.workspaces}
             className="hidden w-16 shrink-0 flex-col items-center gap-2.5 bg-rail py-3 md:flex"
         >
             {!s.isRestricted && (
@@ -159,7 +160,7 @@ function Rail() {
                                 <Link
                                     href={`/w/${s.ws}/dms`}
                                     aria-current={dms ? 'page' : undefined}
-                                    aria-label={`Mensagens diretas${unreadDms ? `, ${unreadDms} não lidas` : ''}`}
+                                    aria-label={unreadDms ? t.workspace.unreadDms(unreadDms) : t.common.directMessages}
                                     className={cn(
                                         railButton,
                                         'relative border',
@@ -174,7 +175,7 @@ function Rail() {
                             <MessagesSquare className="size-4" />
                             {unreadDms > 0 && <RailBadge n={unreadDms} />}
                         </TooltipTrigger>
-                        <TooltipContent side="right">Mensagens diretas</TooltipContent>
+                        <TooltipContent side="right">{t.common.directMessages}</TooltipContent>
                     </Tooltip>
                     <span aria-hidden className="h-0.5 w-[22px] rounded-full bg-muted-foreground/45" />
                 </>
@@ -190,7 +191,7 @@ function Rail() {
                                     <button
                                         onClick={() => router.visit(`/w/${w.id}`)}
                                         aria-current={on ? 'page' : undefined}
-                                        aria-label={`${w.name}${w.unread && !on ? `, ${w.unread} não lidas` : ''}`}
+                                        aria-label={w.unread && !on ? t.workspace.unreadIn(w.name, w.unread) : w.name}
                                         className="relative outline-none focus-visible:[&>span]:ring-2 focus-visible:[&>span]:ring-ring"
                                     />
                                 }
@@ -218,14 +219,14 @@ function Rail() {
                         render={
                             <Link
                                 href="/join"
-                                aria-label="Entrar em outro workspace"
+                                aria-label={t.workspace.joinAnother}
                                 className={cn(railButton, 'border border-dashed hover:bg-accent')}
                             />
                         }
                     >
                         <Plus className="size-4" />
                     </TooltipTrigger>
-                    <TooltipContent side="right">Entrar em outro workspace</TooltipContent>
+                    <TooltipContent side="right">{t.workspace.joinAnother}</TooltipContent>
                 </Tooltip>
             )}
             <AccountMenu />
@@ -292,7 +293,7 @@ function Item({
             {!!count && (
                 <span
                     className="min-w-[18px] rounded-full bg-primary px-1.5 text-center text-[11px] leading-[18px] font-bold text-primary-foreground"
-                    aria-label={`${count} ${count === 1 ? 'não lida' : 'não lidas'}`}
+                    aria-label={t.common.unread(count)}
                 >
                     {count}
                 </span>
@@ -306,11 +307,16 @@ export function PersonalLinks() {
     const base = `/w/${s.ws}`;
     return (
         <>
-            <Item to={`${base}/threads`} icon={MessagesSquare} label="Threads" />
-            <Item to={`${base}/drafts`} icon={PencilLine} label="Rascunhos" bold={Object.keys(s.drafts).length > 0} />
-            <Item to={`${base}/saved`} icon={Bookmark} label="Itens salvos" />
-            <Item to={`${base}/files`} icon={Paperclip} label="Arquivos" />
-            <Item to={`${base}/people`} icon={Users} label="Pessoas" />
+            <Item to={`${base}/threads`} icon={MessagesSquare} label={t.chat.threads} />
+            <Item
+                to={`${base}/drafts`}
+                icon={PencilLine}
+                label={t.common.drafts}
+                bold={Object.keys(s.drafts).length > 0}
+            />
+            <Item to={`${base}/saved`} icon={Bookmark} label={t.common.savedItems} />
+            <Item to={`${base}/files`} icon={Paperclip} label={t.common.files} />
+            <Item to={`${base}/people`} icon={Users} label={t.common.people} />
         </>
     );
 }
@@ -350,7 +356,7 @@ export function SidebarContent({ onSearch }: { onSearch: () => void }) {
                                 <DropdownMenuLabel>{w.domain}</DropdownMenuLabel>
                             </DropdownMenuGroup>
                             <DropdownMenuGroup>
-                                <DropdownMenuLabel>Alternar workspace</DropdownMenuLabel>
+                                <DropdownMenuLabel>{t.workspace.switch}</DropdownMenuLabel>
                                 {s.workspaces
                                     .filter((x) => x.id !== w.id)
                                     .map((x) => (
@@ -361,7 +367,7 @@ export function SidebarContent({ onSearch }: { onSearch: () => void }) {
                                     ))}
                                 <DropdownMenuItem onClick={() => router.visit('/join')}>
                                     <Plus />
-                                    Entrar em outro workspace
+                                    {t.workspace.joinAnother}
                                 </DropdownMenuItem>
                             </DropdownMenuGroup>
                         </DropdownMenuContent>
@@ -379,8 +385,8 @@ export function SidebarContent({ onSearch }: { onSearch: () => void }) {
                     {s.isAdmin && (
                         <Button
                             size="icon-sm"
-                            aria-label="Administração"
-                            title="Administração"
+                            aria-label={t.common.administration}
+                            title={t.common.administration}
                             render={<Link href={`${base}/admin`} />}
                         >
                             <ShieldUser />
@@ -388,7 +394,12 @@ export function SidebarContent({ onSearch }: { onSearch: () => void }) {
                     )}
                     <NewMessage
                         trigger={
-                            <Button variant="outline" size="icon-sm" aria-label="Nova mensagem" title="Nova mensagem" />
+                            <Button
+                                variant="outline"
+                                size="icon-sm"
+                                aria-label={t.common.newMessage}
+                                title={t.common.newMessage}
+                            />
                         }
                     >
                         <SquarePen />
@@ -396,7 +407,7 @@ export function SidebarContent({ onSearch }: { onSearch: () => void }) {
                 </div>
             </div>
             <nav
-                aria-label="Navegação do workspace"
+                aria-label={t.workspace.navigation}
                 className="flex min-h-0 flex-1 flex-col gap-px overflow-y-auto px-2 py-2.5 max-md:px-1.5"
             >
                 <button
@@ -405,7 +416,7 @@ export function SidebarContent({ onSearch }: { onSearch: () => void }) {
                 >
                     <Search className="size-3.5" />
                     <span className="flex-1 text-left">
-                        {s.isRestricted ? 'Buscar' : `Buscar em ${w.name.split(' ')[0]}`}
+                        {s.isRestricted ? t.common.search : t.workspace.searchIn(w.name.split(' ')[0])}
                     </span>
                     <span className="flex gap-0.5 font-mono text-[10px] font-semibold">
                         <kbd className="rounded border px-1">Ctrl</kbd>
@@ -416,13 +427,13 @@ export function SidebarContent({ onSearch }: { onSearch: () => void }) {
                     <PersonalLinks />
                 </div>
                 <Section
-                    title="Canais"
+                    title={t.common.channels}
                     action={
                         s.can('create_channels') && (
                             <CreateChannel
                                 trigger={
                                     <button
-                                        aria-label="Criar canal"
+                                        aria-label={t.common.createChannel}
                                         className="rounded p-0.5 hover:bg-accent hover:text-foreground max-md:-my-3 max-md:-mr-3 max-md:p-3"
                                     />
                                 }
@@ -432,12 +443,12 @@ export function SidebarContent({ onSearch }: { onSearch: () => void }) {
                         )
                     }
                 />
-                {s.can('browse_channels') && <Item to={`${base}/channels`} icon={Compass} label="Explorar canais" />}
+                {s.can('browse_channels') && (
+                    <Item to={`${base}/channels`} icon={Compass} label={t.workspace.explore} />
+                )}
                 {!channels.length && (
                     <p className="px-2.5 py-1.5 text-muted-foreground">
-                        {s.can('browse_channels')
-                            ? 'Você ainda não está em nenhum canal.'
-                            : 'Você ainda não está em nenhum canal. Peça ao seu responsável para incluir você em um grupo.'}
+                        {s.can('browse_channels') ? t.workspace.noChannels : t.workspace.noChannelsAsk}
                     </p>
                 )}
                 {channels.map((c) => (
@@ -450,12 +461,12 @@ export function SidebarContent({ onSearch }: { onSearch: () => void }) {
                     />
                 ))}
                 <Section
-                    title="Mensagens diretas"
+                    title={t.common.directMessages}
                     action={
                         <NewMessage
                             trigger={
                                 <button
-                                    aria-label="Nova mensagem direta"
+                                    aria-label={t.workspace.newDm}
                                     className="rounded p-0.5 hover:bg-accent hover:text-foreground max-md:-my-3 max-md:-mr-3 max-md:p-3"
                                 />
                             }
@@ -503,11 +514,11 @@ export function SidebarContent({ onSearch }: { onSearch: () => void }) {
                             {s.isRestricted ? (
                                 <span className="inline-flex items-center gap-1">
                                     <MessageSquareLock className="size-3" />
-                                    Perfil Só mensagens
+                                    {t.workspace.messagesOnly}
                                 </span>
                             ) : (
                                 <>
-                                    {s.me.presence === 'online' ? 'Ativo' : 'Ausente'}
+                                    {s.me.presence === 'online' ? t.workspace.active : t.workspace.away}
                                     {s.me.status ? ` · ${s.me.status}` : ''}
                                 </>
                             )}
@@ -517,8 +528,8 @@ export function SidebarContent({ onSearch }: { onSearch: () => void }) {
                 <Button
                     variant="ghost"
                     size="icon-sm"
-                    aria-label="Atividade"
-                    title="Atividade"
+                    aria-label={t.common.activity}
+                    title={t.common.activity}
                     aria-current={isCurrent(s.url, `${base}/activity`) ? 'page' : undefined}
                     className="aria-[current=page]:text-primary"
                     render={<Link href={`${base}/activity`} />}
@@ -549,11 +560,11 @@ function BottomNav({ onSearch }: { onSearch: () => void }) {
         {
             to: `/w/${ws}`,
             icon: s.isRestricted ? MessagesSquare : House,
-            label: s.isRestricted ? 'Conversas' : 'Início',
+            label: s.isRestricted ? t.workspace.conversations : t.workspace.home,
             end: true,
         },
         ...(s.isRestricted ? [] : [{ to: `/w/${ws}/dms`, icon: MessageCircle, label: 'DMs', count: dmUnread }]),
-        { to: `/w/${ws}/activity`, icon: Bell, label: 'Atividade', count: mentions },
+        { to: `/w/${ws}/activity`, icon: Bell, label: t.common.activity, count: mentions },
     ];
     const open = s.convs.find((c) => c.id === s.openId);
     const current = (t: (typeof tabs)[number]) =>
@@ -566,7 +577,7 @@ function BottomNav({ onSearch }: { onSearch: () => void }) {
         'relative flex flex-1 flex-col items-center gap-0.5 pt-1.5 text-[11px] outline-none focus-visible:ring-2 focus-visible:ring-ring';
     return (
         <nav
-            aria-label="Navegação principal"
+            aria-label={t.workspace.mainNavigation}
             className="flex shrink-0 border-t bg-sidebar pb-[max(env(safe-area-inset-bottom),10px)] md:hidden [@media(max-height:40rem)]:group-has-[textarea:focus]/shell:hidden"
         >
             {tabs.map((t) => (
@@ -587,7 +598,7 @@ function BottomNav({ onSearch }: { onSearch: () => void }) {
             ))}
             <button onClick={onSearch} className={cn(cls, 'text-muted-foreground')}>
                 <Search className="size-5" />
-                Buscar
+                {t.common.search}
             </button>
             <Link
                 href={`/w/${ws}/profile`}
@@ -595,7 +606,7 @@ function BottomNav({ onSearch }: { onSearch: () => void }) {
                 className={cn(cls, you ? 'font-semibold text-primary' : 'text-muted-foreground')}
             >
                 <UserIcon className="size-5" />
-                Você
+                {t.common.you}
             </Link>
         </nav>
     );
@@ -629,9 +640,8 @@ export function OfflineBanner() {
                     className="overflow-hidden bg-foreground text-background"
                 >
                     <p className="flex items-center gap-2 px-4 py-1.5 text-xs">
-                        <WifiOff className="size-3.5" /> Sem conexão. Você pode continuar escrevendo; as mensagens saem
-                        quando a rede voltar.
-                        {queued > 0 && <strong className="ml-auto">{queued} na fila</strong>}
+                        <WifiOff className="size-3.5" /> {t.workspace.offline}
+                        {queued > 0 && <strong className="ml-auto">{t.workspace.queued(queued)}</strong>}
                     </p>
                 </motion.div>
             )}
@@ -682,7 +692,7 @@ export default function Shell({ children }: { children: ReactNode }) {
                     href="#content"
                     className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:m-2 focus:rounded focus:bg-primary focus:px-3 focus:py-1.5 focus:text-primary-foreground"
                 >
-                    Pular para o conteúdo
+                    {t.workspace.skip}
                 </a>
                 {ws && echoIsConfigured() && <Realtime />}
                 <OfflineBanner />
@@ -722,7 +732,7 @@ export default function Shell({ children }: { children: ReactNode }) {
                                 animate={{ opacity: 1, x: 0 }}
                                 exit={{ opacity: 0, x: 16 }}
                                 transition={fast}
-                                aria-label="Painel lateral"
+                                aria-label={t.workspace.sidePanel}
                                 className={cn(
                                     'flex w-full shrink-0 flex-col bg-background md:w-auto md:min-w-0 md:flex-1 lg:flex-none lg:border-l',
                                     dms ? 'lg:w-75' : 'lg:w-80 xl:w-96',
@@ -740,7 +750,7 @@ export default function Shell({ children }: { children: ReactNode }) {
     );
 }
 
-export function CloseButton({ onClick, label = 'Fechar painel' }: { onClick: () => void; label?: string }) {
+export function CloseButton({ onClick, label = t.workspace.closePanel }: { onClick: () => void; label?: string }) {
     return (
         <Button variant="ghost" size="icon-sm" aria-label={label} onClick={onClick}>
             <X />

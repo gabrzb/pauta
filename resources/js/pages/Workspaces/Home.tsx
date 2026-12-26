@@ -4,6 +4,7 @@ import { Hash } from 'lucide-react';
 import { EmptyState } from '@/components/page';
 import { isPhone } from '@/lib/utils';
 import { lastConversation, useWorkspace } from '@/lib/workspace';
+import { t } from '@/lang';
 
 export default function Home() {
     const { ws, convs: mine } = useWorkspace();
@@ -15,8 +16,8 @@ export default function Home() {
         if (id && !isPhone()) router.visit(`/w/${ws}/c/${id}`, { replace: true });
     }, [ws, id]);
     return id ? null : (
-        <EmptyState icon={Hash} title="Nenhuma conversa ainda">
-            Os canais e as mensagens diretas de que você participa aparecem no menu ao lado.
+        <EmptyState icon={Hash} title={t.workspace.noConversations}>
+            {t.workspace.noConversationsHelp}
         </EmptyState>
     );
 }
