@@ -4,6 +4,7 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
+	"app/lang"
 	"app/models"
 	"app/services/workspaces"
 )
@@ -17,7 +18,7 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "success", "Workspace "+ws.Name+" suspenso")
+	inertia.Flash(r, "success", lang.T(r, "Workspace %s suspended", ws.Name))
 
 	return web.Back()
 }
@@ -31,7 +32,7 @@ func Destroy(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "success", "Workspace "+ws.Name+" reativado")
+	inertia.Flash(r, "success", lang.T(r, "Workspace %s reactivated", ws.Name))
 
 	return web.Back()
 }

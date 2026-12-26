@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"iter"
+	"slices"
 	"strings"
 	"time"
 
@@ -11,6 +12,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/pagination"
 
+	"app/lang"
 	"app/models"
 	"app/policies"
 )
@@ -18,35 +20,42 @@ import (
 type ActionType struct {
 	Value    string `json:"value"`
 	Label    string `json:"label"`
-	describe func(action) string
+	describe func(context.Context, action) string
 }
 
-// ActionTypes is all the history knows about each action given to access.Audit.
-var ActionTypes = []ActionType{
-	{"workspace.created", "Workspace criado", says("Criou o workspace")},
-	{"workspace.suspended", "Workspace suspenso", says("Suspendeu o workspace")},
-	{"workspace.reactivated", "Workspace reativado", says("Reativou o workspace")},
-	{"admin.invited", "Administrador convidado", func(a action) string { return "Convidou " + a.data("email") + " para administrar" }},
-	{"admin.invite_canceled", "Convite cancelado", func(a action) string { return "Cancelou o convite de " + a.data("email") }},
-	{"role.changed", "Perfil de pessoa alterado", func(a action) string {
-		return fmt.Sprintf("Mudou o perfil de %s: de %s para %s", a.who(), a.role("from"), a.role("to"))
-	}},
-	{"member.removed", "Pessoa removida", func(a action) string { return "Removeu " + a.who() }},
-	{"member.blocked", "Pessoa bloqueada", func(a action) string { return "Bloqueou " + a.who() }},
-	{"member.unblocked", "Pessoa desbloqueada", func(a action) string { return "Desbloqueou " + a.who() }},
-	{"employees.added", "Funcionários cadastrados", action.describeEmployees},
-	{"access_code.issued", "Código de acesso gerado", func(a action) string { return "Gerou um código de acesso para " + a.who() }},
-	{"group.created", "Grupo criado", func(a action) string { return "Criou o grupo @" + a.data("handle") }},
-	{"group.deleted", "Grupo excluído", func(a action) string { return "Excluiu o grupo @" + a.data("handle") }},
-	{"profile.updated", "Permissões alteradas", func(a action) string { return "Alterou as permissões do perfil " + a.role("role") }},
-	{"settings.updated", "Configuração alterada", action.describeSettings},
-	{"logo.updated", "Logo trocado", says("Trocou o logo")},
-	{"logo.removed", "Logo removido", says("Removeu o logo")},
-	{"mail.updated", "Servidor de e-mail alterado", func(a action) string { return "Mudou o servidor de e-mail para " + a.data("host") }},
-	{"mail.reset", "Servidor de e-mail removido", says("Voltou ao servidor de e-mail da instalação")},
-	{"superadmin.granted", "Superadmin concedido", func(a action) string { return "Tornou " + a.data("email") + " superadmin" }},
-	{"superadmin.revoked", "Superadmin retirado", func(a action) string { return "Retirou o acesso de superadmin de " + a.data("email") }},
-	{"setup.finished", "Instalação concluída", says("Concluiu a instalação")},
+// actionTypes is all the history knows about each action given to access.Audit.
+var actionTypes = []ActionType{
+	{"workspace.created", "Workspace created", says("Created the workspace")},
+	{"workspace.suspended", "Workspace suspended", says("Suspended the workspace")},
+	{"workspace.reactivated", "Workspace reactivated", says("Reactivated the workspace")},
+	{"admin.invited", "Administrator invited", says("Invited %s to administer", data("email"))},
+	{"admin.invite_canceled", "Invite canceled", says("Canceled the invite to %s", data("email"))},
+	{"role.changed", "Person's role changed", says("Changed %s's role from %s to %s", action.who, role("from"), role("to"))},
+	{"member.removed", "Person removed", says("Removed %s", action.who)},
+	{"member.blocked", "Person blocked", says("Blocked %s", action.who)},
+	{"member.unblocked", "Person unblocked", says("Unblocked %s", action.who)},
+	{"employees.added", "Employees added", describeEmployees},
+	{"access_code.issued", "Access code issued", says("Issued an access code for %s", action.who)},
+	{"group.created", "Group created", says("Created the group @%s", data("handle"))},
+	{"group.deleted", "Group deleted", says("Deleted the group @%s", data("handle"))},
+	{"profile.updated", "Permissions changed", says("Changed the permissions of the %s profile", role("role"))},
+	{"settings.updated", "Settings changed", describeSettings},
+	{"logo.updated", "Logo changed", says("Changed the logo")},
+	{"logo.removed", "Logo removed", says("Removed the logo")},
+	{"mail.updated", "Mail server changed", says("Changed the mail server to %s", data("host"))},
+	{"mail.reset", "Mail server removed", says("Went back to the installation's mail server")},
+	{"superadmin.granted", "Superadmin granted", says("Made %s a superadmin", data("email"))},
+	{"superadmin.revoked", "Superadmin revoked", says("Revoked superadmin access from %s", data("email"))},
+	{"setup.finished", "Installation finished", says("Finished the installation")},
+}
+
+func ActionTypes(ctx context.Context) []ActionType {
+	types := slices.Clone(actionTypes)
+	for i := range types {
+		types[i].Label = lang.T(ctx, types[i].Label)
+	}
+
+	return types
 }
 
 type HistoryFilters struct {
@@ -74,7 +83,7 @@ func History(ctx context.Context, user *models.User, filters HistoryFilters, pag
 		return nil, err
 	}
 
-	return list.Map(action.line), nil
+	return list.Map(func(a action) Line { return a.line(ctx) }), nil
 }
 
 func AllHistory(ctx context.Context, user *models.User, filters HistoryFilters) (iter.Seq2[Line, error], error) {
@@ -88,7 +97,7 @@ func AllHistory(ctx context.Context, user *models.User, filters HistoryFilters) 
 				yield(Line{}, err)
 				return
 			}
-			if !yield(a.line(), nil) {
+			if !yield(a.line(ctx), nil) {
 				return
 			}
 		}
@@ -137,15 +146,15 @@ type action struct {
 	CreatedAt  time.Time
 }
 
-func (a action) line() Line {
-	line := Line{ID: a.ID, CreatedAt: a.CreatedAt, Description: a.describe()}
+func (a action) line(ctx context.Context) Line {
+	line := Line{ID: a.ID, CreatedAt: a.CreatedAt, Description: a.describe(ctx)}
 	switch {
 	case a.Actor != nil:
 		line.Actor = *a.Actor
 	case a.Data.V["server"] == true:
-		line.Actor = "Pelo servidor"
+		line.Actor = lang.T(ctx, "By the server")
 	default:
-		line.Actor = "Conta excluída"
+		line.Actor = lang.T(ctx, "Deleted account")
 	}
 	if a.Superadmin != nil {
 		line.Superadmin = *a.Superadmin
@@ -157,66 +166,84 @@ func (a action) line() Line {
 	return line
 }
 
-func (a action) describe() string {
-	for _, t := range ActionTypes {
+func (a action) describe(ctx context.Context) string {
+	for _, t := range actionTypes {
 		if t.Value == a.Action {
-			return t.describe(a)
+			return t.describe(ctx, a)
 		}
 	}
 
 	return a.Action
 }
 
-func (a action) data(key string) string { return fmt.Sprint(a.Data.V[key]) }
+// detail fills in one blank of what an action says.
+type detail func(action, context.Context) string
 
-func (a action) role(key string) string { return models.Role(a.data(key)).Label() }
+func data(key string) detail {
+	return func(a action, _ context.Context) string { return fmt.Sprint(a.Data.V[key]) }
+}
 
-func (a action) who() string {
+func role(key string) detail {
+	return func(a action, ctx context.Context) string {
+		return lang.T(ctx, models.Role(data(key)(a, ctx)).Label())
+	}
+}
+
+func (a action) who(ctx context.Context) string {
 	if a.Target == nil {
-		return "uma pessoa"
+		return lang.T(ctx, "someone")
 	}
 
 	return *a.Target
 }
 
-func says(text string) func(action) string {
-	return func(action) string { return text }
-}
+func says(text string, details ...detail) func(context.Context, action) string {
+	return func(ctx context.Context, a action) string {
+		blanks := make([]any, len(details))
+		for i, d := range details {
+			blanks[i] = d(a, ctx)
+		}
 
-func (a action) describeEmployees() string {
-	if a.data("count") == "1" {
-		return "Cadastrou 1 funcionário"
+		return lang.T(ctx, text, blanks...)
 	}
-	return "Cadastrou " + a.data("count") + " funcionários"
 }
 
-func (a action) describeSettings() string {
+func describeEmployees(ctx context.Context, a action) string {
+	if count := fmt.Sprint(a.Data.V["count"]); count != "1" {
+		return lang.T(ctx, "Added %s employees", count)
+	}
+
+	return lang.T(ctx, "Added 1 employee")
+}
+
+func describeSettings(ctx context.Context, a action) string {
 	changes := a.Data.V
 	var told []string
 	for _, s := range []struct{ column, format string }{
-		{"name", "nome da plataforma: %v"},
-		{"max_file_mb", "tamanho por arquivo: %v MB"},
-		{"invite_days", "validade dos convites: %v dias"},
-		{"code_days", "validade dos códigos: %v dias"},
-		{"storage_gb", "espaço por workspace: %v GB"},
+		{"name", "platform name: %v"},
+		{"language", "language: %v"},
+		{"max_file_mb", "size per file: %v MB"},
+		{"invite_days", "invites valid for: %v days"},
+		{"code_days", "codes valid for: %v days"},
+		{"storage_gb", "space per workspace: %v GB"},
 	} {
 		value, changed := changes[s.column]
 		switch {
 		case changed && value == nil:
-			told = append(told, "espaço por workspace: sem limite")
+			told = append(told, lang.T(ctx, "space per workspace: no limit"))
 		case changed:
-			told = append(told, fmt.Sprintf(s.format, value))
+			told = append(told, lang.T(ctx, s.format, value))
 		}
 	}
 	if inviteOnly, changed := changes["invite_only"]; changed {
-		who := "aberto a qualquer pessoa"
+		text := "sign-up: open to anyone"
 		if inviteOnly == true {
-			who = "só por convite"
+			text = "sign-up: by invite only"
 		}
-		told = append(told, "cadastro: "+who)
+		told = append(told, lang.T(ctx, text))
 	}
 
-	return "Alterou " + strings.Join(told, "; ")
+	return lang.T(ctx, "Changed %s", strings.Join(told, "; "))
 }
 
 type WorkspaceOption struct {

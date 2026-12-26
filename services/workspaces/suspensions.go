@@ -14,7 +14,7 @@ import (
 	"app/services/access"
 )
 
-var ErrSuspended = errors.New("Este workspace está suspenso. Reative-o antes de convidar.")
+var ErrSuspended = errors.New("This workspace is suspended. Reactivate it before inviting.")
 
 func Suspend(ctx context.Context, user *models.User, id int64) (*models.Workspace, error) {
 	return setSuspended(ctx, user, id, true)

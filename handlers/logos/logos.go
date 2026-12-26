@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/lang"
 	"app/models"
 	"app/services/platform"
 )
@@ -19,9 +20,9 @@ type NewLogo struct {
 
 func (f *NewLogo) Rules() validation.Rules {
 	return validation.For(f, rule.Field(&f.Logo,
-		rule.Required.Message("Escolha uma imagem."),
-		rule.Mimes("jpg", "png").Message("Envie o logo em PNG ou JPG."),
-		rule.Max(2048).Message("O logo pode ter até 2 MB."),
+		rule.Required.Message("Choose an image."),
+		rule.Mimes("jpg", "png").Message("Send the logo in PNG or JPG."),
+		rule.Max(2048).Message("The logo can have up to 2 MB."),
 	))
 }
 
@@ -54,7 +55,7 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "success", "Logo trocado")
+	inertia.Flash(r, "success", lang.T(r, "Logo changed"))
 
 	return web.Back()
 }
@@ -63,7 +64,7 @@ func Destroy(r *web.Request) *web.Response {
 	if err := platform.RemoveLogo(r, models.CurrentUser(r)); err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "success", "Logo removido")
+	inertia.Flash(r, "success", lang.T(r, "Logo removed"))
 
 	return web.Back()
 }

@@ -34,7 +34,7 @@ func Index(r *web.Request) *web.Response {
 	}
 
 	return inertia.Render("Superadmin/History", inertia.Props{
-		"lines": lines.WithQueryString(), "filters": query, "workspaces": all, "actions": platform.ActionTypes,
+		"lines": lines.WithQueryString(), "filters": query, "workspaces": all, "actions": platform.ActionTypes(r),
 	})
 }
 
@@ -43,7 +43,7 @@ func Filters(r *web.Request) (Query, platform.HistoryFilters, error) {
 	if err := r.QueryInto(&query); err != nil {
 		return query, platform.HistoryFilters{}, err
 	}
-	if !slices.ContainsFunc(platform.ActionTypes, func(t platform.ActionType) bool { return t.Value == query.Action }) {
+	if !slices.ContainsFunc(platform.ActionTypes(r), func(t platform.ActionType) bool { return t.Value == query.Action }) {
 		query.Action = ""
 	}
 	loc := models.CurrentUser(r).Prefs().Location()
