@@ -158,13 +158,13 @@ func (w *world) channels() error {
 	for i := range all {
 		w.conv[*all[i].Name] = &all[i]
 	}
-	diretoria, err := conversations.Create(w.ctx, w.actors["gabriel"], conversations.Channel{
+	board, err := conversations.Create(w.ctx, w.actors["gabriel"], conversations.Channel{
 		Name: "diretoria", Topic: "Assuntos da liderança", Private: true,
 	})
 	if err != nil {
 		return err
 	}
-	w.conv["diretoria"] = diretoria
+	w.conv["diretoria"] = board
 
 	topics := map[string][2]string{
 		"produto":          {"Roadmap do app de rastreio, decisões e releases semanais", "Decisões de produto, releases e revisão de PRs do app de rastreio."},
@@ -188,7 +188,7 @@ func (w *world) channels() error {
 		}
 	}
 
-	return conversations.Enroll(w.ctx, diretoria, w.people["juliana"].ID, w.people["marcos"].ID)
+	return conversations.Enroll(w.ctx, board, w.people["juliana"].ID, w.people["marcos"].ID)
 }
 
 func (w *world) say(who, conv string, day int, clock, body string, parent *models.Message) (*models.Message, error) {

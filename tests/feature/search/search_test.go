@@ -17,12 +17,12 @@ import (
 )
 
 type office struct {
-	client    *laraveltest.Client
-	ws        *models.Workspace
-	ana       models.User
-	carla     models.User
-	rotas     models.Conversation
-	diretoria models.Conversation
+	client *laraveltest.Client
+	ws     *models.Workspace
+	ana    models.User
+	carla  models.User
+	routes models.Conversation
+	board  models.Conversation
 }
 
 func newOffice(t *testing.T) office {
@@ -30,10 +30,10 @@ func newOffice(t *testing.T) office {
 	ana := client.Create(factories.User)
 	ws := tests.Workspace(t, client, &ana, "Atlas")
 	carla, _ := tests.Member(t, client, ws, models.RoleMember)
-	rotas := tests.Channel(t, client, ws, "rotas", false, &ana, &carla)
-	diretoria := tests.Channel(t, client, ws, "diretoria", true, &ana)
+	routes := tests.Channel(t, client, ws, "rotas", false, &ana, &carla)
+	board := tests.Channel(t, client, ws, "diretoria", true, &ana)
 
-	return office{client, ws, ana, carla, rotas, diretoria}
+	return office{client, ws, ana, carla, routes, board}
 }
 
 func (o office) say(t *testing.T, conv models.Conversation, user *models.User, body string) models.Message {
@@ -62,12 +62,12 @@ func texts(r search.Results) []string {
 
 func TestMessagesAreFoundInPortugueseWithinWhatTheActorReads(t *testing.T) {
 	o := newOffice(t)
-	o.say(t, o.rotas, &o.ana, "As entregas de amanhã saem às 6h")
-	o.say(t, o.diretoria, &o.ana, "Entrega do balanço trimestral")
+	o.say(t, o.routes, &o.ana, "As entregas de amanhã saem às 6h")
+	o.say(t, o.board, &o.ana, "Entrega do balanço trimestral")
 	bruno := o.client.Create(factories.User)
 	feira := tests.Workspace(t, o.client, &bruno, "Feira")
-	vendas := tests.Channel(t, o.client, feira, "vendas", false, &bruno)
-	o.say(t, vendas, &bruno, "entrega da feira")
+	sales := tests.Channel(t, o.client, feira, "vendas", false, &bruno)
+	o.say(t, sales, &bruno, "entrega da feira")
 
 	if got := texts(o.search(t, &o.carla, url.Values{"q": {"entrega"}})); len(got) != 1 || got[0] != "As entregas de amanhã saem às 6h" {
 		t.Errorf("Carla found %q, want only the #rotas message", got)
@@ -79,24 +79,24 @@ func TestMessagesAreFoundInPortugueseWithinWhatTheActorReads(t *testing.T) {
 
 func TestTheFiltersNarrowMessages(t *testing.T) {
 	o := newOffice(t)
-	geral := tests.Channel(t, o.client, o.ws, "avisos", false, &o.ana, &o.carla)
-	o.say(t, o.rotas, &o.ana, "rota nova da Ana")
-	o.say(t, o.rotas, &o.carla, "rota nova da Carla")
-	o.say(t, geral, &o.ana, "rota nova em avisos")
+	general := tests.Channel(t, o.client, o.ws, "avisos", false, &o.ana, &o.carla)
+	o.say(t, o.routes, &o.ana, "rota nova da Ana")
+	o.say(t, o.routes, &o.carla, "rota nova da Carla")
+	o.say(t, general, &o.ana, "rota nova em avisos")
 	o.client.Travel(10 * 24 * time.Hour)
-	o.say(t, o.rotas, &o.ana, "rota recente")
+	o.say(t, o.routes, &o.ana, "rota recente")
 
 	cases := []struct {
 		params url.Values
 		want   int
 	}{
 		{url.Values{"q": {"rota"}}, 4},
-		{url.Values{"q": {"rota"}, "de": {fmt.Sprint(o.carla.ID)}}, 1},
-		{url.Values{"q": {"rota"}, "em": {fmt.Sprint(geral.ID)}}, 1},
-		{url.Values{"q": {"rota"}, "data": {"7d"}}, 1},
-		{url.Values{"q": {"rota"}, "data": {"30d"}}, 4},
-		{url.Values{"q": {"rota"}, "tipo": {"pessoas"}}, 0},
-		{url.Values{"de": {fmt.Sprint(o.ana.ID)}}, 3},
+		{url.Values{"q": {"rota"}, "from": {fmt.Sprint(o.carla.ID)}}, 1},
+		{url.Values{"q": {"rota"}, "in": {fmt.Sprint(general.ID)}}, 1},
+		{url.Values{"q": {"rota"}, "since": {"7d"}}, 1},
+		{url.Values{"q": {"rota"}, "since": {"30d"}}, 4},
+		{url.Values{"q": {"rota"}, "type": {"people"}}, 0},
+		{url.Values{"from": {fmt.Sprint(o.ana.ID)}}, 3},
 	}
 	for _, c := range cases {
 		if got := texts(o.search(t, &o.carla, c.params)); len(got) != c.want {
@@ -107,11 +107,11 @@ func TestTheFiltersNarrowMessages(t *testing.T) {
 
 func TestFilesChannelsAndPeopleAreFound(t *testing.T) {
 	o := newOffice(t)
-	msg := o.say(t, o.rotas, &o.ana, "segue a escala")
-	secret := o.say(t, o.diretoria, &o.ana, "segue o balanço")
+	msg := o.say(t, o.routes, &o.ana, "segue a escala")
+	secret := o.say(t, o.board, &o.ana, "segue o balanço")
 	for _, a := range []models.Attachment{
-		{WorkspaceID: o.ws.ID, MessageID: &msg.ID, ConversationID: o.rotas.ID, UploaderID: o.ana.ID, DiskPath: "x/escala_março.pdf", Name: "escala_março.pdf", Size: 10, Mime: "application/pdf", Status: models.AttachmentReady},
-		{WorkspaceID: o.ws.ID, MessageID: &secret.ID, ConversationID: o.diretoria.ID, UploaderID: o.ana.ID, DiskPath: "x/escala_diretoria.pdf", Name: "escala_diretoria.pdf", Size: 10, Mime: "application/pdf", Status: models.AttachmentReady},
+		{WorkspaceID: o.ws.ID, MessageID: &msg.ID, ConversationID: o.routes.ID, UploaderID: o.ana.ID, DiskPath: "x/escala_março.pdf", Name: "escala_março.pdf", Size: 10, Mime: "application/pdf", Status: models.AttachmentReady},
+		{WorkspaceID: o.ws.ID, MessageID: &secret.ID, ConversationID: o.board.ID, UploaderID: o.ana.ID, DiskPath: "x/escala_diretoria.pdf", Name: "escala_diretoria.pdf", Size: 10, Mime: "application/pdf", Status: models.AttachmentReady},
 	} {
 		if err := model.Create(o.client.Context(), &a); err != nil {
 			t.Fatal(err)
@@ -145,7 +145,7 @@ func TestGuestsAndPeopleWithoutTheDirectorySeeLess(t *testing.T) {
 	guest, _ := tests.Member(t, o.client, o.ws, models.RoleGuest)
 	stranger, _ := tests.Member(t, o.client, o.ws, models.RoleMember)
 	tests.Channel(t, o.client, o.ws, "projetos", false, &o.ana)
-	if err := model.Create(o.client.Context(), &models.ConversationMember{ConversationID: o.rotas.ID, UserID: guest.ID, JoinedAt: time.Now()}); err != nil {
+	if err := model.Create(o.client.Context(), &models.ConversationMember{ConversationID: o.routes.ID, UserID: guest.ID, JoinedAt: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.Table("role_permissions").WhereEq("workspace_id", o.ws.ID).WhereEq("role", models.RoleGuest).
@@ -168,12 +168,12 @@ func TestGuestsAndPeopleWithoutTheDirectorySeeLess(t *testing.T) {
 
 func TestOddFiltersAreHarmless(t *testing.T) {
 	o := newOffice(t)
-	o.say(t, o.rotas, &o.ana, "nada demais")
+	o.say(t, o.routes, &o.ana, "nada demais")
 
 	for _, params := range []url.Values{
 		{"q": {"'; drop table messages; --"}},
-		{"q": {`"aberto`}, "tipo": {"mensagens"}},
-		{"q": {"x"}, "em": {"1 or 1=1"}, "de": {"abc"}, "data": {"ontem'"}, "tipo": {"tudo; --"}},
+		{"q": {`"aberto`}, "type": {"messages"}},
+		{"q": {"x"}, "in": {"1 or 1=1"}, "from": {"abc"}, "since": {"ontem'"}, "type": {"tudo; --"}},
 		{"q": {"100%"}},
 	} {
 		o.search(t, &o.carla, params)
@@ -195,10 +195,10 @@ func TestTodayStartsAtThePersonsMidnight(t *testing.T) {
 		t.Fatal(err)
 	}
 	o.client.TravelTo(time.Date(2027, 1, 10, 14, 0, 0, 0, time.UTC))
-	o.say(t, o.rotas, &o.ana, "rota de ontem às 23h")
+	o.say(t, o.routes, &o.ana, "rota de ontem às 23h")
 	o.client.TravelTo(time.Date(2027, 1, 10, 23, 0, 0, 0, time.UTC))
 
-	if got := texts(o.search(t, &o.carla, url.Values{"q": {"rota"}, "data": {"hoje"}})); len(got) != 0 {
+	if got := texts(o.search(t, &o.carla, url.Values{"q": {"rota"}, "since": {"today"}})); len(got) != 0 {
 		t.Errorf("found %q, sent the day before in Tokyo", got)
 	}
 }

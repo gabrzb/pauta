@@ -62,7 +62,8 @@ func send(ctx context.Context, actor *models.Actor, convID int64, p Post) (*mode
 			return nil, err
 		}
 	}
-	if err := files.Check(ctx, actor, conv.ID, p.AttachmentIDs); err != nil {
+	kept, err := files.Keep(ctx, actor, conv.ID, p.AttachmentIDs)
+	if err != nil {
 		return nil, err
 	}
 
@@ -71,7 +72,7 @@ func send(ctx context.Context, actor *models.Actor, convID int64, p Post) (*mode
 		if err := model.Create(ctx, &msg); err != nil {
 			return err
 		}
-		if err := files.Attach(ctx, actor, &msg, p.AttachmentIDs); err != nil {
+		if err := files.Attach(ctx, actor, &msg, kept); err != nil {
 			return err
 		}
 		mentions, err := mention(ctx, actor, conv, &msg)
@@ -84,6 +85,9 @@ func send(ctx context.Context, actor *models.Actor, convID int64, p Post) (*mode
 
 		return posted(ctx, actor, conv, &msg, mentions)
 	})
+	if err != nil {
+		files.Drop(ctx, kept)
+	}
 
 	return &msg, err
 }

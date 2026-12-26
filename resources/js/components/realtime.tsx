@@ -19,7 +19,19 @@ interface Member {
 
 function OpenConversation({ id, me }: { id: string; me: string }) {
     const reload = () =>
-        router.reload({ only: ['messages', 'older', 'newer', 'pinned', 'dms', 'files', 'newMentions'] });
+        router.reload({
+            only: [
+                'messages',
+                'older',
+                'newer',
+                'olderReplies',
+                'newerReplies',
+                'pinned',
+                'dms',
+                'files',
+                'newMentions',
+            ],
+        });
     const { channel } = useEcho(`conversations.${id}`, 'ConversationChanged', reload);
 
     useEffect(() => {
@@ -63,7 +75,7 @@ export function Realtime() {
             if (e.joined) return void toast('Adicionaram você a um canal');
             const c = s.conv(e.conversationId);
             const where = c
-                ? c.kind === 'canal'
+                ? c.kind === 'channel'
                     ? `#${c.name}`
                     : c.name
                 : (s.workspaces.find((w) => w.id === e.workspace)?.name ?? '');
@@ -72,7 +84,7 @@ export function Realtime() {
 
             const p = s.prefs;
             const clock = new Date().toTimeString().slice(0, 5);
-            const wanted = p.notify === 'tudo' || (p.notify === 'mencoes' && (mentioned || c?.kind !== 'canal'));
+            const wanted = p.notify === 'all' || (p.notify === 'mentions' && (mentioned || c?.kind !== 'channel'));
             if (!wanted || c?.muted || quiet(clock, p.quietFrom, p.quietTo)) return;
             if (mentioned && p.sound) beep();
             if (!document.hidden || !('Notification' in window) || Notification.permission !== 'granted') return;

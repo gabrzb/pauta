@@ -105,10 +105,10 @@ function InviteAdmin({ workspace, onClose }: { workspace: Row; onClose: () => vo
 }
 
 const STATUS = [
-    { value: 'ativos', label: 'Ativos' },
-    { value: 'suspensos', label: 'Suspensos' },
-    { value: 'sem-admin', label: 'Sem administrador' },
-    { value: 'convite', label: 'Com convite pendente' },
+    { value: 'active', label: 'Ativos' },
+    { value: 'suspended', label: 'Suspensos' },
+    { value: 'no-admin', label: 'Sem administrador' },
+    { value: 'invited', label: 'Com convite pendente' },
 ];
 
 export default function Workspaces() {

@@ -22,7 +22,7 @@ export default function Profile({ profile }: Props) {
     const photo = useRef<HTMLInputElement>(null);
     const form = useForm({ name: profile.name, title: profile.title, status: profile.status });
     const { name, title, status } = form.data;
-    const editing = url.includes('?editar');
+    const editing = url.includes('?edit');
     const person = {
         id: me.id,
         avatar: profile.avatar,
@@ -53,7 +53,7 @@ export default function Profile({ profile }: Props) {
                             <p className="truncate text-muted-foreground">{profile.title || profile.email}</p>
                             {profile.status && <p className="truncate text-muted-foreground">{profile.status}</p>}
                         </div>
-                        <Button variant="outline" size="sm" render={<Link href={`/w/${ws}/profile?editar`} />}>
+                        <Button variant="outline" size="sm" render={<Link href={`/w/${ws}/profile?edit`} />}>
                             Editar
                         </Button>
                     </div>

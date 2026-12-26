@@ -12,6 +12,7 @@ import (
 	"app/database/factories"
 	"app/handlers/codelogins"
 	"app/models"
+	"app/services/identity"
 	"app/services/people"
 	"app/tests"
 )
@@ -28,11 +29,23 @@ func TestAccessCodesCantBeGuessedOverAndOver(t *testing.T) {
 		if i%2 == 0 {
 			path = "/login/code/preview"
 		}
-		guesser.PostJSON(path, map[string]string{"code": fmt.Sprintf("AT-ZZZ%02d", i)}).AssertInvalidMessage("code", codelogins.InvalidMessage)
+		guesser.PostJSON(path, map[string]string{"code": fmt.Sprintf("AT-ZZZZZZ%02d", i)}).AssertInvalidMessage("code", codelogins.InvalidMessage)
 	}
 
 	guesser.PostJSON("/login/code", map[string]string{"code": code}).AssertInvalid("code").AssertGuest()
 	client.AssertDatabaseHas("access_codes", db.Values{"used_at": nil})
+}
+
+func TestAccessCodesCantBeGuessedFromManyAddresses(t *testing.T) {
+	client := tests.New(t)
+	for i := range identity.AccessCodeTriesPerHour {
+		if err := identity.AttemptAccessCode(client.Context(), fmt.Sprintf("ip-%d", i)); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	client.From("/login/code").PostJSON("/login/code", map[string]string{"code": "AT-ZZZZZZZZ"}).
+		AssertInvalid("code").AssertSee("Muitas tentativas")
 }
 
 func TestAPreviewDoesntForgiveTheGuesses(t *testing.T) {
@@ -43,7 +56,7 @@ func TestAPreviewDoesntForgiveTheGuesses(t *testing.T) {
 	guesser := client.NewBrowser().From("/login/code")
 
 	for i := range 9 {
-		guesser.PostJSON("/login/code", map[string]string{"code": fmt.Sprintf("AT-ZZZ%02d", i)}).AssertInvalid("code")
+		guesser.PostJSON("/login/code", map[string]string{"code": fmt.Sprintf("AT-ZZZZZZ%02d", i)}).AssertInvalid("code")
 	}
 	guesser.PostJSON("/login/code/preview", map[string]string{"code": code}).AssertValid()
 
@@ -99,12 +112,12 @@ func TestABlockedEmployeeLosesTheirChannelsAtOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rota := tests.Channel(t, client, ws, "rotas", false, &ana, &diego)
-	subscribe(client, &diego, fmt.Sprintf("private-conversations.%d", rota.ID)).AssertOK()
+	routes := tests.Channel(t, client, ws, "rotas", false, &ana, &diego)
+	subscribe(client, &diego, fmt.Sprintf("private-conversations.%d", routes.ID)).AssertOK()
 
 	client.ActingAs(&ana).From("/w/atlas/admin/employees").Post(fmt.Sprintf("/w/atlas/admin/employees/%d/block", member.ID), nil).AssertOK()
 
-	subscribe(client, &diego, fmt.Sprintf("private-conversations.%d", rota.ID)).AssertForbidden()
+	subscribe(client, &diego, fmt.Sprintf("private-conversations.%d", routes.ID)).AssertForbidden()
 	subscribe(client, &diego, "presence-workspaces.atlas").AssertForbidden()
 	client.ActingAs(&diego).Get("/w/atlas").AssertNotFound()
 }

@@ -183,17 +183,17 @@ export default function Groups({ groups, ungrouped, people }: Props) {
                     {new Set(groups.flatMap((g) => g.members)).size} pessoas em {groups.length}{' '}
                     {groups.length === 1 ? 'grupo' : 'grupos'} · {loose.length} sem grupo
                     {loose.length > 0 && (
-                        <a href="#sem-grupo" className="font-semibold text-primary hover:underline">
+                        <a href="#ungrouped" className="font-semibold text-primary hover:underline">
                             Ver quem está sem grupo
                         </a>
                     )}
                 </p>
             )}
 
-            <section className="rounded-lg border bg-card" aria-labelledby="sem-grupo">
+            <section className="rounded-lg border bg-card" aria-labelledby="ungrouped">
                 <header className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
                     <div>
-                        <h2 id="sem-grupo" className="font-bold">
+                        <h2 id="ungrouped" className="font-bold">
                             Pessoas sem grupo · {loose.length}
                         </h2>
                         <p className="text-xs text-muted-foreground">

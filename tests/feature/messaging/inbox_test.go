@@ -29,14 +29,14 @@ func TestTheMentionsInboxReachesEveryWorkspace(t *testing.T) {
 	bia := r.client.Create(factories.User)
 	lume := tests.Workspace(t, r.client, &bia, "Lume")
 	join(t, r, lume, &r.carla)
-	contratos := tests.Channel(t, r.client, lume, "contratos", false, &bia, &r.carla)
+	contracts := tests.Channel(t, r.client, lume, "contratos", false, &bia, &r.carla)
 	call := "@" + r.carla.Name
 
 	r.send(&r.owner, map[string]any{"body": call + " em produto"})
-	r.client.ActingAs(&bia).From("/w/lume").PostJSON(fmt.Sprintf("/w/lume/c/%d/messages", contratos.ID),
+	r.client.ActingAs(&bia).From("/w/lume").PostJSON(fmt.Sprintf("/w/lume/c/%d/messages", contracts.ID),
 		map[string]any{"body": call + " em contratos", "client_id": "5b0e5c8e-2f3a-4c0e-9a51-0d3f7d0a1b11"})
 
-	page := r.client.ActingAs(&r.carla).Get("/w/atlas/activity?tipo=mencao").AssertOK().
+	page := r.client.ActingAs(&r.carla).Get("/w/atlas/activity?type=mention").AssertOK().
 		AssertProp("newMentions", float64(2)).AssertPropMissing("mentions").
 		AssertProp("items.0.workspace", "lume").AssertProp("items.0.where", "#contratos").
 		AssertProp("items.1.workspace", "atlas").AssertProp("items.1.new", true)
@@ -61,7 +61,7 @@ func TestAMentionInAThreadStaysNewUntilTheThreadOpens(t *testing.T) {
 	if fresh, badge := r.inbox(t, r.convPath()); len(fresh) != 1 || badge != 1 {
 		t.Errorf("after the channel alone: new = %v, badge = %d", fresh, badge)
 	}
-	if fresh, badge := r.inbox(t, fmt.Sprintf("%s?painel=thread:%d", r.convPath(), root.ID)); len(fresh) != 0 || badge != 0 {
+	if fresh, badge := r.inbox(t, fmt.Sprintf("%s?panel=thread:%d", r.convPath(), root.ID)); len(fresh) != 0 || badge != 0 {
 		t.Errorf("after the thread: new = %v, badge = %d", fresh, badge)
 	}
 }
@@ -86,7 +86,7 @@ func TestALinkedMessageShowsOnlyToWhoReadsIt(t *testing.T) {
 	secret := tests.Message(t, r.client, closed, &r.owner, nil)
 	open := tests.Message(t, r.client, r.conv, &r.owner, nil)
 	for _, m := range []models.Message{secret, open} {
-		r.send(&r.owner, map[string]any{"body": fmt.Sprintf("http://localhost/w/atlas/c/%d?desde=%d#m-%d", m.ConversationID, m.ID, m.ID)})
+		r.send(&r.owner, map[string]any{"body": fmt.Sprintf("http://localhost/w/atlas/c/%d?from=%d#m-%d", m.ConversationID, m.ID, m.ID)})
 	}
 
 	r.client.ActingAs(&r.owner).Get(r.convPath()).

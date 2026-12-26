@@ -39,11 +39,11 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	step, wanted := string(setup.Next(settings, user)), r.URL.Query().Get("etapa")
+	step, wanted := string(setup.Next(settings, user)), r.URL.Query().Get("step")
 	switch {
-	case step == string(setup.Confirm) && wanted == "servidor":
+	case step == string(setup.Confirm) && wanted == "server":
 		step = string(setup.Mail)
-	case step == string(setup.Ready) && (wanted == "aparencia" || wanted == "workspace"):
+	case step == string(setup.Ready) && (wanted == "appearance" || wanted == "workspace"):
 		step = wanted
 	}
 	settings.Name = new(platform.Name(r, settings))

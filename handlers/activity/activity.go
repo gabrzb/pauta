@@ -9,7 +9,7 @@ import (
 )
 
 func Index(r *web.Request) *web.Response {
-	notes, err := messaging.Activity(r, models.CurrentUser(r).ID, r.URL.Query().Get("tipo"), messaging.ActivitySize)
+	notes, err := messaging.Activity(r, models.CurrentUser(r).ID, r.URL.Query().Get("type"), messaging.ActivitySize)
 	if err != nil {
 		return web.Fail(err)
 	}

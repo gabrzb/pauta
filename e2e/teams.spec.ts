@@ -18,7 +18,7 @@ test('a Só mensagens employee redeems the e-mailed code, sets a password and se
     await page.getByLabel('Matrícula', { exact: true }).fill('20431');
     await page.getByLabel('E-mail da pessoa').fill(roberto);
     await page.getByRole('button', { name: 'Enviar 1 código por e-mail' }).click();
-    const shown = (await lastMail(roberto, 'código de acesso')).match(/AT-[A-Z0-9]{5}/)?.[0];
+    const shown = (await lastMail(roberto, 'código de acesso')).match(/AT-[A-Z0-9]{8}/)?.[0];
     expect(shown).toBeTruthy();
     await expect(page.getByRole('row', { name: /Roberto Nunes/ })).toContainText('Código enviado agora');
 
@@ -31,7 +31,7 @@ test('a Só mensagens employee redeems the e-mailed code, sets a password and se
 
     const phone = await browser.newPage();
     await phone.goto('/login/code');
-    await phone.getByLabel('Caractere 1 de 5').fill(shown!);
+    await phone.getByLabel('Caractere 1 de 8').fill(shown!);
     await expect(phone.getByText('Transportes Sul')).toBeVisible();
     await expect(phone.getByText('Grupo Motoristas Curitiba')).toBeVisible();
     await phone.getByRole('button', { name: 'Entrar' }).click();

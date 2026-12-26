@@ -10,7 +10,7 @@
 @source inline("flex items-center justify-between gap-1 rounded-md border border-gray-200 border-gray-300 border-gray-900 bg-gray-900 hover:bg-gray-50 px-3 py-1.5 text-sm text-white text-gray-400 text-gray-700");
 
 @custom-variant dark (&:is(.dark *));
-@custom-variant comfortable (&:where([data-density="confortavel"] *));
+@custom-variant comfortable (&:where([data-density="comfortable"] *));
 
 @theme inline {
     --animate-typing: typing 1.2s ease-in-out infinite;
@@ -150,7 +150,7 @@
     --chart-5: #e7e5e4;
 }
 
-#conteudo {
+#content {
     view-transition-name: page;
 }
 /* On their own, or the page's picture would cover them while it moves. */

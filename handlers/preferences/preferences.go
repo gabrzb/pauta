@@ -17,9 +17,9 @@ type PreferencesForm struct {
 
 func (f *PreferencesForm) Rules() validation.Rules {
 	return validation.For(f,
-		rule.Field(&f.Theme, rule.Required, rule.In("claro", "escuro", "sistema")),
-		rule.Field(&f.Density, rule.Required, rule.In("compacta", "confortavel")),
-		rule.Field(&f.Notify, rule.Required, rule.In("tudo", "mencoes", "nada")),
+		rule.Field(&f.Theme, rule.Required, rule.In("light", "dark", "system")),
+		rule.Field(&f.Density, rule.Required, rule.In("compact", "comfortable")),
+		rule.Field(&f.Notify, rule.Required, rule.In("all", "mentions", "none")),
 		rule.Field(&f.QuietFrom, rule.Required, rule.DateFormat("15:04")),
 		rule.Field(&f.QuietTo, rule.Required, rule.DateFormat("15:04")),
 		rule.Field(&f.Timezone, rule.Required, rule.Timezone),

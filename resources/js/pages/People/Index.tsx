@@ -52,7 +52,7 @@ export default function People({ directory }: { directory: boolean }) {
                                         <span className="max-md:sr-only">Mensagem</span>
                                     </Button>
                                 )}
-                                <Button size="xs" variant="ghost" onClick={() => openPanel(`perfil:${u.id}`)}>
+                                <Button size="xs" variant="ghost" onClick={() => openPanel(`profile:${u.id}`)}>
                                     Perfil
                                 </Button>
                             </div>

@@ -10,7 +10,7 @@ import { SearchInput } from '@/components/search-input';
 export default function Browse() {
     const s = useWorkspace();
     const [q, setQ] = useState('');
-    const all = [...s.convs.filter((c) => c.kind === 'canal'), ...s.others].filter((c) =>
+    const all = [...s.convs.filter((c) => c.kind === 'channel'), ...s.others].filter((c) =>
         c.name.includes(q.toLowerCase()),
     );
     return (

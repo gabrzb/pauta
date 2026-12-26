@@ -80,14 +80,19 @@ func Show(r *web.Request) *web.Response {
 	if err := conversations.MarkRead(r, actor, id); err != nil {
 		return web.Fail(err)
 	}
-	if thread, ok := strings.CutPrefix(r.URL.Query().Get("painel"), "thread:"); ok {
+	replies := &messaging.Window{}
+	if thread, ok := strings.CutPrefix(r.URL.Query().Get("panel"), "thread:"); ok {
 		if parentID, err := strconv.ParseInt(thread, 10, 64); err == nil {
 			if err := messaging.ReadThread(r, actor.UserID, id, parentID); err != nil {
 				return web.Fail(err)
 			}
+			from, _ := strconv.ParseInt(r.URL.Query().Get("reply"), 10, 64)
+			if replies, err = messaging.Replies(r, actor, id, parentID, from); err != nil {
+				return web.Fail(err)
+			}
 		}
 	}
-	from, _ := strconv.ParseInt(r.URL.Query().Get("desde"), 10, 64)
+	from, _ := strconv.ParseInt(r.URL.Query().Get("from"), 10, 64)
 	window, err := messaging.Page(r, actor, id, from)
 	if err != nil {
 		return web.Fail(err)
@@ -99,16 +104,17 @@ func Show(r *web.Request) *web.Response {
 
 	props := inertia.Props{
 		"conversation": conv, "access": access, "pinned": pinned, "unread": unread,
-		"messages": window.Messages, "older": window.Older, "newer": window.Newer,
+		"messages": append(window.Messages, replies.Messages...), "older": window.Older, "newer": window.Newer,
+		"olderReplies": replies.Older, "newerReplies": replies.Newer,
+		"files": func(ctx context.Context) ([]files.Shared, error) {
+			return files.InConversation(ctx, actor, id)
+		},
 	}
 	if conv.Kind != models.KindChannel {
 		if actor.Role != models.RoleMessagesOnly {
 			props["dms"] = func(ctx context.Context) ([]conversations.WorkspaceDMs, error) {
 				return conversations.AllDMs(ctx, actor.UserID)
 			}
-		}
-		props["files"] = func(ctx context.Context) ([]files.Shared, error) {
-			return files.InConversation(ctx, actor, id)
 		}
 		props["common"] = func(ctx context.Context) ([]string, error) {
 			return workspaces.InCommon(ctx, id)

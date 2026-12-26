@@ -31,6 +31,14 @@ type Item struct {
 	Attachments []files.File `json:"attachments"`
 	Links       []Linked     `json:"links,omitempty"`
 	ClientID    *string      `json:"clientId,omitempty"`
+	Thread      *Thread      `json:"thread,omitempty"`
+}
+
+// Thread sums up a message's replies; the replies themselves come only for the open thread.
+type Thread struct {
+	Replies int       `json:"replies"`
+	Users   []string  `json:"users"`
+	Last    time.Time `json:"last"`
 }
 
 type Quote struct {
@@ -55,47 +63,93 @@ func Page(ctx context.Context, actor *models.Actor, convID, from int64) (*Window
 	if err != nil {
 		return nil, err
 	}
-	roots := func() *model.Builder[models.Message] {
+	w, rows, err := window(ctx, actor, from, func() *model.Builder[models.Message] {
 		return model.Query[models.Message]().WhereEq("conversation_id", conv.ID).WhereNull("parent_id").WhereNull("deleted_at")
-	}
-	top, err := roots().OrderByDesc("id").Limit(PageSize).Get(ctx)
+	})
 	if err != nil {
 		return nil, err
 	}
-	slices.Reverse(top)
+
+	return w, addThreads(ctx, conv.ID, rows, w.Messages)
+}
+
+func Replies(ctx context.Context, actor *models.Actor, convID, parentID, from int64) (*Window, error) {
+	conv, err := conversations.Member(ctx, actor, convID)
+	if err != nil {
+		return nil, err
+	}
+	w, _, err := window(ctx, actor, from, func() *model.Builder[models.Message] {
+		return model.Query[models.Message]().WhereEq("conversation_id", conv.ID).WhereEq("parent_id", parentID).WhereNull("deleted_at")
+	})
+
+	return w, err
+}
+
+func window(ctx context.Context, actor *models.Actor, from int64, query func() *model.Builder[models.Message]) (*Window, []models.Message, error) {
+	rows, err := query().OrderByDesc("id").Limit(PageSize).Get(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	slices.Reverse(rows)
 
 	w := &Window{}
-	if from > 0 && len(top) > 0 && from < top[0].ID {
-		if top, err = roots().WhereGe("id", from).OrderBy("id").Limit(MaxWindow + 1).Get(ctx); err != nil {
-			return nil, err
+	if from > 0 && len(rows) > 0 && from < rows[0].ID {
+		if rows, err = query().WhereGe("id", from).OrderBy("id").Limit(MaxWindow + 1).Get(ctx); err != nil {
+			return nil, nil, err
 		}
-		if len(top) > MaxWindow {
-			top, w.Newer = top[:MaxWindow], true
+		if len(rows) > MaxWindow {
+			rows, w.Newer = rows[:MaxWindow], true
 		}
 	}
-	if len(top) > 0 {
-		before, err := roots().WhereLt("id", top[0].ID).OrderByDesc("id").Limit(PageSize).Get(ctx)
+	if len(rows) > 0 {
+		before, err := query().WhereLt("id", rows[0].ID).OrderByDesc("id").Limit(PageSize).Get(ctx)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if len(before) > 0 {
 			w.Older = before[len(before)-1].ID
 		}
 	}
-
-	ids := make([]int64, len(top))
-	for i, m := range top {
-		ids[i] = m.ID
+	if w.Messages, err = describe(ctx, rows); err != nil {
+		return nil, nil, err
 	}
-	replies, err := model.Query[models.Message]().WhereIn("parent_id", ids).WhereNull("deleted_at").OrderBy("id").Get(ctx)
+
+	return w, rows, addLinks(ctx, actor.UserID, w.Messages)
+}
+
+func addThreads(ctx context.Context, convID int64, roots []models.Message, items []Item) error {
+	rows, err := db.Table("messages").WhereEq("conversation_id", convID).WhereIn("parent_id", ids(roots)).WhereNull("deleted_at").
+		SelectRaw("parent_id, user_id, count(*) as replies, max(created_at) as last").
+		GroupBy("parent_id", "user_id").OrderByRaw("min(id)").
+		Get[struct {
+		ParentID int64
+		UserID   int64
+		Replies  int
+		Last     time.Time
+	}](ctx)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	if w.Messages, err = describe(ctx, append(top, replies...)); err != nil {
-		return nil, err
+	threads := map[int64]*Thread{}
+	for _, r := range rows {
+		t := threads[r.ParentID]
+		if t == nil {
+			t = &Thread{}
+			threads[r.ParentID] = t
+		}
+		t.Replies += r.Replies
+		if len(t.Users) < 3 {
+			t.Users = append(t.Users, models.IDString(r.UserID))
+		}
+		if r.Last.After(t.Last) {
+			t.Last = r.Last
+		}
+	}
+	for i, m := range roots {
+		items[i].Thread = threads[m.ID]
 	}
 
-	return w, addLinks(ctx, actor.UserID, w.Messages)
+	return nil
 }
 
 func Saved(ctx context.Context, actor *models.Actor) ([]string, error) {

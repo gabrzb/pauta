@@ -24,12 +24,13 @@ const GROUPS = [
     { id: 9, label: 'Bandeiras', icon: Flag },
 ];
 
-const RECENT_KEY = 'pauta:emojis-recentes';
+const RECENT_KEY = 'pauta:recent-emojis';
+const OLD_RECENT_KEY = 'pauta:emojis-recentes';
 const STARTERS = ['👍', '✅', '👀', '🙌', '😂', '🚀', '❤️', '🎉'];
 
 export const recent = (): string[] => {
     try {
-        return JSON.parse(localStorage.getItem(RECENT_KEY) ?? '') as string[];
+        return JSON.parse(localStorage.getItem(RECENT_KEY) ?? localStorage.getItem(OLD_RECENT_KEY) ?? '') as string[];
     } catch {
         return STARTERS;
     }
