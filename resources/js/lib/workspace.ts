@@ -148,20 +148,24 @@ export function seenAgo(at?: string | null) {
 export function usePanel() {
     const { url } = usePage();
     const { pathname, searchParams } = new URL(url, 'http://localhost');
-    const open = (spec: string | null) => {
-        const { painel: _, ...rest } = Object.fromEntries(searchParams);
+    const open = (spec: string | null, onSuccess?: () => void) => {
+        const { painel: _, reply: __, ...rest } = Object.fromEntries(searchParams);
         router.get(pathname, spec ? { ...rest, painel: spec } : rest, {
             preserveState: true,
             preserveScroll: true,
             replace: true,
+            onSuccess,
         });
     };
 
     return [searchParams.get('painel'), open] as const;
 }
 
-export const messagePath = (ws: string, m: { id: string; convId: string; parentId?: string | null }) =>
-    `/w/${ws}/c/${m.convId}?desde=${m.parentId ?? m.id}${m.parentId ? `&painel=thread:${m.parentId}` : ''}#m-${m.id}`;
+export const messagePath = (ws: string, m: { id: string; convId: string; parentId?: string | null }) => {
+    const thread = m.parentId ? `&painel=thread:${m.parentId}` : '';
+    const reply = m.parentId && m.parentId !== m.id ? `&reply=${m.id}` : '';
+    return `/w/${ws}/c/${m.convId}?desde=${m.parentId ?? m.id}${thread}${reply}#m-${m.id}`;
+};
 
 export const lastConversation = {
     get: (ws: string) => localStorage.getItem(`last-conversation:${ws}`),

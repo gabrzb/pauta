@@ -102,6 +102,7 @@ export interface Message {
     replyTo?: { id: string; userId: string; text: string };
     links?: { id: string; channel: string; text: string }[];
     clientId?: string;
+    thread?: { replies: number; users: string[]; last: string };
     status?: 'fila' | 'erro';
 }
 

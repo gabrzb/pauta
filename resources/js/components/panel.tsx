@@ -1,13 +1,24 @@
 import { Link, router, usePage } from '@inertiajs/react';
 import { useState, type ReactNode } from 'react';
 import type { Attachment, Message } from '@/types';
-import { Check, Mail, MessageCircle, MessageSquareLock, Minus, Pin, Settings, UserPlus, Users } from 'lucide-react';
-import { convLabel, openDm, ROLE_LABELS, useWorkspace, useWorkspaceActions } from '@/lib/workspace';
+import {
+    Check,
+    Loader2,
+    Mail,
+    MessageCircle,
+    MessageSquareLock,
+    Minus,
+    Pin,
+    Settings,
+    UserPlus,
+    Users,
+} from 'lucide-react';
+import { convLabel, openDm, ROLE_LABELS, usePanel, useWorkspace, useWorkspaceActions } from '@/lib/workspace';
 import { Button } from '@/components/ui/button';
 import { AttachmentCard, ImageViewer, fileIcon } from '@/components/attachments';
 import { Avatar, PresenceDot } from '@/components/avatar';
 import { Composer } from '@/components/composer';
-import { MessageList, MessageRow } from '@/components/messages';
+import { MessageList, MessageRow, threadOf } from '@/components/messages';
 import { RichText } from '@/components/rich-text';
 import { hhmm, shortDay } from '@/lib/dates';
 import { Monogram } from '@/components/monogram';
@@ -33,7 +44,11 @@ function Thread({ id, onClose }: { id: string; onClose: () => void }) {
     const s = useWorkspace();
     const root = s.messages.find((m) => m.id === id);
     const act = useWorkspaceActions();
+    const [, openPanel] = usePanel();
+    const { olderReplies = 0, newerReplies = false } = usePage<{ olderReplies?: number; newerReplies?: boolean }>()
+        .props;
     const [alsoSend, setAlsoSend] = useState(false);
+    const [loadingOlder, setLoadingOlder] = useState(false);
     if (!root)
         return (
             <>
@@ -42,6 +57,7 @@ function Thread({ id, onClose }: { id: string; onClose: () => void }) {
             </>
         );
     const replies = s.messages.filter((m) => m.parentId === id);
+    const { total } = threadOf(root, s.messages);
     const conv = s.conv(root.convId)!;
     return (
         <>
@@ -49,10 +65,37 @@ function Thread({ id, onClose }: { id: string; onClose: () => void }) {
             <div className="min-h-0 flex-1 overflow-y-auto py-2">
                 <MessageRow m={root} inThread />
                 <div className="flex items-center gap-2 px-4 py-2 text-xs text-muted-foreground">
-                    {replies.length} {replies.length === 1 ? 'resposta' : 'respostas'}
+                    {total} {total === 1 ? 'resposta' : 'respostas'}
                     <span className="h-px flex-1 bg-border" />
                 </div>
+                {olderReplies > 0 && (
+                    <div className="flex justify-center py-2">
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={loadingOlder}
+                            onClick={() =>
+                                router.reload({
+                                    data: { reply: olderReplies },
+                                    only: ['messages', 'older', 'newer', 'olderReplies', 'newerReplies'],
+                                    onStart: () => setLoadingOlder(true),
+                                    onFinish: () => setLoadingOlder(false),
+                                })
+                            }
+                        >
+                            {loadingOlder && <Loader2 className="animate-spin" />}
+                            Respostas anteriores
+                        </Button>
+                    </div>
+                )}
                 <MessageList list={replies} inThread />
+                {newerReplies && (
+                    <div className="flex justify-center py-2">
+                        <Button variant="outline" size="sm" onClick={() => openPanel(`thread:${id}`)}>
+                            Ir para as respostas recentes
+                        </Button>
+                    </div>
+                )}
             </div>
             {act && (
                 <div className="space-y-2 p-3 max-md:px-4">
@@ -61,10 +104,14 @@ function Thread({ id, onClose }: { id: string; onClose: () => void }) {
                         convId={root.convId}
                         draftKey={`thread:${id}`}
                         placeholder="Responder…"
-                        onSubmit={(t, f) => (
-                            act.send(root.convId, t, id, f),
-                            alsoSend && t && act.send(root.convId, t, undefined)
-                        )}
+                        onSubmit={(t, f) => {
+                            const send = () => {
+                                act.send(root.convId, t, id, f);
+                                if (alsoSend && t) act.send(root.convId, t, undefined);
+                            };
+                            if (newerReplies) openPanel(`thread:${id}`, send);
+                            else send();
+                        }}
                     />
                     <label className="flex items-center gap-2 text-xs text-muted-foreground">
                         <Checkbox checked={alsoSend} onCheckedChange={(v) => setAlsoSend(!!v)} />
@@ -172,7 +219,7 @@ function InThisDm({ person }: { person: string }) {
                     <h4 className={heading}>Arquivos nesta conversa</h4>
                     {viewing && <ImageViewer a={viewing} by={viewing} onClose={() => setViewing(undefined)} />}
                     <ul className="space-y-2">
-                        {files.map((f) => {
+                        {files.slice(0, 5).map((f) => {
                             const Icon = fileIcon[f.kind];
                             return (
                                 <li key={f.id}>
@@ -247,7 +294,7 @@ function Details({ id, onClose }: { id: string; onClose: () => void }) {
         );
     const canAdd =
         c.kind === 'canal' && !c.archived && c.members.includes(s.me.id) && s.me.role !== 'guest' && !s.isRestricted;
-    const files = s.messages.flatMap((m) => (m.convId === id ? (m.attachments ?? []).map((a) => ({ a, m })) : []));
+    const { files = [] } = usePage<{ files?: SharedFile[] }>().props;
     return (
         <>
             <Head title={convLabel(c)} sub="Detalhes" onClose={onClose} />
@@ -298,9 +345,14 @@ function Details({ id, onClose }: { id: string; onClose: () => void }) {
                 </section>
                 {files.length > 0 && (
                     <section>
-                        <h3 className="mb-1 text-xs font-semibold text-muted-foreground">Arquivos · {files.length}</h3>
-                        {files.map(({ a, m }) => (
-                            <AttachmentCard key={a.id} a={a} by={m} m={m} />
+                        <h3 className="mb-1 text-xs font-semibold text-muted-foreground">Arquivos recentes</h3>
+                        {files.map((f) => (
+                            <AttachmentCard
+                                key={f.id}
+                                a={f}
+                                by={f}
+                                m={s.messages.find((m) => m.attachments?.some((a) => a.id === f.id))}
+                            />
                         ))}
                     </section>
                 )}

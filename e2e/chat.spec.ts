@@ -47,6 +47,31 @@ test('a message from one tab shows up in the other without a reload, and offline
     await expect(page.getByRole('log').getByText('Chegando no pátio')).toHaveCount(1);
 });
 
+test('a long thread opens at its newest replies and brings the earlier ones on request', async ({ page }) => {
+    test.setTimeout(90_000);
+    await signUp(page, 'Davi Prado', email('davi'));
+    await createWorkspace(page, 'Rede Oeste');
+    await expect(page).toHaveURL(/\/w\/rede-oeste\/c\/\d+$/);
+    await send(page, 'Quem sai hoje?');
+    await expect(page.locator('[id^="m-local:"]')).toHaveCount(0);
+    await page.getByRole('log').getByRole('article').focus();
+    await page.keyboard.press('r');
+    const composer = page.getByPlaceholder('Responder…');
+    for (let i = 1; i <= 52; i++) {
+        await composer.fill(`Resposta ${i} aqui`);
+        await composer.press('Enter');
+    }
+    await expect(page.locator('[id^="m-local:"]')).toHaveCount(0);
+
+    await page.reload();
+    await expect(page.getByText('Resposta 52 aqui', { exact: true })).toBeVisible();
+    await expect(page.getByText('Resposta 2 aqui', { exact: true })).toHaveCount(0);
+    await expect(page.getByRole('log').getByRole('button', { name: /52 respostas/ })).toBeVisible();
+    await page.getByRole('button', { name: 'Respostas anteriores' }).click();
+    await expect(page.getByText('Resposta 1 aqui', { exact: true })).toBeAttached();
+    await expect(page.getByText('Resposta 52 aqui', { exact: true })).toHaveCount(1);
+});
+
 test('going back in time keeps the place, still gets new messages, and the search opens at the message', async ({
     page,
     context,

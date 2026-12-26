@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
+	"go.laravel.com/webtest"
 
 	"app/database/factories"
 	"app/events"
@@ -81,7 +82,7 @@ func TestAConversationPagesByCursor(t *testing.T) {
 			first = m
 		}
 	}
-	reply := tests.Message(t, r.client, r.conv, &r.carla, &first)
+	tests.Message(t, r.client, r.conv, &r.carla, &first)
 
 	res := r.client.ActingAs(&r.carla).Get(r.convPath()).AssertOK()
 	page := res.Prop[[]map[string]any]("messages")
@@ -92,10 +93,47 @@ func TestAConversationPagesByCursor(t *testing.T) {
 
 	res = r.client.ActingAs(&r.carla).Get(fmt.Sprintf("%s?desde=%d", r.convPath(), int64(older))).AssertOK()
 	page = res.Prop[[]map[string]any]("messages")
-	if len(page) != 56 || page[0]["id"] != fmt.Sprint(first.ID) || page[55]["parentId"] != fmt.Sprint(first.ID) || page[55]["id"] != fmt.Sprint(reply.ID) {
-		t.Errorf("window = %d messages, want the older ones, the newest and the reply", len(page))
+	if len(page) != 55 || page[0]["id"] != fmt.Sprint(first.ID) {
+		t.Errorf("window = %d messages, want the older ones and the newest", len(page))
 	}
-	res.AssertProp("older", 0).AssertProp("newer", false)
+	res.AssertProp("older", 0).AssertProp("newer", false).AssertProp("messages.0.thread.replies", 1)
+}
+
+func TestRepliesComeInPagesAndOnlyForTheOpenThread(t *testing.T) {
+	r := newRoom(t)
+	root := tests.Message(t, r.client, r.conv, &r.owner, nil)
+	first := tests.Message(t, r.client, r.conv, &r.owner, &root)
+	for range 54 {
+		tests.Message(t, r.client, r.conv, &r.carla, &root)
+	}
+	get := func(query string) (*webtest.Response, []map[string]any) {
+		res := r.client.ActingAs(&r.carla).Get(r.convPath() + query).AssertOK()
+		return res, res.Prop[[]map[string]any]("messages")
+	}
+
+	res, page := get("")
+	if len(page) != 1 {
+		t.Errorf("the channel brought %d messages, want only the root", len(page))
+	}
+	res.AssertProp("messages.0.thread.replies", 55).
+		AssertProp("messages.0.thread.users", []any{fmt.Sprint(r.owner.ID), fmt.Sprint(r.carla.ID)})
+
+	thread := fmt.Sprintf("?painel=thread:%d", root.ID)
+	res, page = get(thread)
+	if len(page) != 1+messaging.PageSize {
+		t.Errorf("the thread brought %d messages", len(page))
+	}
+	res.AssertProp("olderReplies", first.ID)
+
+	res, page = get(fmt.Sprintf("%s&reply=%d", thread, first.ID))
+	if len(page) != 56 || page[1]["id"] != fmt.Sprint(first.ID) {
+		t.Errorf("going back brought %d messages", len(page))
+	}
+	res.AssertProp("olderReplies", 0).AssertProp("newerReplies", false)
+
+	other := tests.Channel(t, r.client, r.ws, "vendas", false, &r.carla)
+	res = r.client.ActingAs(&r.carla).Get(fmt.Sprintf("/w/atlas/c/%d%s", other.ID, thread)).AssertOK()
+	res.AssertProp("messages", []any{})
 }
 
 func TestAConversationOpensAtAnOldMessageEvenFarFromTheNewest(t *testing.T) {

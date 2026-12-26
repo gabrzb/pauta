@@ -264,7 +264,7 @@ export default function Show({ conversation: c, access, older = 0, newer = false
                                 kept.current = el && { el, top: el.offsetTop };
                                 router.reload({
                                     data: { desde: older },
-                                    only: ['messages', 'older', 'newer'],
+                                    only: ['messages', 'older', 'newer', 'olderReplies', 'newerReplies'],
                                     onStart: () => setLoadingOlder(true),
                                     onFinish: () => setLoadingOlder(false),
                                 });

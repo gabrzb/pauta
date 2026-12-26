@@ -19,7 +19,19 @@ interface Member {
 
 function OpenConversation({ id, me }: { id: string; me: string }) {
     const reload = () =>
-        router.reload({ only: ['messages', 'older', 'newer', 'pinned', 'dms', 'files', 'newMentions'] });
+        router.reload({
+            only: [
+                'messages',
+                'older',
+                'newer',
+                'olderReplies',
+                'newerReplies',
+                'pinned',
+                'dms',
+                'files',
+                'newMentions',
+            ],
+        });
     const { channel } = useEcho(`conversations.${id}`, 'ConversationChanged', reload);
 
     useEffect(() => {
