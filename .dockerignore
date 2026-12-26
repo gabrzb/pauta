@@ -9,6 +9,7 @@
 !events
 !handlers
 !jobs
+!lang
 !listeners
 !mails
 !models
