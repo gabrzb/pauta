@@ -6,6 +6,7 @@ import { when } from '@/lib/dates';
 import { convLabel, useWorkspace } from '@/lib/workspace';
 import type { Attachment } from '@/types';
 import { SearchInput } from '@/components/search-input';
+import { t } from '@/lang';
 
 interface Props {
     files: (Attachment & { userId: string; convId: string; ts: string })[];
@@ -17,13 +18,10 @@ export default function Page({ files }: Props) {
     const list = files.filter((f) => f.name.toLowerCase().includes(q.toLowerCase()));
     return (
         <>
-            <PageHeader
-                title="Arquivos"
-                sub={`${list.length} ${list.length === 1 ? 'arquivo compartilhado' : 'arquivos compartilhados'}`}
-            >
+            <PageHeader title={t.common.files} sub={t.files.shared(list.length)}>
                 <SearchInput
-                    label="Filtrar arquivos"
-                    placeholder="Filtrar por nome"
+                    label={t.files.filter}
+                    placeholder={t.files.filterByName}
                     className="w-56 max-md:mb-1.5 max-md:w-full"
                     value={q}
                     onChange={setQ}
@@ -37,15 +35,15 @@ export default function Page({ files }: Props) {
                             <li key={f.id} className="min-w-0">
                                 <AttachmentCard a={f} by={f} />
                                 <p className="mt-1 mb-2 text-xs text-muted-foreground">
-                                    {s.user(f.userId).name} em {c && convLabel(c)} · {when(f.ts)}
+                                    {s.user(f.userId).name} {t.chat.in} {c && convLabel(c)} · {when(f.ts)}
                                 </p>
                             </li>
                         );
                     })}
                 </ul>
             ) : (
-                <EmptyState icon={Paperclip} title="Nenhum arquivo">
-                    {q ? `Nenhum nome contém “${q}”.` : 'Os arquivos enviados nas conversas aparecem aqui.'}
+                <EmptyState icon={Paperclip} title={t.files.none}>
+                    {q ? t.files.noneFor(q) : t.files.noneHelp}
                 </EmptyState>
             )}
         </>
