@@ -15,6 +15,7 @@ import {
 import { Switch } from '@/components/ui/switch';
 import { copy } from '@/lib/clipboard';
 import { Field, FieldError } from '@/components/field';
+import { t } from '@/lang';
 
 export interface SecurityMethods {
     email: boolean;
@@ -32,58 +33,57 @@ interface Change {
     enabled?: boolean;
 }
 
-const LOCKOUT = 'Com o e-mail desligado, quem perde o celular e a chave não consegue mais entrar na conta.';
+const LOCKOUT = t.security.emailOffRisk;
 
 const CHANGES = {
     emailOn: {
-        title: 'Ligar código por e-mail',
-        description: 'Você vai poder receber no seu e-mail o código para entrar.',
-        action: 'Ligar',
+        title: t.security.emailOnTitle,
+        description: t.security.emailOnDesc,
+        action: t.security.on,
         method: 'put',
         url: '/security/email',
         enabled: true,
     },
     emailOff: {
-        title: 'Desligar código por e-mail',
+        title: t.security.emailOffTitle,
         description: LOCKOUT,
-        action: 'Desligar',
+        action: t.security.off,
         method: 'put',
         url: '/security/email',
         enabled: false,
     },
     authenticatorOn: {
-        title: 'Ligar aplicativo autenticador',
-        description: 'Tenha em mãos o celular com o aplicativo, como Google Authenticator ou Microsoft Authenticator.',
-        action: 'Continuar',
+        title: t.security.appOnTitle,
+        description: t.security.appOnDesc,
+        action: t.common.continue,
         method: 'post',
         url: '/security/authenticator',
     },
     authenticatorOff: {
-        title: 'Desligar aplicativo autenticador',
-        description:
-            'Os códigos do aplicativo param de funcionar. Para voltar a usar, será preciso ler um novo QR code.',
-        action: 'Desligar',
+        title: t.security.appOffTitle,
+        description: t.security.appOffDesc,
+        action: t.security.off,
         method: 'delete',
         url: '/security/authenticator',
     },
     keyOn: {
-        title: 'Gerar chave',
-        description: 'A chave serve para entrar quantas vezes você precisar. Ela aparece uma única vez.',
-        action: 'Gerar chave',
+        title: t.security.createKey,
+        description: t.security.createKeyDesc,
+        action: t.security.createKey,
         method: 'post',
         url: '/security/key',
     },
     keyNew: {
-        title: 'Gerar outra chave',
-        description: 'A chave atual para de funcionar. A nova aparece uma única vez.',
-        action: 'Gerar chave',
+        title: t.security.createAnotherKey,
+        description: t.security.createAnotherKeyDesc,
+        action: t.security.createKey,
         method: 'post',
         url: '/security/key',
     },
     keyOff: {
-        title: 'Desligar chave gerada',
-        description: 'A chave atual para de funcionar.',
-        action: 'Desligar',
+        title: t.security.keyOffTitle,
+        description: t.security.keyOffDesc,
+        action: t.security.off,
         method: 'delete',
         url: '/security/key',
     },
@@ -110,7 +110,7 @@ export function Security({ security }: { security: SecurityMethods }) {
     ) => {
         const last = security[method] && count === 1;
         return (
-            <Row title={title} desc={last ? `${desc} Para desligar, ligue outra forma antes.` : desc}>
+            <Row title={title} desc={last ? t.security.lastOne(desc) : desc}>
                 <div className="flex shrink-0 items-center gap-3">
                     {security[method] && extra}
                     <Switch
@@ -126,35 +126,26 @@ export function Security({ security }: { security: SecurityMethods }) {
 
     return (
         <section>
-            <h2 className="font-semibold">Confirmação ao entrar</h2>
-            <p className="text-muted-foreground">
-                Além da senha, pedimos uma destas formas: em toda entrada para quem administra, e só em dispositivo novo
-                para os demais. Ligue quantas quiser e escolha qual usar na hora de entrar; pelo menos uma fica ligada.
-            </p>
+            <h2 className="font-semibold">{t.security.heading}</h2>
+            <p className="text-muted-foreground">{t.security.intro}</p>
             {!security.email && <p className="mt-2 font-medium">{LOCKOUT}</p>}
             <div className="mt-2">
-                {row(
-                    'email',
-                    'E-mail',
-                    'Um código de 6 dígitos enviado para o seu e-mail.',
-                    CHANGES.emailOn,
-                    CHANGES.emailOff,
-                )}
+                {row('email', t.common.email, t.security.emailDesc, CHANGES.emailOn, CHANGES.emailOff)}
                 {row(
                     'authenticator',
-                    'Aplicativo autenticador',
-                    'Um código de 6 dígitos que o aplicativo mostra no celular.',
+                    t.security.app,
+                    t.security.appDesc,
                     CHANGES.authenticatorOn,
                     CHANGES.authenticatorOff,
                 )}
                 {row(
                     'key',
-                    'Chave gerada',
-                    'Uma chave que você guarda e digita ao entrar.',
+                    t.security.generatedKey,
+                    t.security.generatedKeyDesc,
                     CHANGES.keyOn,
                     CHANGES.keyOff,
                     <Button variant="outline" size="sm" onClick={() => setChange(CHANGES.keyNew)}>
-                        Gerar outra
+                        {t.security.createAnother}
                     </Button>,
                 )}
             </div>
@@ -208,7 +199,7 @@ function ConfirmChange({
             {password && (
                 <Field
                     id="current-password"
-                    label="Sua senha atual"
+                    label={t.security.currentPassword}
                     type="password"
                     autoComplete="current-password"
                     autoFocus
@@ -226,25 +217,19 @@ function EnrollAuthenticator({ secret, uri, onClose }: Enrollment & { onClose: (
     const form = useForm({ code: '' });
     return (
         <FormDialog
-            title="Leia o QR code no aplicativo"
-            description="No aplicativo autenticador, adicione uma conta e aponte a câmera para o código. Depois digite os 6 dígitos que ele mostrar."
-            action="Confirmar"
+            title={t.security.scanTitle}
+            description={t.security.scanDesc}
+            action={t.common.confirm}
             processing={form.processing}
             onClose={onClose}
             onSubmit={() => form.put('/security/authenticator', { preserveScroll: true, onSuccess: onClose })}
         >
             {/* White in the dark theme too: cameras need the contrast. */}
-            <QRCodeSVG
-                value={uri}
-                size={176}
-                marginSize={2}
-                title="QR code do aplicativo autenticador"
-                className="mx-auto rounded-md"
-            />
-            <Copyable id="secret" label="Ou digite este código no aplicativo" value={secret} />
+            <QRCodeSVG value={uri} size={176} marginSize={2} title={t.security.qrCode} className="mx-auto rounded-md" />
+            <Copyable id="secret" label={t.security.typeCode} value={secret} />
             <Field
                 id="authenticator-code"
-                label="Código de 6 dígitos"
+                label={t.common.sixDigitCode}
                 inputMode="numeric"
                 autoComplete="one-time-code"
                 maxLength={6}
@@ -262,15 +247,12 @@ function ShowKey({ value, onClose }: { value: string; onClose: () => void }) {
         <Dialog open onOpenChange={(open) => !open && onClose()}>
             <DialogContent>
                 <DialogHeader>
-                    <DialogTitle>Guarde sua chave</DialogTitle>
-                    <DialogDescription>
-                        Ela só aparece agora. Guarde num gerenciador de senhas ou anote num lugar seguro. Se perder,
-                        gere outra.
-                    </DialogDescription>
+                    <DialogTitle>{t.common.keepKey}</DialogTitle>
+                    <DialogDescription>{t.security.keepKeyDesc}</DialogDescription>
                 </DialogHeader>
-                <Copyable id="generated-key" label="Chave" value={value} />
+                <Copyable id="generated-key" label={t.common.key} value={value} />
                 <DialogFooter>
-                    <Button onClick={onClose}>Já guardei a chave</Button>
+                    <Button onClick={onClose}>{t.common.keyKept}</Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>
@@ -290,8 +272,8 @@ export function Copyable({ id, label, value }: { id: string; label: string; valu
                     onFocus={(e) => e.target.select()}
                 />
             </div>
-            <Button type="button" variant="outline" className="h-9.5" onClick={() => copy(value, 'Copiado')}>
-                Copiar
+            <Button type="button" variant="outline" className="h-9.5" onClick={() => copy(value, t.common.copied)}>
+                {t.common.copy}
             </Button>
         </div>
     );
