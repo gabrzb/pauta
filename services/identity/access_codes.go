@@ -5,6 +5,7 @@ import (
 	"crypto/hmac"
 	"crypto/rand"
 	"errors"
+	"fmt"
 	"regexp"
 	"strings"
 
@@ -17,11 +18,16 @@ import (
 	"app/services/platform"
 )
 
-const accessAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+const (
+	accessAlphabet   = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+	accessCodeLength = 8
+	// AccessCodeTriesPerHour is for everyone together: no number of IPs guesses faster than this.
+	AccessCodeTriesPerHour = 3000
+)
 
 var (
 	ErrCodeExpired = errors.New("identity: access code expired")
-	accessCodeForm = regexp.MustCompile(`^[A-Z0-9]{5}$`)
+	accessCodeForm = regexp.MustCompile(fmt.Sprintf(`^[A-Z0-9]{%d}$`, accessCodeLength))
 )
 
 func IssueAccessCode(ctx context.Context, workspaceID, userID int64) (string, error) {
@@ -35,7 +41,7 @@ func IssueAccessCode(ctx context.Context, workspaceID, userID int64) (string, er
 			return "", err
 		}
 		for {
-			code := "AT-" + RandomReadable(5)
+			code := "AT-" + RandomReadable(accessCodeLength)
 			hashed, err := keyedHash(ctx, "access", code)
 			if err != nil {
 				return "", err
@@ -124,7 +130,10 @@ func findAccessCode(ctx context.Context, raw string, lock bool) (*models.AccessC
 }
 
 func AttemptAccessCode(ctx context.Context, ip string) error {
-	_, err := rate.Attempt(ctx, "access-code:"+ip, rate.PerMinute(10), rate.PerHour(30))
+	if _, err := rate.Attempt(ctx, "access-code:"+ip, rate.PerMinute(10), rate.PerHour(30)); err != nil {
+		return err
+	}
+	_, err := rate.Attempt(ctx, "access-codes", rate.PerHour(AccessCodeTriesPerHour))
 
 	return err
 }
@@ -144,7 +153,7 @@ func normalizeAccessCode(raw string) string {
 
 		return -1
 	}, raw)
-	if len(code) == 7 && strings.HasPrefix(code, "AT") {
+	if len(code) == accessCodeLength+2 && strings.HasPrefix(code, "AT") {
 		code = code[2:]
 	}
 

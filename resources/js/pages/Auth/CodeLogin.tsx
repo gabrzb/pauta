@@ -8,6 +8,8 @@ import { Button } from '@/components/ui/button';
 import { days, usePlatform } from '@/lib/platform';
 import { AuthLayout } from '@/layouts/auth-layout';
 
+const LENGTH = 8;
+
 interface Preview {
     workspace: string;
     initials: string;
@@ -17,7 +19,7 @@ interface Preview {
 export default function CodeLogin() {
     const { codeDays } = usePlatform();
     const page = usePage();
-    const [chars, setChars] = useState(emptyCode(5));
+    const [chars, setChars] = useState(emptyCode(LENGTH));
     const [err, setErr] = useState('');
     const [preview, setPreview] = useState<Preview | null>(null);
     const [busy, setBusy] = useState(false);
@@ -30,7 +32,7 @@ export default function CodeLogin() {
 
     const submit = (e: FormEvent) => {
         e.preventDefault();
-        if (!full) return setErr('O código tem 5 caracteres depois de AT-.');
+        if (!full) return setErr(`O código tem ${LENGTH} caracteres depois de AT-.`);
         router.post(
             '/login/code',
             { code: chars.join('') },
@@ -42,14 +44,14 @@ export default function CodeLogin() {
             <form onSubmit={submit} className="space-y-4" noValidate>
                 <CodeInput
                     legend="Código de acesso"
-                    label={(n) => `Caractere ${n} de 5`}
+                    label={(n) => `Caractere ${n} de ${LENGTH}`}
                     autoCapitalize="characters"
                     value={chars}
                     clean={(typed) =>
                         typed
                             .toUpperCase()
                             .replace(/[^A-Z0-9]/g, '')
-                            .replace(/^AT/, '')
+                            .replace(/^AT(?=.{8})/, '')
                     }
                     onChange={(next) => {
                         setChars(next);
