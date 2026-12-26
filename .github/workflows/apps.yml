@@ -69,36 +69,14 @@ jobs:
               with:
                   distribution: temurin
                   java-version: 17
-            - uses: android-actions/setup-android@v4
+            - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
               if: matrix.name == 'Android'
               with:
                   packages: platform-tools platforms;android-36
             - run: npm ci
 
-            - name: Read the Android key
-              if: matrix.name == 'Android'
-              env:
-                  KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
-                  PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-              run: |
-                  if [ -z "$KEYSTORE" ]; then
-                      [ "$GITHUB_REF_TYPE" != tag ] || { echo "::error::A release needs the ANDROID_KEYSTORE secret"; exit 1; }
-                      exit
-                  fi
-                  echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/pauta.jks"
-                  {
-                      echo "PAUTA_ANDROID_KEYSTORE=$RUNNER_TEMP/pauta.jks"
-                      echo "MYGO_ANDROID_KEYSTORE_PASSWORD=$PASSWORD"
-                      echo "MYGO_ANDROID_KEY_PASSWORD=$PASSWORD"
-                  } >> "$GITHUB_ENV"
             - name: Build the packages
               run: npm run client:build -- -platform "${{ matrix.packages }}"
-            - name: Refuse an app signed with the debug key
-              if: matrix.name == 'Android' && github.ref_type == 'tag'
-              run: |
-                  signer="$("$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs client/build/android/*.apk)"
-                  echo "$signer"
-                  grep -q "CN=Pauta" <<< "$signer"
             - name: Build the app to test
               run: GOFLAGS=-tags=e2e npm run client:build -- -debug -skip-dmg -skip-installer -o build-e2e -platform "${{ matrix.test }}"
             - run: go vet . && go vet -tags e2e ./... && go test .
@@ -167,7 +145,7 @@ jobs:
                   mv client/build-e2e/android/*.apk client/build-e2e/android/pauta.apk
             - name: Use the app on Android
               if: matrix.name == 'Android'
-              uses: reactivecircus/android-emulator-runner@v2
+              uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
               env:
                   PAUTA_PLATFORM: android
               with:
@@ -193,7 +171,8 @@ jobs:
                   path: screenshots
             - uses: actions/upload-artifact@v7
               with:
-                  name: pauta-${{ matrix.name }}
+                  # The release takes every pauta-*, so the unsigned Android app goes by another name.
+                  name: ${{ matrix.name == 'Android' && 'unsigned-Android' || format('pauta-{0}', matrix.name) }}
                   if-no-files-found: error
                   retention-days: 14
                   path: |
@@ -204,3 +183,38 @@ jobs:
                       client/build/*/*.dmg
                       client/build/*/*.ipa
                       client/build/*/*.apk
+
+    # Only this job sees the Android key: it runs no code but the runner's own tools.
+    sign:
+        name: Sign the Android app
+        if: github.ref_type == 'tag'
+        needs: app
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        permissions:
+            contents: read
+        steps:
+            - uses: actions/download-artifact@v8
+              with:
+                  name: unsigned-Android
+                  path: packages
+            - name: Sign
+              env:
+                  KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+                  PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+              run: |
+                  [ -n "$KEYSTORE" ] || { echo "::error::A release needs the ANDROID_KEYSTORE secret"; exit 1; }
+                  apk="$(find packages -name '*.apk')"
+                  apksigner="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner"
+                  echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/pauta.jks"
+                  "$apksigner" sign --ks "$RUNNER_TEMP/pauta.jks" --ks-key-alias pauta --ks-pass env:PASSWORD --key-pass env:PASSWORD "$apk"
+                  rm "$RUNNER_TEMP/pauta.jks"
+                  signer="$("$apksigner" verify --print-certs "$apk")"
+                  echo "$signer"
+                  grep -q "CN=Pauta" <<< "$signer"
+            - uses: actions/upload-artifact@v7
+              with:
+                  name: pauta-Android
+                  if-no-files-found: error
+                  retention-days: 14
+                  path: packages/**/*.apk

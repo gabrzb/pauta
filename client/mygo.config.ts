@@ -16,8 +16,6 @@ export default defineConfig({
     android: {
         adaptiveIcon: { foreground: 'resources/icon-foreground.png', background: '#BE123C' },
         cleartextLocalhost: e2e,
-        keystore: process.env.PAUTA_ANDROID_KEYSTORE,
-        keyAlias: 'pauta',
     },
     ios: {
         distribution: 'unsigned',
