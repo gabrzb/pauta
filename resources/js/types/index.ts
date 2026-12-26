@@ -137,3 +137,9 @@ export type WorkspaceProps = {
     mentions?: Note[];
     dms?: WorkspaceDms[];
 };
+
+export interface Language {
+    tag: string;
+    own: 'pt' | 'en' | 'es' | null;
+    general: 'pt' | 'en' | 'es';
+}

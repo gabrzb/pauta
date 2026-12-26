@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils';
 
 import { Button } from '@/components/ui/button';
 import { XIcon } from 'lucide-react';
+import { t } from '@/lang';
 
 function Sheet({ ...props }: SheetPrimitive.Root.Props) {
     return <SheetPrimitive.Root data-slot="sheet" {...props} />;
@@ -67,7 +68,7 @@ function SheetContent({
                         render={<Button variant="ghost" className="absolute top-3 right-3" size="icon-sm" />}
                     >
                         <XIcon />
-                        <span className="sr-only">Fechar</span>
+                        <span className="sr-only">{t.common.close}</span>
                     </SheetPrimitive.Close>
                 )}
             </SheetPrimitive.Popup>

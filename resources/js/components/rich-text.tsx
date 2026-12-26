@@ -20,7 +20,7 @@ export function mentionPattern(users: User[], handles: string[]) {
         .filter(Boolean)
         .sort((a, b) => b.length - a.length)
         .map((name) => `${escaped(name)}(?![\\p{L}\\p{Nd}])`);
-    return `@(?:${[...names, `(?:${['canal', ...handles].join('|')})(?![a-z0-9-])`].join('|')})`;
+    return `@(?:${[...names, `(?:${['canal', 'channel', ...handles].join('|')})(?![a-z0-9-])`].join('|')})`;
 }
 
 function inline(text: string, users: User[], meName: string, handles: string[]): ReactNode[] {
@@ -40,7 +40,7 @@ function inline(text: string, users: User[], meName: string, handles: string[]):
                 </code>
             );
         if (p.startsWith('@')) {
-            const mine = p === `@${meName}` || p === '@canal';
+            const mine = p === `@${meName}` || p === '@canal' || p === '@channel';
             return (
                 <span
                     key={i}
