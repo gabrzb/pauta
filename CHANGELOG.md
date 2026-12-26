@@ -4,6 +4,19 @@ What changes for the people who use Pauta and for those who run a server. The se
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- Access codes now have 8 characters after `AT-`. Updating the server cancels the codes nobody used yet: send those people a new one in **Funcionários**.
+- A channel opens faster when it has long threads. The replies load when you open the thread, 50 at a time.
+- A channel's details list its 50 most recent files.
+
+### Fixed
+
+- Guessing access codes is now limited for the whole server, not only for each address.
+- A file can no longer be replaced after its message is sent.
+
 ## [0.2.0] - 2026-12-25
 
 The first version of the desktop and phone apps.
