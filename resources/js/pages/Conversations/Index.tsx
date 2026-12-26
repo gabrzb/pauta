@@ -6,6 +6,7 @@ import { CreateChannel } from '@/components/channels';
 import { Button } from '@/components/ui/button';
 import { useWorkspace } from '@/lib/workspace';
 import { SearchInput } from '@/components/search-input';
+import { t } from '@/lang';
 
 export default function Browse() {
     const s = useWorkspace();
@@ -15,16 +16,16 @@ export default function Browse() {
     );
     return (
         <>
-            <PageHeader title="Canais" sub={`${all.length} canais`}>
+            <PageHeader title={t.common.channels} sub={t.common.channelCount(all.length)}>
                 {s.can('create_channels') && (
                     <CreateChannel trigger={<Button size="sm" />}>
                         <Plus />
-                        Criar canal
+                        {t.common.createChannel}
                     </CreateChannel>
                 )}
             </PageHeader>
             <div className="border-b p-4">
-                <SearchInput label="Buscar canais" className="max-w-md" value={q} onChange={setQ} />
+                <SearchInput label={t.channels.searchChannels} className="max-w-md" value={q} onChange={setQ} />
             </div>
             <ul className="flex-1 overflow-y-auto">
                 {all.map((c) => {
@@ -43,8 +44,10 @@ export default function Browse() {
                                     {c.name}
                                 </Link>
                                 <p className="truncate text-xs text-muted-foreground">
-                                    {joined && <span className="font-semibold text-success">Participando · </span>}
-                                    {c.members.length} {c.members.length === 1 ? 'membro' : 'membros'}
+                                    {joined && (
+                                        <span className="font-semibold text-success">{t.channels.joined} · </span>
+                                    )}
+                                    {t.common.memberCount(c.members.length)}
                                     {c.topic && ` · ${c.topic}`}
                                 </p>
                             </div>
@@ -54,7 +57,7 @@ export default function Browse() {
                                     className="relative"
                                     onClick={() => router.post(`/w/${s.ws}/c/${c.id}/members`)}
                                 >
-                                    Entrar
+                                    {t.channels.join}
                                 </Button>
                             )}
                         </li>
@@ -64,17 +67,17 @@ export default function Browse() {
                     <li>
                         <EmptyState
                             icon={Hash}
-                            title="Nenhum canal"
+                            title={t.channels.none}
                             action={
                                 s.can('create_channels') && (
                                     <CreateChannel trigger={<Button size="sm" />}>
                                         <Plus />
-                                        Criar canal
+                                        {t.common.createChannel}
                                     </CreateChannel>
                                 )
                             }
                         >
-                            Não há canal com “{q}”. Crie um.
+                            {t.channels.noneFor(q)}
                         </EmptyState>
                     </li>
                 )}

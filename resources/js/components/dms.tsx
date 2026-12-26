@@ -12,6 +12,7 @@ import { useOnlineIds } from '@/lib/realtime';
 import { initials, messagePath, seenAgo, useWorkspace } from '@/lib/workspace';
 import { cn } from '@/lib/utils';
 import type { Conversation, User, WorkspaceProps } from '@/types';
+import { t } from '@/lang';
 
 type Match = { id: string; convId: string; parentId?: string; text: string; ts: string };
 type Filter = 'all' | 'unread' | 'mentions';
@@ -58,15 +59,20 @@ export function DmList() {
     // The presence channel is this workspace's: elsewhere, who was around in the last minutes counts too.
     // shortcut: someone online only in another workspace shows after they load a page, join its channel if that isn't enough.
     const isOnline = (u: User, ws: string) =>
-        onlineIds?.has(u.id) || (ws !== s.ws && seenAgo(u.lastSeenAt) === 'agora');
+        onlineIds?.has(u.id) || (ws !== s.ws && seenAgo(u.lastSeenAt) === t.common.now);
 
     return (
         <>
             <header className="flex h-13 shrink-0 items-center justify-between border-b border-sidebar-border px-3.5 max-md:h-14 max-md:px-4">
-                <h2 className="text-[0.95rem] font-bold">Mensagens diretas</h2>
+                <h2 className="text-[0.95rem] font-bold">{t.common.directMessages}</h2>
                 <NewMessage
                     trigger={
-                        <Button variant="outline" size="icon-sm" aria-label="Nova mensagem" title="Nova mensagem" />
+                        <Button
+                            variant="outline"
+                            size="icon-sm"
+                            aria-label={t.common.newMessage}
+                            title={t.common.newMessage}
+                        />
                     }
                 >
                     <SquarePen />
@@ -79,18 +85,18 @@ export function DmList() {
                         type="search"
                         value={q}
                         onChange={(e) => setQ(e.target.value)}
-                        aria-label="Buscar pessoas e mensagens"
-                        placeholder="Buscar pessoas e mensagens"
+                        aria-label={t.channels.searchDms}
+                        placeholder={t.channels.searchDms}
                         className="min-w-0 flex-1 bg-transparent text-base outline-none md:text-[13px] placeholder:text-muted-foreground"
                     />
                 </label>
                 {!term && (
-                    <div role="group" aria-label="Filtrar conversas" className="flex flex-wrap gap-1.5">
+                    <div role="group" aria-label={t.channels.filterDms} className="flex flex-wrap gap-1.5">
                         {(
                             [
-                                ['all', 'Todas', 0],
-                                ['unread', 'Não lidas', sum(all, 'unread')],
-                                ['mentions', 'Menções', sum(all, 'mentions')],
+                                ['all', t.channels.all, 0],
+                                ['unread', t.channels.unread, sum(all, 'unread')],
+                                ['mentions', t.common.mentions, sum(all, 'mentions')],
                             ] as const
                         ).map(([id, label, n]) => (
                             <button
@@ -112,7 +118,7 @@ export function DmList() {
                 )}
             </div>
             <nav
-                aria-label="Mensagens diretas"
+                aria-label={t.common.directMessages}
                 className="min-h-0 flex-1 space-y-1.5 overflow-y-auto px-2 pt-0.5 pb-2 max-md:px-[7px]"
             >
                 {groups.map(({ w, people, list }) => {
@@ -124,7 +130,7 @@ export function DmList() {
                                 <span className="min-w-0 flex-1 truncate">{w.name}</span>
                                 {unread > 0 && (
                                     <span className="text-[11px] font-normal text-muted-foreground">
-                                        {unread} {unread === 1 ? 'não lida' : 'não lidas'}
+                                        {t.common.unread(unread)}
                                     </span>
                                 )}
                             </h3>
@@ -167,7 +173,7 @@ export function DmList() {
                                                         >
                                                             {c.kind === 'group'
                                                                 ? others.map((u) => u.name.split(' ')[0]).join(', ')
-                                                                : c.name || 'Pessoa removida'}
+                                                                : c.name || t.common.removedPerson}
                                                         </span>
                                                         {at && (
                                                             <time
@@ -190,11 +196,11 @@ export function DmList() {
                                                                 !c.unread && 'text-muted-foreground',
                                                             )}
                                                         >
-                                                            {plain(hit?.text ?? c.last ?? 'Sem mensagens')}
+                                                            {plain(hit?.text ?? c.last ?? t.channels.noMessages)}
                                                         </span>
                                                         {!!c.unread && (
                                                             <span
-                                                                aria-label={`${c.unread} ${c.unread === 1 ? 'não lida' : 'não lidas'}`}
+                                                                aria-label={t.common.unread(c.unread)}
                                                                 className="rounded-full bg-primary px-1.5 text-[11px] leading-[18px] font-bold text-primary-foreground"
                                                             >
                                                                 {c.unread}
@@ -214,12 +220,12 @@ export function DmList() {
                 {!groups.length && (!term || found.q === term) && (
                     <p className="px-2 py-6 text-center text-muted-foreground">
                         {term
-                            ? `Nada encontrado para “${q.trim()}”.`
+                            ? t.channels.nothingFor(q.trim())
                             : filter === 'unread'
-                              ? 'Nenhuma conversa não lida.'
+                              ? t.channels.noUnread
                               : filter === 'mentions'
-                                ? 'Nenhuma menção não lida.'
-                                : 'Nenhuma conversa ainda.'}
+                                ? t.channels.noUnreadMentions
+                                : t.channels.noConversations}
                     </p>
                 )}
             </nav>

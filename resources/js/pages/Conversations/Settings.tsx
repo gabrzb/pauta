@@ -18,21 +18,21 @@ import {
 } from '@/components/ui/alert-dialog';
 import { isChannelName, useWorkspace } from '@/lib/workspace';
 import type { Conversation } from '@/types';
+import { t } from '@/lang';
 
 export default function Settings({ conversation: c }: { conversation: Conversation }) {
     const s = useWorkspace();
     const base = `/w/${s.ws}/c/${c.id}`;
     const form = useForm({ name: c.name, topic: c.topic ?? '', description: c.description ?? '' });
     const valid = isChannelName(form.data.name);
-    const nameError =
-        form.errors.name ?? (valid ? undefined : 'Letras minúsculas, números e hífen, de 2 a 40 caracteres.');
+    const nameError = form.errors.name ?? (valid ? undefined : t.channels.nameRule);
     return (
         <>
             <header className="flex h-13 max-md:h-14 shrink-0 items-center gap-2 border-b px-2 md:px-4">
-                <Button variant="ghost" size="icon-sm" aria-label="Voltar ao canal" render={<Link href={base} />}>
+                <Button variant="ghost" size="icon-sm" aria-label={t.channels.back} render={<Link href={base} />}>
                     <ArrowLeft />
                 </Button>
-                <h1 className="font-bold">Configurar #{c.name}</h1>
+                <h1 className="font-bold">{t.channels.configure(c.name)}</h1>
             </header>
             <form
                 className="max-w-xl flex-1 space-y-5 overflow-y-auto p-4 md:p-6"
@@ -42,7 +42,7 @@ export default function Settings({ conversation: c }: { conversation: Conversati
                 }}
             >
                 <div className="space-y-1.5">
-                    <Label htmlFor="name">Nome</Label>
+                    <Label htmlFor="name">{t.common.name}</Label>
                     <Input
                         id="name"
                         value={form.data.name}
@@ -54,15 +54,15 @@ export default function Settings({ conversation: c }: { conversation: Conversati
                         id="name-help"
                         className={nameError ? 'text-xs text-destructive' : 'text-xs text-muted-foreground'}
                     >
-                        {nameError ?? 'Letras minúsculas, números e hífen, de 2 a 40 caracteres.'}
+                        {nameError ?? t.channels.nameRule}
                     </p>
                 </div>
                 <div className="space-y-1.5">
-                    <Label htmlFor="topic">Tópico</Label>
+                    <Label htmlFor="topic">{t.channels.topic}</Label>
                     <Input id="topic" value={form.data.topic} onChange={(e) => form.setData('topic', e.target.value)} />
                 </div>
                 <div className="space-y-1.5">
-                    <Label htmlFor="desc">Descrição</Label>
+                    <Label htmlFor="desc">{t.common.description}</Label>
                     <Textarea
                         id="desc"
                         value={form.data.description}
@@ -71,10 +71,8 @@ export default function Settings({ conversation: c }: { conversation: Conversati
                 </div>
                 <label className="flex items-center justify-between gap-4 rounded-lg border p-3">
                     <span>
-                        <span className="block font-semibold">Silenciar canal</span>
-                        <span className="text-xs text-muted-foreground">
-                            Sem contagem de não lidas. Menções a você continuam chegando.
-                        </span>
+                        <span className="block font-semibold">{t.channels.mute}</span>
+                        <span className="text-xs text-muted-foreground">{t.channels.muteHelp}</span>
                     </span>
                     <Switch
                         checked={!!c.muted}
@@ -86,33 +84,31 @@ export default function Settings({ conversation: c }: { conversation: Conversati
                     />
                 </label>
                 <Button type="submit" disabled={form.processing}>
-                    Salvar alterações
+                    {t.common.saveChanges}
                 </Button>
                 <div className="space-y-3 border-t pt-5">
-                    <h2 className="font-semibold">Sair ou arquivar</h2>
+                    <h2 className="font-semibold">{t.channels.leaveOrArchive}</h2>
                     <div className="flex flex-wrap gap-2">
                         <AlertDialog>
                             <AlertDialogTrigger render={<Button variant="destructive" type="button" />}>
                                 <LogOut />
-                                Sair do canal
+                                {t.channels.leave}
                             </AlertDialogTrigger>
                             <AlertDialogContent>
                                 <AlertDialogHeader>
-                                    <AlertDialogTitle>Sair de #{c.name}?</AlertDialogTitle>
+                                    <AlertDialogTitle>{t.channels.leaveAsk(c.name)}</AlertDialogTitle>
                                     <AlertDialogDescription>
-                                        {c.private
-                                            ? 'É um canal privado: para voltar, alguém de dentro precisa te adicionar.'
-                                            : 'Você pode voltar a qualquer momento pelo Explorar canais.'}
+                                        {c.private ? t.channels.leavePrivate : t.channels.leavePublic}
                                     </AlertDialogDescription>
                                 </AlertDialogHeader>
                                 <AlertDialogFooter>
-                                    <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                                    <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
                                     <AlertDialogAction
                                         variant="destructive"
                                         onClick={() => router.delete(`${base}/members`)}
                                     >
                                         <LogOut />
-                                        Sair
+                                        {t.channels.leaveNow}
                                     </AlertDialogAction>
                                 </AlertDialogFooter>
                             </AlertDialogContent>
@@ -128,24 +124,21 @@ export default function Settings({ conversation: c }: { conversation: Conversati
                                 }
                             >
                                 <Trash2 />
-                                Arquivar canal
+                                {t.channels.archive}
                             </AlertDialogTrigger>
                             <AlertDialogContent>
                                 <AlertDialogHeader>
-                                    <AlertDialogTitle>Arquivar #{c.name}?</AlertDialogTitle>
-                                    <AlertDialogDescription>
-                                        Ninguém poderá enviar mensagens. O histórico continua na busca e pode ser
-                                        restaurado por um administrador.
-                                    </AlertDialogDescription>
+                                    <AlertDialogTitle>{t.channels.archiveAsk(c.name)}</AlertDialogTitle>
+                                    <AlertDialogDescription>{t.channels.archiveDesc}</AlertDialogDescription>
                                 </AlertDialogHeader>
                                 <AlertDialogFooter>
-                                    <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                                    <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
                                     <AlertDialogAction
                                         variant="destructive"
                                         onClick={() => router.post(`${base}/archive`)}
                                     >
                                         <Trash2 />
-                                        Arquivar
+                                        {t.channels.archiveNow}
                                     </AlertDialogAction>
                                 </AlertDialogFooter>
                             </AlertDialogContent>
