@@ -6,6 +6,7 @@ import { AuthLayout } from '@/layouts/auth-layout';
 import { cn } from '@/lib/utils';
 import { Field } from '@/components/field';
 import { emailOk } from '@/lib/utils';
+import { t } from '@/lang';
 
 interface SignupProps {
     invite: { code: string; workspace: string; inviter: string; email: string } | null;
@@ -31,25 +32,21 @@ export default function Signup() {
     const submit = (e: FormEvent) => {
         e.preventDefault();
         const errors: Record<string, string> = {};
-        if (f.name.trim().split(' ').length < 2) errors.name = 'Informe nome e sobrenome.';
-        if (!emailOk(f.email)) errors.email = 'Digite um e-mail válido.';
-        if (f.password.length < 8) errors.password = 'Use pelo menos 8 caracteres.';
+        if (f.name.trim().split(' ').length < 2) errors.name = t.auth.nameShort;
+        if (!emailOk(f.email)) errors.email = t.auth.emailInvalid;
+        if (f.password.length < 8) errors.password = t.auth.passwordShort;
         setErr(errors);
         if (!Object.keys(errors).length) form.post('/signup');
     };
     return (
         <AuthLayout
-            title={invite ? `Criar conta para entrar em ${invite.workspace}` : 'Criar sua conta'}
-            sub={
-                invite
-                    ? `${invite.inviter} te convidou. Depois de confirmar o e-mail, você já entra no workspace.`
-                    : 'Leva um minuto. Depois você cria um workspace ou entra no da sua equipe.'
-            }
+            title={invite ? t.auth.signUpFor(invite.workspace) : t.auth.signUpTitle}
+            sub={invite ? t.auth.invitedSub(invite.inviter) : t.auth.signUpSub}
         >
             <form onSubmit={submit} className="space-y-4" noValidate>
                 <Field
                     id="name"
-                    label="Nome completo"
+                    label={t.common.fullName}
                     autoComplete="name"
                     autoFocus
                     value={f.name}
@@ -58,7 +55,7 @@ export default function Signup() {
                 />
                 <Field
                     id="email"
-                    label="E-mail de trabalho"
+                    label={t.auth.workEmail}
                     type="email"
                     autoComplete="email"
                     value={f.email}
@@ -67,7 +64,7 @@ export default function Signup() {
                 />
                 <Field
                     id="password"
-                    label="Senha"
+                    label={t.common.password}
                     type="password"
                     autoComplete="new-password"
                     value={f.password}
@@ -92,23 +89,28 @@ export default function Signup() {
                             ))}
                         </div>
                         <p className="text-xs text-muted-foreground">
-                            Senha {['muito fraca', 'fraca', 'razoável', 'boa', 'forte'][strength]}. Misture números,
-                            maiúsculas e símbolos.
+                            {
+                                [
+                                    t.auth.strength0,
+                                    t.auth.strength1,
+                                    t.auth.strength2,
+                                    t.auth.strength3,
+                                    t.auth.strength4,
+                                ][strength]
+                            }
                         </p>
                     </div>
                 )}
                 <Button type="submit" className="h-10 w-full" disabled={form.processing}>
                     {form.processing && <Loader2 className="animate-spin" />}
-                    Criar conta
+                    {t.common.createAccount}
                 </Button>
-                <p className="text-xs text-muted-foreground">
-                    Ao continuar você aceita os Termos de uso e a Política de privacidade.
-                </p>
+                <p className="text-xs text-muted-foreground">{t.auth.terms}</p>
             </form>
             <p className="text-muted-foreground">
-                Já tem conta?{' '}
+                {t.auth.haveAccount}{' '}
                 <Link href="/login" className="font-semibold text-primary hover:underline">
-                    Entrar
+                    {t.common.logIn}
                 </Link>
             </p>
         </AuthLayout>

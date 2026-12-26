@@ -4,6 +4,7 @@ import { ArrowLeft, KeyRound, MailCheck, Smartphone } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { AuthLayout } from '@/layouts/auth-layout';
 import { CodeInput, Field, emptyCode } from '@/components/field';
+import { t } from '@/lang';
 
 type Method = 'email' | 'authenticator' | 'key';
 
@@ -17,13 +18,13 @@ interface Props {
 }
 
 const METHODS = {
-    email: { title: 'Confira seu e-mail', choose: 'Receber código por e-mail', icon: MailCheck },
+    email: { title: t.auth.checkEmail, choose: t.auth.useEmail, icon: MailCheck },
     authenticator: {
-        title: 'Digite o código do aplicativo',
-        choose: 'Usar o aplicativo autenticador',
+        title: t.auth.enterAppCode,
+        choose: t.auth.useApp,
         icon: Smartphone,
     },
-    key: { title: 'Digite sua chave', choose: 'Usar a chave gerada', icon: KeyRound },
+    key: { title: t.auth.enterKey, choose: t.auth.useKey, icon: KeyRound },
 };
 
 export default function Verify({ email, purpose, invite, methods, method: initial, emailed }: Props) {
@@ -61,13 +62,13 @@ export default function Verify({ email, purpose, invite, methods, method: initia
             sub={
                 method === 'email' ? (
                     <>
-                        Enviamos um código de 6 dígitos para <strong className="text-foreground">{email}</strong>. Ele
-                        vale por 10 minutos.
+                        {t.auth.codeSentBefore} <strong className="text-foreground">{email}</strong>
+                        {t.auth.codeSentAfter}
                     </>
                 ) : method === 'authenticator' ? (
-                    'Abra o aplicativo autenticador no celular e digite os 6 dígitos que ele mostra para esta conta.'
+                    t.auth.appHelp
                 ) : (
-                    'É a chave que você gerou em Segurança e guardou.'
+                    t.auth.keyHelp
                 )
             }
         >
@@ -83,7 +84,7 @@ export default function Verify({ email, purpose, invite, methods, method: initia
                 >
                     <Field
                         id="key"
-                        label="Chave"
+                        label={t.common.key}
                         autoFocus
                         autoComplete="off"
                         autoCapitalize="characters"
@@ -96,14 +97,14 @@ export default function Verify({ email, purpose, invite, methods, method: initia
                         error={err}
                     />
                     <Button type="submit" size="lg" className="w-full" disabled={!key.trim()}>
-                        Entrar
+                        {t.common.logIn}
                     </Button>
                 </form>
             ) : (
                 <CodeInput
                     key={method}
-                    legend="Código de verificação"
-                    label={(n) => `Dígito ${n}`}
+                    legend={t.auth.verificationCode}
+                    label={(n) => t.auth.digit(n)}
                     inputMode="numeric"
                     value={code}
                     clean={(typed) => typed.replace(/\D/g, '')}
@@ -117,14 +118,14 @@ export default function Verify({ email, purpose, invite, methods, method: initia
             )}
             {method === 'email' && (
                 <p className="text-muted-foreground">
-                    Não chegou? Veja o spam ou{' '}
+                    {t.auth.didntArrive}{' '}
                     <button
                         type="button"
                         className="font-semibold text-primary hover:underline disabled:text-muted-foreground disabled:no-underline"
                         disabled={sent}
                         onClick={resend}
                     >
-                        {sent ? 'reenviado, aguarde 60 s' : 'reenviar código'}
+                        {sent ? t.auth.resent : t.auth.resend}
                     </button>
                     .
                 </p>
@@ -151,7 +152,7 @@ export default function Verify({ email, purpose, invite, methods, method: initia
                 className="flex items-center gap-1 text-muted-foreground hover:text-foreground max-md:min-h-10"
             >
                 <ArrowLeft className="size-4" />
-                Usar outro e-mail
+                {t.auth.otherEmail}
             </Link>
         </AuthLayout>
     );

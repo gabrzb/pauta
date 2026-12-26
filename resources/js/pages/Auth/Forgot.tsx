@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { AuthLayout } from '@/layouts/auth-layout';
 import { Field } from '@/components/field';
 import { emailOk } from '@/lib/utils';
+import { t } from '@/lang';
 
 export default function Forgot() {
     const form = useForm({ email: '' });
@@ -13,11 +14,11 @@ export default function Forgot() {
     if (typeof sent === 'string')
         return (
             <AuthLayout
-                title="Link enviado"
+                title={t.auth.linkSent}
                 sub={
                     <>
-                        Se <strong className="text-foreground">{sent}</strong> tiver conta, chega um link em até 2
-                        minutos. Ele vale por 1 hora.
+                        {t.auth.linkSentBefore} <strong className="text-foreground">{sent}</strong>{' '}
+                        {t.auth.linkSentAfter}
                     </>
                 }
             >
@@ -26,27 +27,24 @@ export default function Forgot() {
                     className="flex items-center gap-1 text-muted-foreground hover:text-foreground max-md:min-h-10"
                 >
                     <ArrowLeft className="size-4" />
-                    Voltar para o login
+                    {t.auth.backToLogin}
                 </Link>
             </AuthLayout>
         );
     return (
-        <AuthLayout
-            title="Recuperar senha"
-            sub="Informe o e-mail da conta e enviamos um link para criar uma senha nova."
-        >
+        <AuthLayout title={t.auth.recover} sub={t.auth.recoverSub}>
             <form
                 className="space-y-4"
                 noValidate
                 onSubmit={(e) => {
                     e.preventDefault();
-                    if (!emailOk(form.data.email)) return setErr('Digite um e-mail válido.');
+                    if (!emailOk(form.data.email)) return setErr(t.auth.emailInvalid);
                     form.post('/forgot-password');
                 }}
             >
                 <Field
                     id="email"
-                    label="E-mail"
+                    label={t.common.email}
                     type="email"
                     autoFocus
                     autoComplete="email"
@@ -56,7 +54,7 @@ export default function Forgot() {
                 />
                 <Button type="submit" className="h-10 w-full" disabled={form.processing}>
                     {form.processing && <Loader2 className="animate-spin" />}
-                    Enviar link
+                    {t.auth.sendLink}
                 </Button>
             </form>
             <Link
@@ -64,7 +62,7 @@ export default function Forgot() {
                 className="flex items-center gap-1 text-muted-foreground hover:text-foreground max-md:min-h-10"
             >
                 <ArrowLeft className="size-4" />
-                Voltar para o login
+                {t.auth.backToLogin}
             </Link>
         </AuthLayout>
     );
