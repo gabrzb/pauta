@@ -39,12 +39,16 @@ func LogoPath(settings *models.Settings) string {
 	return "/logo/" + path.Base(*settings.LogoPath)
 }
 
-func Brand(ctx context.Context) (mails.Brand, error) {
+// Brand is how an e-mail to user looks, in their language. A nil user is somebody without an account.
+func Brand(ctx context.Context, user *models.User) (mails.Brand, error) {
 	settings, err := Settings(ctx)
 	if err != nil {
 		return mails.Brand{}, err
 	}
-	brand := mails.Brand{Name: Name(ctx, settings)}
+	brand := mails.Brand{Name: Name(ctx, settings), Language: settings.Language}
+	if user != nil && user.Language != nil {
+		brand.Language = *user.Language
+	}
 	if logo := LogoPath(settings); logo != "" {
 		brand.Logo = urls.To(ctx, logo)
 	} else if brand.Name == "Pauta" {
@@ -57,6 +61,7 @@ func Brand(ctx context.Context) (mails.Brand, error) {
 
 type General struct {
 	Name       string
+	Language   string
 	InviteOnly bool
 	MaxFileMB  int
 	InviteDays int
@@ -81,6 +86,7 @@ func SaveGeneral(ctx context.Context, user *models.User, general General) error 
 			}
 		}
 		change("name", Name(ctx, &settings), general.Name)
+		change("language", settings.Language, general.Language)
 		change("invite_only", settings.InviteOnly, general.InviteOnly)
 		change("max_file_mb", settings.MaxFileMB, general.MaxFileMB)
 		change("invite_days", settings.InviteDays, general.InviteDays)

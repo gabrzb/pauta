@@ -9,7 +9,8 @@ import SuperadminLayout from '@/layouts/superadmin-layout';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { visitOptions } from '@/lib/transitions';
-import type { Prefs } from '@/types';
+import { locale } from '@/lang';
+import type { Language, Prefs } from '@/types';
 
 const standalone = (name: string) =>
     name.startsWith('Auth/') ||
@@ -52,7 +53,9 @@ const applyTheme = () => {
 };
 dark.addEventListener('change', applyTheme);
 router.on('success', (event) => {
-    const prefs = (event.detail.page.props as { prefs?: Prefs }).prefs;
+    const { prefs, language } = event.detail.page.props as { prefs?: Prefs; language?: Language };
+    // The texts of one language are loaded with the page.
+    if (language && language.tag !== locale) return location.reload();
     if (!prefs) return;
     html.dataset.theme = prefs.theme;
     html.dataset.density = prefs.density;

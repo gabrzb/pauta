@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/lang"
 	"app/models"
 	"app/rules"
 	"app/services/identity"
@@ -27,7 +28,7 @@ type Code struct {
 }
 
 func (f *Code) Rules() validation.Rules {
-	return validation.For(f, rule.Field(&f.Code, rule.Required.Message("Digite o código do e-mail."), rule.Max(6)))
+	return validation.For(f, rule.Field(&f.Code, rule.Required.Message("Enter the code from the e-mail."), rule.Max(6)))
 }
 
 func Store(r *web.Request) *web.Response {
@@ -40,11 +41,11 @@ func Store(r *web.Request) *web.Response {
 	case errors.Is(err, setup.ErrEmailTaken):
 		return web.Invalid("email", err.Error())
 	case errors.Is(err, identity.ErrResendTooSoon):
-		return web.Invalid("email", "Aguarde 60 s para pedir outro código.")
+		return web.Invalid("email", "Wait 60 s to ask for another code.")
 	case err != nil:
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "success", "Código enviado para "+form.Email)
+	inertia.Flash(r, "success", lang.T(r, "Code sent to %s", form.Email))
 
 	return web.Back()
 }
@@ -56,7 +57,7 @@ func Update(r *web.Request) *web.Response {
 	}
 	err = setup.ConfirmEmail(r, models.CurrentUser(r), form.Code)
 	if errors.Is(err, identity.ErrInvalidCode) {
-		return web.Invalid("code", "Código incorreto ou expirado. Confira o último e-mail.")
+		return web.Invalid("code", "Wrong or expired code. Check the last e-mail.")
 	}
 	if err != nil {
 		return web.Fail(err)

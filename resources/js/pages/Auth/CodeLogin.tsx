@@ -5,8 +5,9 @@ import { ArrowLeft, Loader2 } from 'lucide-react';
 import { fast } from '@/lib/utils';
 import { CodeInput, emptyCode } from '@/components/field';
 import { Button } from '@/components/ui/button';
-import { days, usePlatform } from '@/lib/platform';
+import { usePlatform } from '@/lib/platform';
 import { AuthLayout } from '@/layouts/auth-layout';
+import { t } from '@/lang';
 
 const LENGTH = 8;
 
@@ -32,7 +33,7 @@ export default function CodeLogin() {
 
     const submit = (e: FormEvent) => {
         e.preventDefault();
-        if (!full) return setErr(`O código tem ${LENGTH} caracteres depois de AT-.`);
+        if (!full) return setErr(t.auth.codeLength(LENGTH));
         router.post(
             '/login/code',
             { code: chars.join('') },
@@ -40,11 +41,11 @@ export default function CodeLogin() {
         );
     };
     return (
-        <AuthLayout title="Entrar com código de acesso" sub="Digite o código que chegou no seu e-mail.">
+        <AuthLayout title={t.auth.codeTitle} sub={t.auth.codeSub}>
             <form onSubmit={submit} className="space-y-4" noValidate>
                 <CodeInput
-                    legend="Código de acesso"
-                    label={(n) => `Caractere ${n} de ${LENGTH}`}
+                    legend={t.auth.accessCode}
+                    label={(n) => t.auth.character(n, LENGTH)}
                     autoCapitalize="characters"
                     value={chars}
                     clean={(typed) =>
@@ -89,7 +90,9 @@ export default function CodeLogin() {
                             <span>
                                 <strong className="block">{preview.workspace}</strong>
                                 {preview.group && (
-                                    <span className="text-xs text-muted-foreground">Grupo {preview.group}</span>
+                                    <span className="text-xs text-muted-foreground">
+                                        {t.common.group} {preview.group}
+                                    </span>
                                 )}
                             </span>
                         </motion.div>
@@ -97,18 +100,16 @@ export default function CodeLogin() {
                 </AnimatePresence>
                 <Button type="submit" className="h-11 w-full text-base" disabled={!full || busy}>
                     {busy && <Loader2 className="animate-spin" />}
-                    Entrar
+                    {t.common.logIn}
                 </Button>
             </form>
-            <p className="text-muted-foreground">
-                Sem código? Peça ao seu responsável ou ao RH. Cada código vale por {days(codeDays)}.
-            </p>
+            <p className="text-muted-foreground">{t.auth.noCode(t.common.days(codeDays))}</p>
             <Link
                 href="/login"
                 className="flex items-center gap-1 text-muted-foreground hover:text-foreground max-md:min-h-10"
             >
                 <ArrowLeft className="size-4" />
-                Entrar com e-mail e senha
+                {t.auth.withPassword}
             </Link>
         </AuthLayout>
     );

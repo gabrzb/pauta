@@ -4,6 +4,7 @@ import { RichText } from '@/components/rich-text';
 import { when } from '@/lib/dates';
 import { convLabel, messagePath, useWorkspace } from '@/lib/workspace';
 import type { Message } from '@/types';
+import { t } from '@/lang';
 
 export function MessageCard({ m, note }: { m: Message; note?: string }) {
     const s = useWorkspace();
@@ -19,7 +20,7 @@ export function MessageCard({ m, note }: { m: Message; note?: string }) {
                 <div className="min-w-0 flex-1">
                     <p className="text-xs text-muted-foreground">
                         {note && <strong className="text-foreground">{note} · </strong>}
-                        {c ? convLabel(c) : 'Canal arquivado'} · {when(m.ts)}
+                        {c ? convLabel(c) : t.workspace.archived} · {when(m.ts)}
                     </p>
                     <p className="font-bold">{u.name}</p>
                     <div className="line-clamp-3">

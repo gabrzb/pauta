@@ -1,17 +1,24 @@
 import { NewPasswordForm } from '@/components/new-password-form';
 import { AuthLayout } from '@/layouts/auth-layout';
+import { t } from '@/lang';
 
 export default function SetPassword({ email }: { email: string }) {
     return (
         <AuthLayout
-            title="Crie sua senha"
+            title={t.auth.createPassword}
             sub={
                 <>
-                    Nas próximas vezes, entre com <strong className="text-foreground">{email}</strong> e esta senha.
+                    {t.auth.nextTimesBefore} <strong className="text-foreground">{email}</strong>{' '}
+                    {t.auth.nextTimesAfter}
                 </>
             }
         >
-            <NewPasswordForm action="/login/code/password" email={email} label="Senha" submit="Salvar senha e entrar" />
+            <NewPasswordForm
+                action="/login/code/password"
+                email={email}
+                label={t.common.password}
+                submit={t.auth.savePasswordAndLogIn}
+            />
         </AuthLayout>
     );
 }

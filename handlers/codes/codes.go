@@ -13,7 +13,7 @@ import (
 	"app/services/identity"
 )
 
-const tooSoon = "Aguarde 60 s para pedir outro código."
+const tooSoon = "Wait 60 s to ask for another code."
 
 func Store(r *web.Request) *web.Response {
 	pending, ok := security.PendingLogin(r)
@@ -39,7 +39,7 @@ func Store(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 		if pending.Purpose == identity.DeviceCode && !user.TwoFactorEmail {
-			return web.Invalid("code", "Esta conta não usa código por e-mail.")
+			return web.Invalid("code", "This account doesn't use codes by e-mail.")
 		}
 		device, _ := security.Device(r)
 		err = identity.ResendCode(r, &user, pending.Purpose, device)

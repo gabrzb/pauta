@@ -7,6 +7,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/lang"
 	"app/security"
 	"app/services/files"
 	"app/support/picture"
@@ -18,9 +19,9 @@ type NewAvatar struct {
 
 func (f *NewAvatar) Rules() validation.Rules {
 	return validation.For(f, rule.Field(&f.Avatar,
-		rule.Required.Message("Escolha uma foto."),
-		rule.Mimes("jpg", "png", "gif").Message("Envie uma foto em JPG, PNG ou GIF."),
-		rule.Max(5120).Message("A foto pode ter até 5 MB."),
+		rule.Required.Message("Choose a photo."),
+		rule.Mimes("jpg", "png", "gif").Message("Send a photo in JPG, PNG or GIF."),
+		rule.Max(5120).Message("Photos can have up to 5 MB."),
 	))
 }
 
@@ -35,7 +36,7 @@ func Store(r *web.Request) *web.Response {
 	}
 	defer file.Close()
 	if err := picture.Check(file); err != nil {
-		return web.Invalid("avatar", "Não foi possível usar esta foto. Envie uma imagem menor.")
+		return web.Invalid("avatar", "We couldn't use this photo. Send a smaller image.")
 	}
 	actor := security.CurrentActor(r)
 	original, err := form.Avatar.Store(r, storage.From(r), files.AvatarsDir(actor.UserID)+"/originals")
@@ -45,7 +46,7 @@ func Store(r *web.Request) *web.Response {
 	if err := files.QueueAvatar(r, actor, original); err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "success", "Foto enviada")
+	inertia.Flash(r, "success", lang.T(r, "Photo sent"))
 
 	return web.Back()
 }

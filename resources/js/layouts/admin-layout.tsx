@@ -4,12 +4,13 @@ import { Logo } from '@/components/logo';
 import { PageLoading, usePendingPath } from '@/components/loading';
 import { BackToWorkspace, type Menu, SideMenu } from '@/components/side-menu';
 import { useWorkspace } from '@/lib/workspace';
+import { t } from '@/lang';
 
 const ITEMS = [
-    { to: '', label: 'Membros', icon: Users },
-    { to: '/groups', label: 'Grupos', icon: UsersRound },
-    { to: '/employees', label: 'Funcionários', icon: HardHat },
-    { to: '/roles', label: 'Perfis de acesso', icon: ShieldCheck },
+    { to: '', label: t.common.members, icon: Users },
+    { to: '/groups', label: t.common.groups, icon: UsersRound },
+    { to: '/employees', label: t.common.employees, icon: HardHat },
+    { to: '/roles', label: t.common.accessProfiles, icon: ShieldCheck },
 ];
 
 export function MenuLayout({ children, ...menu }: Menu & { children: ReactNode }) {
@@ -28,7 +29,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
     const { ws } = useWorkspace();
     return (
         <MenuLayout
-            label="Administração"
+            label={t.common.administration}
             base={`/w/${ws}/admin`}
             items={ITEMS}
             top={

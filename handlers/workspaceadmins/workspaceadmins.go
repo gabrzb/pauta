@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
+	"app/lang"
 	"app/models"
 	"app/rules"
 	"app/services/access"
@@ -39,7 +40,7 @@ func Store(r *web.Request) *web.Response {
 
 	err = workspaces.InviteAdmin(r, &ws, models.CurrentUser(r), form.Email)
 	if elsewhere, ok := errors.AsType[*access.AdministersElsewhere](err); ok {
-		return web.Invalid("email", elsewhere.Error())
+		return web.Invalid("email", elsewhere.Text(r))
 	}
 	if errors.Is(err, workspaces.ErrSuperadmin) || errors.Is(err, workspaces.ErrSuspended) {
 		return web.Invalid("email", err.Error())
@@ -47,7 +48,7 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "success", "Convite enviado a "+strings.ToLower(form.Email))
+	inertia.Flash(r, "success", lang.T(r, "Invite sent to %s", strings.ToLower(form.Email)))
 
 	return web.Back()
 }
@@ -66,9 +67,9 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if canceled {
-		inertia.Flash(r, "success", "Convite de "+strings.ToLower(form.Email)+" cancelado")
+		inertia.Flash(r, "success", lang.T(r, "Invite to %s canceled", strings.ToLower(form.Email)))
 	} else {
-		inertia.Flash(r, "toast", "Este convite já foi aceito, cancelado ou venceu.")
+		inertia.Flash(r, "toast", lang.T(r, "This invite was already accepted, was canceled or expired."))
 	}
 
 	return web.Back()

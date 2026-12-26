@@ -10,6 +10,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
 import { useWorkspace } from '@/lib/workspace';
 import type { Prefs } from '@/types';
+import { LanguagePicker } from '@/components/language-picker';
+import { t } from '@/lang';
 
 function Seg<T extends string>({
     value,
@@ -46,14 +48,14 @@ function Seg<T extends string>({
 }
 
 const SHORTCUTS = [
-    ['Ctrl K', 'Busca global'],
-    ['Alt ↑ / ↓', 'Conversa anterior / próxima'],
-    ['Tab até a mensagem, R', 'Responder na thread'],
-    ['Q', 'Responder à mensagem em foco'],
-    ['E', 'Editar sua mensagem em foco'],
-    ['S', 'Salvar mensagem em foco'],
-    ['Esc', 'Fechar painel lateral'],
-    ['Ctrl B / Ctrl I', 'Negrito / itálico no composer'],
+    ['Ctrl K', t.preferences.shortcuts.search],
+    ['Alt ↑ / ↓', t.preferences.shortcuts.switch],
+    [t.preferences.shortcuts.threadKeys, t.chat.replyInThread],
+    ['Q', t.preferences.shortcuts.reply],
+    ['E', t.preferences.shortcuts.edit],
+    ['S', t.preferences.shortcuts.save],
+    ['Esc', t.preferences.shortcuts.close],
+    ['Ctrl B / Ctrl I', t.preferences.shortcuts.format],
 ];
 
 export default function Page({ security }: { security: SecurityMethods }) {
@@ -70,7 +72,7 @@ export default function Page({ security }: { security: SecurityMethods }) {
             {
                 preserveScroll: true,
                 preserveState: true,
-                onError: () => toast.error('Não foi possível salvar as preferências'),
+                onError: () => toast.error(t.preferences.saveFailed),
             },
         );
     };
@@ -81,80 +83,83 @@ export default function Page({ security }: { security: SecurityMethods }) {
 
     return (
         <>
-            <PageHeader title="Preferências" sub="Valem só para você" />
+            <PageHeader title={t.common.preferences} sub={t.preferences.sub} />
             <div className="flex-1 overflow-y-auto p-4 md:p-6">
                 <Tabs defaultValue="appearance" className="md:max-w-2xl">
                     <TabsList className="max-w-full justify-start overflow-x-auto max-md:w-full">
-                        <TabsTrigger value="appearance">Aparência</TabsTrigger>
-                        <TabsTrigger value="notifications">Notificações</TabsTrigger>
-                        <TabsTrigger value="messages">Mensagens</TabsTrigger>
-                        <TabsTrigger value="security">Segurança</TabsTrigger>
+                        <TabsTrigger value="appearance">{t.preferences.appearance}</TabsTrigger>
+                        <TabsTrigger value="notifications">{t.preferences.notifications}</TabsTrigger>
+                        <TabsTrigger value="messages">{t.common.messages}</TabsTrigger>
+                        <TabsTrigger value="security">{t.common.security}</TabsTrigger>
                     </TabsList>
                     <TabsContent value="appearance" className="mt-4">
-                        <Row title="Tema" desc="“Sistema” segue a configuração do seu aparelho.">
+                        <Row title={t.common.language} desc={t.preferences.languageDesc}>
+                            <LanguagePicker />
+                        </Row>
+                        <Row title={t.preferences.theme} desc={t.preferences.themeDesc}>
                             <Seg
-                                label="Tema"
+                                label={t.preferences.theme}
                                 value={p.theme}
                                 onChange={(theme) => setPrefs({ theme })}
                                 options={[
-                                    ['light', 'Claro'],
-                                    ['dark', 'Escuro'],
-                                    ['system', 'Sistema'],
+                                    ['light', t.preferences.light],
+                                    ['dark', t.preferences.dark],
+                                    ['system', t.preferences.system],
                                 ]}
                             />
                         </Row>
-                        <Row title="Densidade" desc="Compacta mostra mais mensagens por tela.">
+                        <Row title={t.preferences.density} desc={t.preferences.densityDesc}>
                             <Seg
-                                label="Densidade"
+                                label={t.preferences.density}
                                 value={p.density}
                                 onChange={(density) => setPrefs({ density })}
                                 options={[
-                                    ['compact', 'Compacta'],
-                                    ['comfortable', 'Confortável'],
+                                    ['compact', t.preferences.compact],
+                                    ['comfortable', t.preferences.comfortable],
                                 ]}
                             />
                         </Row>
                     </TabsContent>
                     <TabsContent value="notifications" className="mt-4">
-                        <Row title="Notificar sobre">
+                        <Row title={t.preferences.notifyAbout}>
                             <Seg<Prefs['notify']>
-                                label="Notificar sobre"
+                                label={t.preferences.notifyAbout}
                                 value={p.notify}
                                 onChange={(notify) => (notifyOn(notify !== 'none'), setPrefs({ notify }))}
                                 options={[
-                                    ['all', 'Todas as mensagens'],
-                                    ['mentions', 'Menções e DMs'],
-                                    ['none', 'Nada'],
+                                    ['all', t.preferences.allMessages],
+                                    ['mentions', t.preferences.mentionsAndDms],
+                                    ['none', t.preferences.nothing],
                                 ]}
                             />
                         </Row>
-                        <Row title="Som ao receber menção">
+                        <Row title={t.preferences.sound}>
                             <Switch
                                 checked={p.sound}
                                 onCheckedChange={(sound) => setPrefs({ sound })}
-                                aria-label="Som ao receber menção"
+                                aria-label={t.preferences.sound}
                             />
                         </Row>
-                        <Row title="Resumo por e-mail" desc="Menções não lidas há mais de 1 hora.">
+                        <Row title={t.preferences.digest} desc={t.preferences.digestDesc}>
                             <Switch
                                 checked={p.email}
                                 onCheckedChange={(email) => setPrefs({ email })}
-                                aria-label="Resumo por e-mail"
+                                aria-label={t.preferences.digest}
                             />
                         </Row>
-                        <Row title="Não perturbe" desc="Sem notificações nesse intervalo, todos os dias.">
+                        <Row title={t.preferences.quiet} desc={t.preferences.quietDesc}>
                             <div className="flex items-center gap-2">
                                 <Input
                                     type="time"
-                                    aria-label="Início"
+                                    aria-label={t.preferences.start}
                                     className="w-28"
                                     value={p.quietFrom}
                                     onChange={(e) => setPrefs({ quietFrom: e.target.value })}
                                 />
-                                até
+                                {t.preferences.until}
                                 <Input
                                     type="time"
-                                    aria-label="Fim"
+                                    aria-label={t.preferences.end}
                                     className="w-28"
                                     value={p.quietTo}
                                     onChange={(e) => setPrefs({ quietTo: e.target.value })}
@@ -163,15 +168,15 @@ export default function Page({ security }: { security: SecurityMethods }) {
                         </Row>
                     </TabsContent>
                     <TabsContent value="messages" className="mt-4">
-                        <Row title="Enter envia a mensagem" desc="Desligado: Enter quebra linha e Ctrl+Enter envia.">
+                        <Row title={t.preferences.enterTitle} desc={t.preferences.enterDesc}>
                             <Switch
                                 checked={p.enterSends}
                                 onCheckedChange={(enterSends) => setPrefs({ enterSends })}
-                                aria-label="Enter envia"
+                                aria-label={t.preferences.enterSends}
                             />
                         </Row>
                         <div className="mt-6 rounded-lg border bg-card p-4 max-md:hidden">
-                            <h2 className="mb-2 font-semibold">Atalhos de teclado</h2>
+                            <h2 className="mb-2 font-semibold">{t.preferences.keyboard}</h2>
                             <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 text-sm">
                                 {SHORTCUTS.map(([k, v]) => (
                                     <div key={k} className="contents">

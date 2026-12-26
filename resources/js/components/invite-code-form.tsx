@@ -3,6 +3,7 @@ import { router } from '@inertiajs/react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { t } from '@/lang';
 
 export function InviteCodeForm() {
     const [code, setCode] = useState('');
@@ -15,16 +16,16 @@ export function InviteCodeForm() {
                 router.visit(`/invite/${encodeURIComponent(code.trim())}`);
             }}
         >
-            <Label htmlFor="invite-code">Código do convite</Label>
+            <Label htmlFor="invite-code">{t.auth.inviteCode}</Label>
             <div className="flex gap-2">
                 <Input
                     id="invite-code"
-                    placeholder="Ex.: AT-7K2Q9MXR4T"
+                    placeholder={t.auth.inviteCodeExample}
                     value={code}
                     onChange={(e) => setCode(e.target.value.toUpperCase())}
                 />
                 <Button type="submit" disabled={code.trim().length < 5}>
-                    Entrar
+                    {t.common.logIn}
                 </Button>
             </div>
         </form>

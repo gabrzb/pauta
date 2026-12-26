@@ -20,6 +20,7 @@ import (
 	"go.laravel.com/webtest"
 
 	"app/database/factories"
+	"app/lang"
 	"app/mails"
 	"app/models"
 	"app/services/identity"
@@ -29,7 +30,7 @@ import (
 )
 
 func general(change map[string]any) map[string]any {
-	form := map[string]any{"name": "Pauta", "invite_only": false, "max_file_mb": 25, "invite_days": 7, "code_days": 7, "storage_gb": nil}
+	form := map[string]any{"name": "Pauta", "language": "pt", "invite_only": false, "max_file_mb": 25, "invite_days": 7, "code_days": 7, "storage_gb": nil}
 	for key, value := range change {
 		form[key] = value
 	}
@@ -116,7 +117,7 @@ func TestWithTheSignUpClosedOnlyTheInvitedGetAnAccount(t *testing.T) {
 	}
 
 	guest.Get("/login").AssertProp("signup", false)
-	guest.Get("/signup").AssertInertia("Auth/Login").AssertFlash("error", identity.ErrSignUpClosed.Error())
+	guest.Get("/signup").AssertInertia("Auth/Login").AssertFlash("error", lang.In(lang.Portuguese, identity.ErrSignUpClosed.Error()))
 	guest.Get("/signup?invite=AT-XXXXX").AssertInertia("Auth/Login")
 	guest.Get("/signup?invite=" + code).AssertInertia("Auth/Signup")
 	guest.From("/signup").Post("/signup", signUp("rui@fora.com", "")).AssertInvalid("email")
@@ -140,7 +141,7 @@ func TestWithTheSignUpClosedGoogleOnlyCreatesInvitedAccounts(t *testing.T) {
 	}
 
 	enter("g-1", "rui@fora.com").Get("/auth/google/callback").AssertInertia("Auth/Login").
-		AssertFlash("error", identity.ErrSignUpClosed.Error()).AssertGuest()
+		AssertFlash("error", lang.In(lang.Portuguese, identity.ErrSignUpClosed.Error())).AssertGuest()
 	client.AssertDatabaseMissing("users", db.Values{"email": "rui@fora.com"})
 	enter("g-2", "ana@atlas.com.br").WithoutRedirects().Get("/auth/google/callback").AssertRedirect("/home")
 	enter("g-3", old.Email).WithoutRedirects().Get("/auth/google/callback").AssertRedirect("/home").AssertAuthenticatedAs(&old)
@@ -200,7 +201,7 @@ func TestTheEmailsCarryPautasLogoUntilThePlatformHasItsOwnBrand(t *testing.T) {
 		if err := model.Update(client.Context(), settings, db.Values{"name": tt.name, "logo_path": tt.logo}); err != nil {
 			t.Fatal(err)
 		}
-		brand, err := platform.Brand(client.Context())
+		brand, err := platform.Brand(client.Context(), nil)
 		if err != nil {
 			t.Fatal(err)
 		}

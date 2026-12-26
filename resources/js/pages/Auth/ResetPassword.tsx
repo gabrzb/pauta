@@ -2,33 +2,34 @@ import { Link, usePage } from '@inertiajs/react';
 import { Button } from '@/components/ui/button';
 import { NewPasswordForm } from '@/components/new-password-form';
 import { AuthLayout } from '@/layouts/auth-layout';
+import { t } from '@/lang';
 
 export default function ResetPassword({ token, email, valid }: { token: string; email: string; valid: boolean }) {
     const done = usePage().flash.reset === true;
     if (!valid && !done)
         return (
-            <AuthLayout title="Link expirado" sub="Este link expirou ou já foi usado. Peça um novo.">
+            <AuthLayout title={t.auth.linkExpired} sub={t.auth.linkExpiredSub}>
                 <Button className="w-full" render={<Link href="/forgot-password" />}>
-                    Pedir outro link
+                    {t.auth.anotherLink}
                 </Button>
             </AuthLayout>
         );
     if (done)
         return (
-            <AuthLayout title="Senha alterada" sub="Você saiu de todos os outros dispositivos por segurança.">
+            <AuthLayout title={t.auth.passwordChanged} sub={t.auth.passwordChangedSub}>
                 <Button className="w-full" render={<Link href="/login" />}>
-                    Entrar
+                    {t.common.logIn}
                 </Button>
             </AuthLayout>
         );
     return (
-        <AuthLayout title="Escolha uma nova senha" sub="Use pelo menos 8 caracteres e não repita a anterior.">
+        <AuthLayout title={t.auth.newPasswordTitle} sub={t.auth.newPasswordSub}>
             <NewPasswordForm
                 action="/reset-password"
                 email={email}
                 token={token}
-                label="Nova senha"
-                submit="Salvar senha"
+                label={t.auth.newPassword}
+                submit={t.auth.savePassword}
             />
         </AuthLayout>
     );

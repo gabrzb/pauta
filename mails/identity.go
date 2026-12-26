@@ -9,9 +9,9 @@ type Code struct {
 }
 
 func (m Code) Build() mail.Message {
-	subject := "Seu código de verificação"
+	subject := m.T("Your verification code")
 	if m.Login {
-		subject = "Seu código para entrar"
+		subject = m.T("Your login code")
 	}
 
 	return mail.Message{Subject: subject, View: "mails.code", Data: m}
@@ -20,7 +20,7 @@ func (m Code) Build() mail.Message {
 type AccountExists struct{ Brand }
 
 func (m AccountExists) Build() mail.Message {
-	return mail.Message{Subject: "Você já tem conta", View: "mails.account-exists", Data: m}
+	return mail.Message{Subject: m.T("You already have an account"), View: "mails.account-exists", Data: m}
 }
 
 type ResetPassword struct {
@@ -29,5 +29,5 @@ type ResetPassword struct {
 }
 
 func (m ResetPassword) Build() mail.Message {
-	return mail.Message{Subject: "Recuperar sua senha", View: "mails.reset-password", Data: m}
+	return mail.Message{Subject: m.T("Create a new password"), View: "mails.reset-password", Data: m}
 }

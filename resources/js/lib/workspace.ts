@@ -13,13 +13,14 @@ import type {
     WorkspaceProps,
     Workspace,
 } from '@/types';
+import { t } from '@/lang';
 
 export const ROLE_LABELS: Record<Role, string> = {
-    owner: 'Proprietária',
-    admin: 'Administrador',
-    member: 'Membro',
-    guest: 'Convidado',
-    messages_only: 'Só mensagens',
+    owner: t.common.roles.owner,
+    admin: t.common.roles.admin,
+    member: t.common.roles.member,
+    guest: t.common.roles.guest,
+    messages_only: t.common.roles.messages_only,
 };
 
 export const DEFAULT_PREFS: Prefs = {
@@ -48,12 +49,12 @@ const fromAuthUser = (u: AuthUser | null): User => ({
     title: '',
     email: u?.email ?? '',
     presence: 'online',
-    lastSeen: 'agora',
+    lastSeen: t.common.now,
 });
 
 const removedUser = (id: string): User => ({
     id,
-    name: 'Pessoa removida',
+    name: t.common.removedPerson,
     initials: '?',
     title: '',
     email: '',
@@ -136,13 +137,12 @@ export function useWorkspace() {
 const DAY = 86_400_000;
 
 export function seenAgo(at?: string | null) {
-    if (!at) return 'nunca';
+    if (!at) return t.common.never;
     const ms = Date.now() - new Date(at).getTime();
-    if (ms < 5 * 60_000) return 'agora';
-    if (ms < 3_600_000) return `há ${Math.floor(ms / 60_000)} min`;
-    if (ms < DAY) return `há ${Math.floor(ms / 3_600_000)} h`;
-    const days = Math.floor(ms / DAY);
-    return days === 1 ? 'há 1 dia' : `há ${days} dias`;
+    if (ms < 5 * 60_000) return t.common.now;
+    if (ms < 3_600_000) return t.common.ago(Math.floor(ms / 60_000), 'min');
+    if (ms < DAY) return t.common.ago(Math.floor(ms / 3_600_000), 'h');
+    return t.common.ago(Math.floor(ms / DAY), 'day');
 }
 
 export function usePanel() {

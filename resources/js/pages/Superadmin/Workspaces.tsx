@@ -23,7 +23,8 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { ExportButton, Pager, SearchFilter, SelectFilter, useFilters, type Page } from '@/components/table-tools';
 import { Field } from '@/components/field';
-import { days, usePlatform } from '@/lib/platform';
+import { usePlatform } from '@/lib/platform';
+import { locale, t } from '@/lang';
 
 interface Row {
     id: number;
@@ -40,8 +41,7 @@ interface Props {
     [key: string]: unknown;
 }
 
-const day = (at: string) =>
-    new Date(at).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' });
+const day = (at: string) => new Date(at).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' });
 
 function CreateWorkspace({ onClose }: { onClose: () => void }) {
     const { inviteDays } = usePlatform();
@@ -49,8 +49,8 @@ function CreateWorkspace({ onClose }: { onClose: () => void }) {
 
     return (
         <FormDialog
-            title="Criar workspace"
-            description={`O administrador recebe um convite por e-mail, válido por ${days(inviteDays)}, e monta os canais e a equipe.`}
+            title={t.platform.createWorkspace}
+            description={t.platform.createDesc(t.common.days(inviteDays))}
             action="Criar e enviar convite"
             processing={form.processing}
             onSubmit={() => form.post('/superadmin/workspaces', { preserveScroll: true, onSuccess: onClose })}
@@ -58,7 +58,7 @@ function CreateWorkspace({ onClose }: { onClose: () => void }) {
         >
             <Field
                 id="ws-name"
-                label="Nome do workspace"
+                label={t.common.workspaceName}
                 autoFocus
                 value={form.data.name}
                 onChange={(e) => form.setData('name', e.target.value)}
@@ -66,7 +66,7 @@ function CreateWorkspace({ onClose }: { onClose: () => void }) {
             />
             <Field
                 id="ws-admin"
-                label="E-mail do administrador"
+                label={t.common.adminEmail}
                 type="email"
                 value={form.data.admin_email}
                 onChange={(e) => form.setData('admin_email', e.target.value)}
@@ -82,8 +82,8 @@ function InviteAdmin({ workspace, onClose }: { workspace: Row; onClose: () => vo
 
     return (
         <FormDialog
-            title="Convidar administrador"
-            description={`A pessoa recebe um convite por e-mail, válido por ${days(inviteDays)}, para administrar ${workspace.name}.`}
+            title={t.platform.inviteAdmin}
+            description={t.platform.inviteAdminDesc(t.common.days(inviteDays), workspace.name)}
             action="Enviar convite"
             processing={form.processing}
             onSubmit={() =>
@@ -93,7 +93,7 @@ function InviteAdmin({ workspace, onClose }: { workspace: Row; onClose: () => vo
         >
             <Field
                 id="admin-email"
-                label="E-mail do administrador"
+                label={t.common.adminEmail}
                 type="email"
                 autoFocus
                 value={form.data.email}
@@ -105,10 +105,10 @@ function InviteAdmin({ workspace, onClose }: { workspace: Row; onClose: () => vo
 }
 
 const STATUS = [
-    { value: 'active', label: 'Ativos' },
-    { value: 'suspended', label: 'Suspensos' },
-    { value: 'no-admin', label: 'Sem administrador' },
-    { value: 'invited', label: 'Com convite pendente' },
+    { value: 'active', label: t.platform.situations.active },
+    { value: 'suspended', label: t.platform.situations.suspended },
+    { value: 'no-admin', label: t.platform.situations.no_admin },
+    { value: 'invited', label: t.platform.situations.pending },
 ];
 
 export default function Workspaces() {
@@ -125,18 +125,14 @@ export default function Workspaces() {
                 <h1 className="text-xl font-bold md:text-[22px]">Workspaces</h1>
                 <Button onClick={() => setCreating(true)}>
                     <Plus />
-                    Criar workspace
+                    {t.platform.createWorkspace}
                 </Button>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-                <SearchFilter
-                    label="Buscar workspace, administrador ou convite"
-                    value={filters.q}
-                    onChange={(q) => filter({ q })}
-                />
+                <SearchFilter label={t.platform.searchWorkspace} value={filters.q} onChange={(q) => filter({ q })} />
                 <SelectFilter
-                    label="Situação"
-                    all="Situação: todas"
+                    label={t.platform.situation}
+                    all={t.platform.allSituations}
                     options={STATUS}
                     value={filters.status}
                     onChange={(status) => filter({ status })}
@@ -148,10 +144,10 @@ export default function Workspaces() {
                     <thead className="bg-muted text-xs text-muted-foreground">
                         <tr>
                             <th className="px-4 py-2 font-semibold">Workspace</th>
-                            <th className="px-4 font-semibold">Administração</th>
-                            <th className="px-4 font-semibold">Criado em</th>
+                            <th className="px-4 font-semibold">{t.common.administration}</th>
+                            <th className="px-4 font-semibold">{t.platform.createdOn}</th>
                             <th>
-                                <span className="sr-only">Ações</span>
+                                <span className="sr-only">{t.common.actions}</span>
                             </th>
                         </tr>
                     </thead>
@@ -160,21 +156,24 @@ export default function Workspaces() {
                             <tr key={w.id} className="border-t">
                                 <td data-cell="main" className="px-4 py-3 break-words">
                                     <span className="mr-2 font-semibold">{w.name}</span>
-                                    {w.suspended && <Badge variant="destructive">Suspenso</Badge>}
+                                    {w.suspended && <Badge variant="destructive">{t.platform.suspended}</Badge>}
                                 </td>
                                 <td className="px-4 py-3 break-words">
                                     {w.admins.length > 0 ? (
                                         w.admins.join(', ')
                                     ) : (
-                                        <Badge variant="outline">Sem administrador</Badge>
+                                        <Badge variant="outline">{t.platform.noAdmin}</Badge>
                                     )}
                                     {w.pending_admins.length > 0 && (
                                         <p className="text-xs text-muted-foreground">
-                                            Convite enviado a {w.pending_admins.join(', ')}
+                                            {t.platform.invited(w.pending_admins.join(', '))}
                                         </p>
                                     )}
                                 </td>
-                                <td data-label="Criado em" className="px-4 whitespace-nowrap text-muted-foreground">
+                                <td
+                                    data-label={t.platform.createdOn}
+                                    className="px-4 whitespace-nowrap text-muted-foreground"
+                                >
                                     {day(w.created_at)}
                                 </td>
                                 <td data-cell="actions" className="pr-3 text-right">
@@ -184,7 +183,7 @@ export default function Workspaces() {
                                                 <Button
                                                     variant="ghost"
                                                     size="icon-sm"
-                                                    aria-label={`Ações para ${w.name}`}
+                                                    aria-label={t.common.actionsFor(w.name)}
                                                 />
                                             }
                                         >
@@ -193,7 +192,7 @@ export default function Workspaces() {
                                         <DropdownMenuContent align="end" className="w-auto max-w-80">
                                             {!w.suspended && (
                                                 <DropdownMenuItem onClick={() => setInviting(w)}>
-                                                    Convidar administrador
+                                                    {t.platform.inviteAdmin}
                                                 </DropdownMenuItem>
                                             )}
                                             {w.pending_admins.map((email) => (
@@ -206,7 +205,7 @@ export default function Workspaces() {
                                                         })
                                                     }
                                                 >
-                                                    Cancelar convite de {email}
+                                                    {t.platform.cancelInvite(email)}
                                                 </DropdownMenuItem>
                                             ))}
                                             <DropdownMenuSeparator />
@@ -216,14 +215,14 @@ export default function Workspaces() {
                                                         router.delete(`${path(w)}/suspension`, { preserveScroll: true })
                                                     }
                                                 >
-                                                    Reativar workspace
+                                                    {t.platform.reactivate}
                                                 </DropdownMenuItem>
                                             ) : (
                                                 <DropdownMenuItem
                                                     variant="destructive"
                                                     onClick={() => setSuspending(w)}
                                                 >
-                                                    Suspender workspace
+                                                    {t.platform.suspend}
                                                 </DropdownMenuItem>
                                             )}
                                         </DropdownMenuContent>
@@ -234,9 +233,7 @@ export default function Workspaces() {
                         {workspaces.data.length === 0 && (
                             <tr className="border-t">
                                 <td colSpan={4} className="px-4 py-6 text-muted-foreground">
-                                    {filters.q || filters.status
-                                        ? 'Nenhum workspace com esses filtros.'
-                                        : 'Nenhum workspace ainda.'}
+                                    {filters.q || filters.status ? t.platform.noneFiltered : t.platform.none}
                                 </td>
                             </tr>
                         )}
@@ -249,14 +246,11 @@ export default function Workspaces() {
             <AlertDialog open={!!suspending} onOpenChange={(open) => !open && setSuspending(null)}>
                 <AlertDialogContent>
                     <AlertDialogHeader>
-                        <AlertDialogTitle>Suspender {suspending?.name}?</AlertDialogTitle>
-                        <AlertDialogDescription>
-                            Ninguém consegue entrar, nem os administradores, e os convites param de funcionar. Nada é
-                            apagado, e você pode reativar quando quiser.
-                        </AlertDialogDescription>
+                        <AlertDialogTitle>{t.platform.suspendAsk(suspending?.name ?? '')}</AlertDialogTitle>
+                        <AlertDialogDescription>{t.platform.suspendDesc}</AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
-                        <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                        <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
                         <AlertDialogAction
                             variant="destructive"
                             onClick={() =>
@@ -268,7 +262,7 @@ export default function Workspaces() {
                                 )
                             }
                         >
-                            Suspender workspace
+                            {t.platform.suspend}
                         </AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>

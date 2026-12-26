@@ -1,0 +1,18 @@
+export default {
+    share: 'Share',
+    zoomOut: 'Zoom out',
+    zoomIn: 'Zoom in',
+    download: 'Download',
+    zoomed: (percent: number): string => `1 of 1 · ${percent}%`,
+    openNamed: (name: string): string => `Open ${name}`,
+    shareNamed: (name: string): string => `Share ${name}`,
+    downloadNamed: (name: string): string => `Download ${name}`,
+    refused: "Couldn't upload the file.",
+    failed: 'The file upload failed. Try again.',
+    shared: (n: number): string => (n === 1 ? '1 shared file' : `${n} shared files`),
+    filter: 'Filter files',
+    filterByName: 'Filter by name',
+    none: 'No files',
+    noneFor: (q: string): string => `No name contains “${q}”.`,
+    noneHelp: 'Files sent in conversations show up here.',
+};

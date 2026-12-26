@@ -12,11 +12,10 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/str"
 
+	"app/lang"
 	"app/models"
 	"app/services/access"
 )
-
-const GeneralChannel = "geral"
 
 var defaultProfiles = map[models.Role][]models.Permission{
 	models.RoleMember:       models.Permissions,
@@ -44,7 +43,7 @@ func Open(ctx context.Context, creator *models.User, name, domain string) (*mode
 		}
 
 		return &ws, model.Create(ctx, &models.Conversation{
-			WorkspaceID: ws.ID, Kind: models.KindChannel, Name: new(GeneralChannel), CreatedBy: creator.ID,
+			WorkspaceID: ws.ID, Kind: models.KindChannel, Name: new(lang.In(lang.General(ctx), "general")), CreatedBy: creator.ID,
 		})
 	})
 }

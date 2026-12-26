@@ -16,6 +16,7 @@ import {
 import { openDm, useWorkspace } from '@/lib/workspace';
 import type { User, WorkspaceProps } from '@/types';
 import { SearchInput } from '@/components/search-input';
+import { t } from '@/lang';
 
 export function PeoplePicker({
     trigger,
@@ -70,8 +71,8 @@ export function PeoplePicker({
                     </DialogHeader>
                     <SearchInput
                         autoFocus
-                        label="Buscar pessoas"
-                        placeholder="Nome ou cargo"
+                        label={t.common.searchPeople}
+                        placeholder={t.common.nameOrTitle}
                         value={q}
                         onChange={setQ}
                     />
@@ -106,13 +107,13 @@ export function PeoplePicker({
                         )}
                         {findable && !list.length && (
                             <li className="p-4 text-center text-muted-foreground">
-                                {people.length ? `Ninguém com “${q}” no nome ou cargo.` : 'Ninguém para adicionar.'}
+                                {t.people.nobodyToAdd(people.length ? q : '')}
                             </li>
                         )}
                     </ul>
                     <DialogFooter>
                         <Button type="button" variant="outline" onClick={() => setOpen(false)}>
-                            Cancelar
+                            {t.common.cancel}
                         </Button>
                         <Button type="submit" disabled={!picked.length}>
                             {submitLabel(picked.length)}
@@ -129,9 +130,9 @@ export function NewMessage({ trigger, children }: { trigger: ReactElement; child
     return (
         <PeoplePicker
             trigger={trigger}
-            title="Nova mensagem"
-            description="Escolha uma pessoa, ou até 8 para uma conversa em grupo."
-            submitLabel={(n) => (n > 1 ? 'Abrir conversa em grupo' : 'Abrir conversa')}
+            title={t.common.newMessage}
+            description={t.people.dmDesc}
+            submitLabel={(n) => (n > 1 ? t.people.openGroupDm : t.people.openDm)}
             max={8}
             onSubmit={(ids) => openDm(ws, ...ids)}
         >

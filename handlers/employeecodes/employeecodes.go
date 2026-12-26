@@ -4,6 +4,7 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
+	"app/lang"
 	"app/security"
 	"app/services/people"
 )
@@ -17,7 +18,7 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "toast", "Novo código enviado para "+user.Name)
+	inertia.Flash(r, "toast", lang.T(r, "New code sent to %s", user.Name))
 
 	return web.Back()
 }

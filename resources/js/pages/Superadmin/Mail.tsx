@@ -3,6 +3,7 @@ import { Loader2 } from 'lucide-react';
 import { MailFromField, MailServerFields, STARTTLS, useMailForm } from '@/components/mail-form';
 import { Button } from '@/components/ui/button';
 import { Section } from '@/components/setting-row';
+import { t } from '@/lang';
 
 interface Props {
     mail: {
@@ -28,23 +29,21 @@ export default function Mail({ mail }: Props) {
             }}
         >
             <div className="space-y-1 pb-5">
-                <h1 className="text-xl font-bold md:text-[22px]">E-mail</h1>
+                <h1 className="text-xl font-bold md:text-[22px]">{t.common.email}</h1>
                 <p className="text-muted-foreground">
-                    {mail.host
-                        ? `Os e-mails saem por ${mail.host}.`
-                        : 'Os e-mails saem pelo servidor configurado na instalação.'}
+                    {mail.host ? t.platform.mailThrough(mail.host) : t.platform.mailInstallation}
                 </p>
             </div>
-            <Section title="Servidor SMTP" desc={STARTTLS}>
+            <Section title={t.platform.smtp} desc={STARTTLS}>
                 <MailServerFields form={form} hasPassword={mail.has_password} />
             </Section>
-            <Section title="Remetente" desc="O endereço precisa ser aceito pelo servidor acima.">
+            <Section title={t.platform.sender} desc={t.platform.senderDesc}>
                 <MailFromField form={form} />
             </Section>
             <div className="flex flex-wrap items-center gap-4 border-t pt-5">
                 <Button type="submit" disabled={form.processing}>
                     {form.processing && <Loader2 className="animate-spin" />}
-                    {form.processing ? 'Testando' : 'Testar e salvar'}
+                    {form.processing ? t.setup.testing : t.setup.testAndSave}
                 </Button>
                 {mail.host && (
                     <Button
@@ -55,12 +54,10 @@ export default function Mail({ mail }: Props) {
                             router.delete('/superadmin/mail', { preserveScroll: true, preserveState: false })
                         }
                     >
-                        Voltar ao servidor da instalação
+                        {t.platform.mailReset}
                     </Button>
                 )}
-                <p className="text-xs text-muted-foreground">
-                    Você recebe um e-mail de teste. Se o envio falhar, nada muda.
-                </p>
+                <p className="text-xs text-muted-foreground">{t.platform.mailHelp}</p>
             </div>
         </form>
     );

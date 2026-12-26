@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
+	"app/lang"
 	"app/models"
 	"app/policies"
 	"app/services/access"
@@ -18,7 +19,7 @@ import (
 
 var colors = []string{"#5B6B5A", "#7C6A4A", "#4F6A80", "#6E5A7E", "#9A6B4F", "#57534E"}
 
-var ErrHandleTaken = errors.New("Já existe um grupo com esse identificador.")
+var ErrHandleTaken = errors.New("There is already a group with this handle.")
 
 type NewGroup struct {
 	Name        string
@@ -245,7 +246,7 @@ func ownChannel(ctx context.Context, actor *models.Actor, group *models.Group) (
 		return nil, err
 	}
 
-	return conversations.Create(ctx, actor, conversations.Channel{Name: group.Handle, Description: "Canal do grupo " + group.Name + "."})
+	return conversations.Create(ctx, actor, conversations.Channel{Name: group.Handle, Description: lang.In(lang.General(ctx), "Channel of the group %s", group.Name) + "."})
 }
 
 func activeMembers(ctx context.Context, actor *models.Actor, userIDs []int64) error {

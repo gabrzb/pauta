@@ -5,6 +5,7 @@ import (
 
 	"go.laravel.com/web"
 
+	"app/lang"
 	"app/models"
 	"app/services/workspaces"
 	"app/support/sheet"
@@ -22,12 +23,12 @@ func Show(r *web.Request) *web.Response {
 	}
 	loc := user.Prefs().Location()
 
-	return sheet.Download("workspaces.csv", []string{"Workspace", "Situação", "Administração", "Convites pendentes", "Criado em"},
+	return sheet.Download("workspaces.csv", []string{"Workspace", lang.T(r, "Status"), lang.T(r, "Administrators"), lang.T(r, "Pending invites"), lang.T(r, "Created at")},
 		func(yield func([]string, error) bool) {
 			for _, ws := range all {
-				status := "Ativo"
+				status := lang.T(r, "Active")
 				if ws.Suspended {
-					status = "Suspenso"
+					status = lang.T(r, "Suspended")
 				}
 				if !yield([]string{ws.Name, status, strings.Join(ws.Admins, ", "), strings.Join(ws.PendingAdmins, ", "), ws.CreatedAt.In(loc).Format("02/01/2006")}, nil) {
 					return

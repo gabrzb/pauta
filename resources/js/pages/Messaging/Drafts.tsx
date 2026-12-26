@@ -3,6 +3,7 @@ import { PencilLine, Trash2 } from 'lucide-react';
 import { EmptyState, PageHeader } from '@/components/page';
 import { Button } from '@/components/ui/button';
 import { convLabel, useWorkspace } from '@/lib/workspace';
+import { t } from '@/lang';
 
 interface Draft {
     key: string;
@@ -21,7 +22,7 @@ export default function Drafts({ items }: { items: Draft[] }) {
         );
     return (
         <>
-            <PageHeader title="Rascunhos" sub="Salvos automaticamente enquanto você escreve" />
+            <PageHeader title={t.common.drafts} sub={t.chat.draftsSub} />
             {items.length ? (
                 <ul className="flex-1 overflow-y-auto">
                     {items.map((d) => {
@@ -34,22 +35,22 @@ export default function Drafts({ items }: { items: Draft[] }) {
                                     className="min-w-0 flex-1 outline-none focus-visible:underline"
                                 >
                                     <p className="text-xs text-muted-foreground">
-                                        {d.parentId ? 'Thread em ' : ''}
+                                        {d.parentId ? `${t.chat.draftThread} ` : ''}
                                         {c && convLabel(c)}
                                     </p>
                                     <p className="truncate">{d.text}</p>
                                 </Link>
                                 <Button variant="destructive" size="sm" onClick={() => discard(d)}>
                                     <Trash2 />
-                                    Descartar
+                                    {t.chat.discard}
                                 </Button>
                             </li>
                         );
                     })}
                 </ul>
             ) : (
-                <EmptyState icon={PencilLine} title="Sem rascunhos">
-                    Mensagens que você começar e não enviar ficam guardadas aqui.
+                <EmptyState icon={PencilLine} title={t.chat.noDrafts}>
+                    {t.chat.noDraftsHelp}
                 </EmptyState>
             )}
         </>

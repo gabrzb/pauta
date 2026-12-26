@@ -3,6 +3,7 @@ import { useForm } from '@inertiajs/react';
 import { Loader2 } from 'lucide-react';
 import { Field } from '@/components/field';
 import { Button } from '@/components/ui/button';
+import { t } from '@/lang';
 
 export function NewPasswordForm({
     action,
@@ -26,8 +27,8 @@ export function NewPasswordForm({
             noValidate
             onSubmit={(e) => {
                 e.preventDefault();
-                if (form.data.password.length < 8) return setErr('Use pelo menos 8 caracteres.');
-                if (form.data.password !== form.data.password_confirmation) return setErr('As senhas não conferem.');
+                if (form.data.password.length < 8) return setErr(t.auth.passwordShort);
+                if (form.data.password !== form.data.password_confirmation) return setErr(t.auth.passwordsDiffer);
                 setErr('');
                 form.post(action);
             }}
@@ -45,7 +46,7 @@ export function NewPasswordForm({
             />
             <Field
                 id="n2"
-                label="Repita a senha"
+                label={t.auth.repeatPassword}
                 type="password"
                 autoComplete="new-password"
                 value={form.data.password_confirmation}

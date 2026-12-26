@@ -3,7 +3,6 @@ package groupmembers
 import (
 	"crypto/rand"
 	"errors"
-	"fmt"
 
 	"go.laravel.com/inertia"
 	"go.laravel.com/validation"
@@ -11,6 +10,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/jobs"
+	"app/lang"
 	"app/security"
 	"app/services/access"
 	"app/services/groups"
@@ -36,14 +36,14 @@ func Store(r *web.Request) *web.Response {
 	}
 	group, err := groups.AddMembers(r, security.CurrentActor(r), id, form.UserIDs)
 	if elsewhere, ok := errors.AsType[*access.AdministersElsewhere](err); ok {
-		inertia.Flash(r, "toast", elsewhere.Error())
+		inertia.Flash(r, "toast", elsewhere.Text(r))
 
 		return web.Back()
 	}
 	if err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "toast", fmt.Sprintf("%d adicionada(s) a %s", len(form.UserIDs), group.Name))
+	inertia.Flash(r, "toast", lang.T(r, "%d added to %s", len(form.UserIDs), group.Name))
 
 	return web.Back()
 }
@@ -67,12 +67,12 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if form.Notify && len(members) > 0 {
-		err := jobs.SendDirectMessages(r, actor, members, fmt.Sprintf("Você saiu do grupo %s.", group.Name), rand.Text())
+		err := jobs.SendDirectMessages(r, actor, members, lang.In(lang.General(r), "You left the group %s.", group.Name), rand.Text())
 		if err != nil {
 			return web.Fail(err)
 		}
 	}
-	inertia.Flash(r, "toast", fmt.Sprintf("%d removido(s) do grupo", len(members)))
+	inertia.Flash(r, "toast", lang.T(r, "%d removed from the group", len(members)))
 
 	return web.Back()
 }

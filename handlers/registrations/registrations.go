@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/lang"
 	"app/rules"
 	"app/security"
 	"app/services/identity"
@@ -25,7 +26,7 @@ type SignUp struct {
 
 func (f *SignUp) Rules() validation.Rules {
 	return validation.For(f,
-		rule.Field(&f.Name, rule.Required.Message("Informe nome e sobrenome."), rule.Max(255)),
+		rule.Field(&f.Name, rule.Required.Message("Enter your first and last name."), rule.Max(255)),
 		rules.Email(&f.Email),
 		rule.Field(&f.Invite, rule.Max(20)),
 		rules.NewPassword(&f.Password),
@@ -41,7 +42,7 @@ func Create(r *web.Request) *web.Response {
 	preview, err := workspaces.Find(r, code, nil)
 	if errors.Is(err, workspaces.ErrInvalidInvite) {
 		if settings.InviteOnly {
-			inertia.Flash(r, "error", identity.ErrSignUpClosed.Error())
+			inertia.Flash(r, "error", lang.T(r, identity.ErrSignUpClosed.Error()))
 
 			return web.RedirectRoute("login")
 		}
@@ -63,14 +64,14 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if len(strings.Fields(form.Name)) < 2 {
-		return web.Invalid("name", "Informe nome e sobrenome.")
+		return web.Invalid("name", "Enter your first and last name.")
 	}
 	allowed, err := workspaces.MaySignUp(r, form.Invite, form.Email)
 	if err != nil {
 		return web.Fail(err)
 	}
 	if !allowed {
-		return web.Invalid("email", "O cadastro é só para quem tem convite. Use o link e o e-mail em que você foi convidado.")
+		return web.Invalid("email", "Only people with an invite can sign up. Use the link and the e-mail you were invited with.")
 	}
 
 	user, err := identity.Register(r, strings.Join(strings.Fields(form.Name), " "), form.Email, form.Password)

@@ -3,6 +3,7 @@ import { router, usePage } from '@inertiajs/react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { isListPath } from '@/lib/slide';
 import { cn } from '@/lib/utils';
+import { t } from '@/lang';
 
 export function usePendingPath() {
     const { url } = usePage();
@@ -34,7 +35,7 @@ const WIDTHS = ['w-3/5', 'w-4/5', 'w-2/5', 'w-1/2', 'w-2/3'];
 export function RowsSkeleton({ rows = 5, className }: { rows?: number; className?: string }) {
     return (
         <div role="status" className={cn('space-y-4 p-3', className)}>
-            <span className="sr-only">Carregando…</span>
+            <span className="sr-only">{t.common.loading}</span>
             {Array.from({ length: rows }, (_, i) => (
                 <div key={i} className="flex gap-2.5">
                     <Skeleton className="size-8 shrink-0" />
@@ -76,7 +77,7 @@ function ListSkeleton() {
 function FormSkeleton() {
     return (
         <div role="status" className="space-y-6 p-4 md:max-w-2xl md:p-8">
-            <span className="sr-only">Carregando…</span>
+            <span className="sr-only">{t.common.loading}</span>
             <Skeleton className="h-6 w-44" />
             {WIDTHS.map((width) => (
                 <div key={width} className="space-y-2">
@@ -91,7 +92,7 @@ function FormSkeleton() {
 function TableSkeleton() {
     return (
         <div role="status" className="space-y-6 p-4 md:p-8">
-            <span className="sr-only">Carregando…</span>
+            <span className="sr-only">{t.common.loading}</span>
             <Skeleton className="h-6 w-44" />
             <Skeleton className="h-8 max-w-sm" />
             <div className="space-y-5">

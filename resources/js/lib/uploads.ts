@@ -1,6 +1,7 @@
+import { locale, t } from '@/lang';
 export const formatSize = (bytes: number) =>
     bytes >= 1024 * 1024
-        ? `${(bytes / 1024 / 1024).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} MB`
+        ? `${(bytes / 1024 / 1024).toLocaleString(locale, { maximumFractionDigits: 1 })} MB`
         : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 
 const xsrf = () => decodeURIComponent(document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/)?.[1] ?? '');
@@ -29,9 +30,7 @@ export async function upload(ws: string, convId: string, file: File, onProgress:
             message?: string;
         };
         const first = Object.values(body.errors ?? {})[0];
-        throw new Error(
-            (Array.isArray(first) ? first[0] : first) ?? body.message ?? 'Não foi possível enviar o arquivo.',
-        );
+        throw new Error((Array.isArray(first) ? first[0] : first) ?? body.message ?? t.files.refused);
     }
     const signed = (await res.json()) as Signed;
 
@@ -41,9 +40,8 @@ export async function upload(ws: string, convId: string, file: File, onProgress:
         const headers = Object.entries(signed.headers ?? {}).filter(([name]) => name.toLowerCase() !== 'host');
         for (const [name, values] of headers) xhr.setRequestHeader(name, values.join(', '));
         xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(Math.round((e.loaded / e.total) * 100));
-        xhr.onload = () =>
-            xhr.status < 300 ? resolve() : reject(new Error('O envio do arquivo falhou. Tente de novo.'));
-        xhr.onerror = () => reject(new Error('O envio do arquivo falhou. Tente de novo.'));
+        xhr.onload = () => (xhr.status < 300 ? resolve() : reject(new Error(t.files.failed)));
+        xhr.onerror = () => reject(new Error(t.files.failed));
         xhr.send(file);
     });
 

@@ -2,13 +2,13 @@ package groupmoves
 
 import (
 	"errors"
-	"fmt"
 
 	"go.laravel.com/inertia"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/lang"
 	"app/security"
 	"app/services/access"
 	"app/services/groups"
@@ -37,14 +37,14 @@ func Store(r *web.Request) *web.Response {
 	}
 	dest, err := groups.Move(r, security.CurrentActor(r), id, form.To, form.UserIDs)
 	if elsewhere, ok := errors.AsType[*access.AdministersElsewhere](err); ok {
-		inertia.Flash(r, "toast", elsewhere.Error())
+		inertia.Flash(r, "toast", elsewhere.Text(r))
 
 		return web.Back()
 	}
 	if err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "toast", fmt.Sprintf("%d movido(s) para %s", len(form.UserIDs), dest.Name))
+	inertia.Flash(r, "toast", lang.T(r, "%d moved to %s", len(form.UserIDs), dest.Name))
 
 	return web.Back()
 }

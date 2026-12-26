@@ -20,7 +20,7 @@ import (
 
 const logoHeight = 64
 
-var ErrBadLogo = errors.New("Não foi possível usar esta imagem. Envie um PNG ou JPG de até 4000 pixels de lado, no máximo 8 vezes mais largo que alto.")
+var ErrBadLogo = errors.New("We couldn't use this image. Send a PNG or JPG of up to 4000 pixels per side, at most 8 times wider than tall.")
 
 func SetLogo(ctx context.Context, user *models.User, file io.ReadSeeker) error {
 	if err := auth.AuthorizeFor(ctx, user, policies.ManageWorkspaces()); err != nil {

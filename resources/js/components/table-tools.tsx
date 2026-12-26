@@ -4,6 +4,7 @@ import { Download } from 'lucide-react';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { SearchInput } from '@/components/search-input';
+import { t } from '@/lang';
 
 export interface Page<T> {
     data: T[];
@@ -117,7 +118,7 @@ export function ExportButton({ path, filters }: { path: string; filters: Filters
             className={cn(buttonVariants({ variant: 'outline' }), 'md:ml-auto')}
         >
             <Download />
-            Exportar CSV
+            {t.platform.exportCsv}
         </a>
     );
 }
@@ -135,13 +136,15 @@ export function Pager({ page }: { page: Page<unknown> }) {
             </Button>
         );
     return (
-        <nav aria-label="Páginas" className="flex flex-wrap items-center justify-between gap-3">
+        <nav aria-label={t.platform.pages} className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-xs text-muted-foreground">
-                {page.from ? `${page.from} a ${page.to} de ${page.total}` : `Página vazia, de ${page.total} no total`}
+                {page.from
+                    ? t.platform.range(page.from, page.to ?? page.from, page.total)
+                    : t.platform.emptyPage(page.total)}
             </p>
             <div className="flex gap-2">
-                {step('Anterior', page.prev_page_url)}
-                {step('Próxima', page.next_page_url)}
+                {step(t.platform.previous, page.prev_page_url)}
+                {step(t.platform.next, page.next_page_url)}
             </div>
         </nav>
     );

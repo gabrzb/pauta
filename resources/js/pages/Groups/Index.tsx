@@ -15,6 +15,7 @@ import {
 import { copy } from '@/lib/clipboard';
 import { asUser, ROLE_LABELS, seenAgo, useWorkspace } from '@/lib/workspace';
 import { SearchInput } from '@/components/search-input';
+import { t } from '@/lang';
 
 interface Props {
     groups: Group[];
@@ -44,31 +45,28 @@ export default function Groups({ groups, ungrouped, people }: Props) {
         <div className="flex-1 space-y-5 overflow-y-auto p-4 md:p-6">
             <div className="flex flex-wrap items-start justify-between gap-3 md:flex-nowrap">
                 <div className="min-w-0">
-                    <h2 className="text-xl font-bold">Grupos</h2>
-                    <p className="text-muted-foreground">
-                        Agrupe pessoas por equipe, turno ou unidade. Um grupo entra nos canais dele automaticamente e
-                        pode ser mencionado com @.
-                    </p>
+                    <h2 className="text-xl font-bold">{t.common.groups}</h2>
+                    <p className="text-muted-foreground">{t.groups.indexSub}</p>
                 </div>
                 <Button render={<Link href={`/w/${ws}/admin/groups/new`} />}>
                     <Plus />
-                    Criar grupo
+                    {t.groups.create}
                 </Button>
             </div>
             <div className="flex flex-wrap gap-2">
                 <SearchInput
-                    label="Filtrar grupos"
+                    label={t.groups.filter}
                     className="w-full max-w-xs max-md:max-w-none"
                     value={q}
                     onChange={setQ}
                 />
                 <select
-                    aria-label="Perfil de acesso"
+                    aria-label={t.common.accessProfile}
                     value={profile}
                     onChange={(e) => setProfile(e.target.value)}
                     className="h-8 rounded-md border bg-card px-2 outline-none max-md:flex-1 focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                    <option value="">Perfil: todos</option>
+                    <option value="">{t.groups.allProfiles}</option>
                     {PROFILES.map((p) => (
                         <option key={p.value} value={p.value}>
                             {ROLE_LABELS[p.value]}
@@ -80,12 +78,12 @@ export default function Groups({ groups, ungrouped, people }: Props) {
                 <table className="stack-table w-full text-left md:min-w-[760px]">
                     <thead className="bg-muted text-xs text-muted-foreground">
                         <tr>
-                            <th className="px-4 py-2 font-semibold">Grupo</th>
-                            <th className="font-semibold">Perfil de acesso</th>
-                            <th className="font-semibold">Pessoas</th>
-                            <th className="font-semibold">Canais automáticos</th>
+                            <th className="px-4 py-2 font-semibold">{t.common.group}</th>
+                            <th className="font-semibold">{t.common.accessProfile}</th>
+                            <th className="font-semibold">{t.common.people}</th>
+                            <th className="font-semibold">{t.groups.autoChannels}</th>
                             <th>
-                                <span className="sr-only">Ações</span>
+                                <span className="sr-only">{t.common.actions}</span>
                             </th>
                         </tr>
                     </thead>
@@ -147,7 +145,7 @@ export default function Groups({ groups, ungrouped, people }: Props) {
                                                 <Button
                                                     variant="ghost"
                                                     size="icon-sm"
-                                                    aria-label={`Ações para ${g.name}`}
+                                                    aria-label={t.common.actionsFor(g.name)}
                                                 />
                                             }
                                         >
@@ -158,11 +156,13 @@ export default function Groups({ groups, ungrouped, people }: Props) {
                                                 onClick={() => router.visit(`/w/${ws}/admin/groups/${g.id}`)}
                                             >
                                                 <Pencil />
-                                                Abrir e editar
+                                                {t.groups.openAndEdit}
                                             </DropdownMenuItem>
-                                            <DropdownMenuItem onClick={() => copy(`@${g.handle}`, 'Menção copiada')}>
+                                            <DropdownMenuItem
+                                                onClick={() => copy(`@${g.handle}`, t.groups.handleCopied)}
+                                            >
                                                 <Copy />
-                                                Copiar @{g.handle}
+                                                {t.groups.copyHandle(g.handle)}
                                             </DropdownMenuItem>
                                         </DropdownMenuContent>
                                     </DropdownMenu>
@@ -172,19 +172,22 @@ export default function Groups({ groups, ungrouped, people }: Props) {
                     </tbody>
                 </table>
                 {!list.length && (
-                    <EmptyState icon={UsersRound} title="Nenhum grupo encontrado">
-                        {groups.length ? 'Ajuste o filtro ou crie um grupo novo.' : 'Crie o primeiro grupo.'}
+                    <EmptyState icon={UsersRound} title={t.groups.none}>
+                        {groups.length ? t.groups.noneFiltered : t.groups.createFirst}
                     </EmptyState>
                 )}
             </div>
             {groups.length > 0 && (
                 <p className="flex flex-wrap items-center gap-x-2 text-muted-foreground">
                     <Info className="size-4" />
-                    {new Set(groups.flatMap((g) => g.members)).size} pessoas em {groups.length}{' '}
-                    {groups.length === 1 ? 'grupo' : 'grupos'} · {loose.length} sem grupo
+                    {t.groups.summary(
+                        t.common.peopleCount(new Set(groups.flatMap((g) => g.members)).size),
+                        groups.length,
+                        loose.length,
+                    )}
                     {loose.length > 0 && (
                         <a href="#ungrouped" className="font-semibold text-primary hover:underline">
-                            Ver quem está sem grupo
+                            {t.groups.seeUngrouped}
                         </a>
                     )}
                 </p>
@@ -194,21 +197,19 @@ export default function Groups({ groups, ungrouped, people }: Props) {
                 <header className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
                     <div>
                         <h2 id="ungrouped" className="font-bold">
-                            Pessoas sem grupo · {loose.length}
+                            {t.groups.ungrouped(loose.length)}
                         </h2>
-                        <p className="text-xs text-muted-foreground">
-                            Sem grupo, a pessoa não entra automaticamente em nenhum canal de trabalho.
-                        </p>
+                        <p className="text-xs text-muted-foreground">{t.groups.ungroupedHelp}</p>
                     </div>
                     {groups.length > 0 && (
                         <div className="flex items-center gap-2">
                             <select
-                                aria-label="Grupo de destino"
+                                aria-label={t.groups.target}
                                 value={target}
                                 onChange={(e) => setTarget(e.target.value)}
                                 className="h-7 min-w-0 rounded-md border bg-background px-2"
                             >
-                                <option value="">Escolher grupo…</option>
+                                <option value="">{t.groups.pickGroup}</option>
                                 {groups.map((g) => (
                                     <option key={g.id} value={g.id}>
                                         {g.name}
@@ -217,7 +218,7 @@ export default function Groups({ groups, ungrouped, people }: Props) {
                             </select>
                             <Button size="sm" variant="outline" disabled={!picked.length || !target} onClick={add}>
                                 <UserPlus />
-                                Adicionar {picked.length || ''}
+                                {t.common.add} {picked.length || ''}
                             </Button>
                         </div>
                     )}
@@ -230,7 +231,7 @@ export default function Groups({ groups, ungrouped, people }: Props) {
                                 <li key={id}>
                                     <label className="flex cursor-pointer items-center gap-3 border-b px-4 py-2.5 last:border-0">
                                         <Checkbox
-                                            aria-label={`Selecionar ${p.name}`}
+                                            aria-label={t.common.select(p.name)}
                                             checked={picked.includes(id)}
                                             onCheckedChange={(v) =>
                                                 setPicked((x) => (v ? [...x, id] : x.filter((y) => y !== id)))
@@ -248,7 +249,7 @@ export default function Groups({ groups, ungrouped, people }: Props) {
                         })}
                     </ul>
                 ) : (
-                    <p className="p-4 text-muted-foreground">Todo mundo está em algum grupo.</p>
+                    <p className="p-4 text-muted-foreground">{t.groups.allGrouped}</p>
                 )}
             </section>
         </div>

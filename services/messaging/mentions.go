@@ -14,7 +14,7 @@ import (
 	"app/services/groups"
 )
 
-var channelMention = regexp.MustCompile(`(^|[^\p{L}\p{N}_])@canal\b`)
+var channelMention = regexp.MustCompile(`(^|[^\p{L}\p{N}_])@(?:canal|channel)\b`)
 
 type person struct {
 	ID   int64

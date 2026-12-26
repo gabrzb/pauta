@@ -6,6 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-26
+
+### Added
+
+- Pauta in Portuguese, English and Spanish: the pages, the messages, the e-mails, the exports and the apps. The superadmin picks the platform's language in **Geral**, and each person can pick another one in **Preferências**, only for themselves. Until somebody changes it, everything stays in Portuguese.
+- `@channel` works like `@canal`.
+
 ### Changed
 
 - Access codes now have 8 characters after `AT-`. Updating the server cancels the codes nobody used yet: send those people a new one in **Funcionários**.
@@ -40,4 +47,5 @@ The first version to install on your own server.
 - Login with e-mail, Google or an access code, and a second step by e-mail, authenticator app or generated key.
 - `./pauta` installs, updates, backs up and restores a server.
 
+[0.3.0]: https://github.com/gabrzb/pauta/releases/tag/v0.3.0
 [0.2.0]: https://github.com/gabrzb/pauta/releases/tag/v0.2.0

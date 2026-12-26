@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/lang"
 	"app/models"
 	"app/security"
 	"app/services/access"
@@ -23,9 +24,9 @@ import (
 // account has on.
 var (
 	wrongCode = map[identity.Method]string{
-		identity.ByEmail:         "Código incorreto ou expirado. Confira o último e-mail.",
-		identity.ByAuthenticator: "Código incorreto ou expirado. Confira o código atual no aplicativo.",
-		identity.ByKey:           "Chave incorreta. Confira e tente de novo.",
+		identity.ByEmail:         "Wrong or expired code. Check the last e-mail.",
+		identity.ByAuthenticator: "Wrong or expired code. Check the current code in the app.",
+		identity.ByKey:           "Wrong key. Check it and try again.",
 	}
 	sixDigits = regexp.MustCompile(`^[0-9]{6}$`)
 )
@@ -81,7 +82,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Invalid("code", wrongCode[method])
 	}
 	if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
-		return web.Fail(tooMany.On("code", "Muitas tentativas. Tente de novo em :seconds s."))
+		return web.Fail(tooMany.On("code", lang.T(r, "Too many tries. Try again in :seconds s.")))
 	}
 	if err != nil {
 		return web.Fail(err)

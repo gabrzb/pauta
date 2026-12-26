@@ -37,6 +37,7 @@ import {
 import { asUser, ROLE_LABELS, seenAgo, useWorkspace } from '@/lib/workspace';
 import { cn } from '@/lib/utils';
 import { SearchInput } from '@/components/search-input';
+import { locale, t } from '@/lang';
 
 interface Props {
     group: Group;
@@ -83,23 +84,23 @@ export default function GroupDetail({ group: g, groups, people }: Props) {
                     <p className="text-muted-foreground">
                         @{g.handle}
                         {g.unit && ` · ${g.unit}`}
-                        {owner && ` · Responsável: ${owner.name}`} · criado em{' '}
-                        {new Date(g.createdAt).toLocaleDateString('pt-BR')}
+                        {owner && ` · ${t.groups.ownerIs(owner.name)}`} ·{' '}
+                        {t.groups.createdOn(new Date(g.createdAt).toLocaleDateString(locale))}
                     </p>
                 </div>
                 <Button onClick={() => (setAdding([]), setOpen('add'))} disabled={!outside.length}>
                     <UserPlus />
-                    Adicionar pessoas
+                    {t.groups.addPeople}
                 </Button>
             </div>
             {g.description && <p className="max-w-2xl">{g.description}</p>}
 
-            <div role="tablist" aria-label="Seções do grupo" className="flex gap-5 border-b">
+            <div role="tablist" aria-label={t.groups.sections} className="flex gap-5 border-b">
                 {(
                     [
-                        ['people', `Pessoas · ${g.members.length}`],
-                        ['channels', `Canais · ${g.channels.length}`],
-                        ['profile', 'Perfil de acesso'],
+                        ['people', t.groups.peopleTab(g.members.length)],
+                        ['channels', t.groups.channelsTab(g.channels.length)],
+                        ['profile', t.common.accessProfile],
                     ] as const
                 ).map(([k, l]) => (
                     <button
@@ -125,7 +126,7 @@ export default function GroupDetail({ group: g, groups, people }: Props) {
                         <div
                             className="flex flex-wrap items-center gap-2 rounded-lg bg-foreground px-3 py-2 text-background"
                             role="toolbar"
-                            aria-label="Ações em lote"
+                            aria-label={t.groups.bulk}
                         >
                             <strong className="flex-1">
                                 {picked.length} {picked.length === 1 ? 'selecionado' : 'selecionados'}
@@ -134,11 +135,11 @@ export default function GroupDetail({ group: g, groups, people }: Props) {
                                 <DropdownMenu>
                                     <DropdownMenuTrigger render={<button className={toolbarButton} />}>
                                         <ArrowRightLeft className="size-3.5" />
-                                        Mover para outro grupo
+                                        {t.groups.move}
                                     </DropdownMenuTrigger>
                                     <DropdownMenuContent>
                                         <DropdownMenuGroup>
-                                            <DropdownMenuLabel>Mover {picked.length} para…</DropdownMenuLabel>
+                                            <DropdownMenuLabel>{t.groups.moveTo(picked.length)}</DropdownMenuLabel>
                                             {groups
                                                 .filter((x) => x.id !== g.id)
                                                 .map((x) => (
@@ -164,19 +165,19 @@ export default function GroupDetail({ group: g, groups, people }: Props) {
                                 className={toolbarButton}
                             >
                                 <Send className="size-3.5" />
-                                Enviar mensagem
+                                {t.groups.sendMessage}
                             </button>
                             <button
                                 onClick={() => setOpen('remove')}
                                 className="flex h-7 max-md:h-10 items-center gap-1.5 rounded-md border border-[#FDA4AF] px-2.5 text-xs font-semibold text-[#FDA4AF] hover:bg-[#FDA4AF]/10 dark:border-destructive dark:text-destructive"
                             >
                                 <UserMinus className="size-3.5" />
-                                Remover do grupo
+                                {t.groups.removeFromGroup}
                             </button>
                         </div>
                     ) : (
                         <SearchInput
-                            label="Buscar no grupo"
+                            label={t.groups.searchIn}
                             className="max-w-xs max-md:max-w-none"
                             value={q}
                             onChange={setQ}
@@ -188,7 +189,7 @@ export default function GroupDetail({ group: g, groups, people }: Props) {
                                 <tr>
                                     <th className="w-10 px-4 py-2">
                                         <Checkbox
-                                            aria-label="Selecionar todos"
+                                            aria-label={t.common.selectAll}
                                             checked={allOn}
                                             indeterminate={!allOn && picked.length > 0}
                                             onCheckedChange={(v) =>
@@ -196,9 +197,9 @@ export default function GroupDetail({ group: g, groups, people }: Props) {
                                             }
                                         />
                                     </th>
-                                    <th className="font-semibold">Nome</th>
-                                    <th className="font-semibold">Função</th>
-                                    <th className="font-semibold">Último acesso</th>
+                                    <th className="font-semibold">{t.common.name}</th>
+                                    <th className="font-semibold">{t.common.role}</th>
+                                    <th className="font-semibold">{t.common.lastAccess}</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -211,7 +212,7 @@ export default function GroupDetail({ group: g, groups, people }: Props) {
                                         >
                                             <td className="px-4 py-2.5">
                                                 <Checkbox
-                                                    aria-label={`Selecionar ${p.name}`}
+                                                    aria-label={t.common.select(p.name)}
                                                     checked={picked.includes(id)}
                                                     onCheckedChange={(v) =>
                                                         setPicked((x) => (v ? [...x, id] : x.filter((y) => y !== id)))
@@ -226,7 +227,7 @@ export default function GroupDetail({ group: g, groups, people }: Props) {
                                             </td>
                                             <td className="text-muted-foreground">{ROLE_LABELS[p.role]}</td>
                                             <td
-                                                data-label="Último acesso"
+                                                data-label={t.common.lastAccess}
                                                 className={
                                                     p.last_seen_at ? 'text-muted-foreground' : 'text-destructive'
                                                 }
@@ -239,8 +240,8 @@ export default function GroupDetail({ group: g, groups, people }: Props) {
                             </tbody>
                         </table>
                         {!shown.length && (
-                            <EmptyState icon={Users} title="Ninguém aqui">
-                                {q ? `Ninguém com “${q}” neste grupo.` : 'Adicione pessoas ao grupo.'}
+                            <EmptyState icon={Users} title={t.groups.empty}>
+                                {q ? t.groups.nobodyWith(q) : t.groups.emptyHelp}
                             </EmptyState>
                         )}
                     </div>
@@ -260,7 +261,7 @@ export default function GroupDetail({ group: g, groups, people }: Props) {
                                     <span className="flex-1">
                                         <span className="block font-semibold">{c.name}</span>
                                         <span className="text-xs text-muted-foreground">
-                                            {c.members} {c.members === 1 ? 'membro' : 'membros'}
+                                            {t.common.memberCount(c.members)}
                                             {c.topic && ` · ${c.topic}`}
                                         </span>
                                     </span>
@@ -269,38 +270,32 @@ export default function GroupDetail({ group: g, groups, people }: Props) {
                         ))}
                     </ul>
                 ) : (
-                    <EmptyState icon={Hash} title="Nenhum canal automático">
-                        As pessoas deste grupo não entram em nenhum canal ao chegar.
+                    <EmptyState icon={Hash} title={t.groups.noChannels}>
+                        {t.groups.noChannelsHelp}
                     </EmptyState>
                 ))}
 
             {tab === 'profile' && (
                 <div className="max-w-xl space-y-3 rounded-lg border bg-card p-4">
                     <p>
-                        Perfil de todas as pessoas deste grupo: <ProfileBadge profile={g.profile} />
+                        {t.groups.profileOfAll} <ProfileBadge profile={g.profile} />
                     </p>
-                    <p className="text-muted-foreground">
-                        Para mudar o que esse perfil permite, edite em Perfis de acesso. A mudança vale para todos os
-                        grupos com o mesmo perfil.
-                    </p>
+                    <p className="text-muted-foreground">{t.groups.profileChange}</p>
                     <Button variant="outline" render={<Link href={`/w/${ws}/admin/roles`} />}>
                         <ShieldCheck />
-                        Abrir Perfis de acesso
+                        {t.groups.openProfiles}
                     </Button>
                 </div>
             )}
 
             <div className="flex flex-wrap items-center gap-3 rounded-lg border px-4 py-3.5">
                 <div className="flex-1 max-md:basis-60">
-                    <p className="font-bold">Excluir grupo</p>
-                    <p className="text-xs text-muted-foreground">
-                        As pessoas do grupo continuam no workspace e nos canais, mas perdem o perfil do grupo e voltam
-                        para “sem grupo”.
-                    </p>
+                    <p className="font-bold">{t.groups.delete}</p>
+                    <p className="text-xs text-muted-foreground">{t.groups.deleteHelp}</p>
                 </div>
                 <Button variant="destructive" onClick={() => setOpen('delete')}>
                     <Trash2 />
-                    Excluir grupo
+                    {t.groups.delete}
                 </Button>
             </div>
 
@@ -309,29 +304,31 @@ export default function GroupDetail({ group: g, groups, people }: Props) {
                     <AlertDialogHeader>
                         <AlertDialogTitle>
                             {open === 'delete'
-                                ? `Excluir ${g.name}?`
-                                : `Remover ${picked.length} ${picked.length === 1 ? 'pessoa' : 'pessoas'} de ${g.name}?`}
+                                ? t.groups.deleteAsk(g.name)
+                                : t.groups.removeAsk(t.common.peopleCount(picked.length), g.name)}
                         </AlertDialogTitle>
                         <AlertDialogDescription>
                             {open === 'delete'
-                                ? `@${g.handle} deixa de funcionar. As pessoas do grupo continuam no workspace, sem grupo.`
-                                : `${names.join(', ')} ${picked.length === 1 ? 'sai' : 'saem'} dos canais do grupo${
-                                      g.channels.length ? ` (${g.channels.map((c) => `#${c.name}`).join(', ')})` : ''
-                                  }, a não ser que outro grupo as mantenha lá. Continuam no workspace.`}
+                                ? t.groups.deleteDesc(g.handle)
+                                : t.groups.removeDesc(
+                                      names.join(', '),
+                                      picked.length,
+                                      g.channels.map((c) => `#${c.name}`).join(', '),
+                                  )}
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     {open === 'remove' && (
                         <label className="flex items-center gap-2 text-sm">
                             <Checkbox checked={notify} onCheckedChange={(v) => setNotify(!!v)} />
-                            Avisar por mensagem direta
+                            {t.groups.tellByDm}
                         </label>
                     )}
                     <AlertDialogFooter>
-                        <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                        <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
                         {open === 'delete' ? (
                             <AlertDialogAction variant="destructive" onClick={() => router.delete(path)}>
                                 <Trash2 />
-                                Excluir grupo
+                                {t.groups.delete}
                             </AlertDialogAction>
                         ) : (
                             <AlertDialogAction
@@ -345,7 +342,7 @@ export default function GroupDetail({ group: g, groups, people }: Props) {
                                 }
                             >
                                 <UserMinus />
-                                Remover {picked.length}
+                                {t.common.remove} {picked.length}
                             </AlertDialogAction>
                         )}
                     </AlertDialogFooter>
@@ -355,20 +352,16 @@ export default function GroupDetail({ group: g, groups, people }: Props) {
             <Dialog open={open === 'message'} onOpenChange={(o) => !o && setOpen(null)}>
                 <DialogContent className="sm:max-w-md">
                     <DialogHeader>
-                        <DialogTitle>
-                            Mensagem para {picked.length} {picked.length === 1 ? 'pessoa' : 'pessoas'}
-                        </DialogTitle>
-                        <DialogDescription>
-                            Cada pessoa recebe a mensagem na sua conversa direta com você.
-                        </DialogDescription>
+                        <DialogTitle>{t.groups.messageFor(t.common.peopleCount(picked.length))}</DialogTitle>
+                        <DialogDescription>{t.groups.messageHelp}</DialogDescription>
                     </DialogHeader>
                     <div className="space-y-1.5">
-                        <Label htmlFor="bulk-body">Mensagem</Label>
+                        <Label htmlFor="bulk-body">{t.common.message}</Label>
                         <Textarea id="bulk-body" value={body} onChange={(e) => setBody(e.target.value)} />
                     </div>
                     <DialogFooter>
                         <Button variant="outline" onClick={() => setOpen(null)}>
-                            Cancelar
+                            {t.common.cancel}
                         </Button>
                         <Button
                             disabled={!body.trim()}
@@ -381,7 +374,7 @@ export default function GroupDetail({ group: g, groups, people }: Props) {
                             }
                         >
                             <Send />
-                            Enviar
+                            {t.common.send}
                         </Button>
                     </DialogFooter>
                 </DialogContent>
@@ -390,8 +383,8 @@ export default function GroupDetail({ group: g, groups, people }: Props) {
             <Dialog open={open === 'add'} onOpenChange={(o) => !o && setOpen(null)}>
                 <DialogContent className="sm:max-w-md">
                     <DialogHeader>
-                        <DialogTitle>Adicionar a {g.name}</DialogTitle>
-                        <DialogDescription>Quem entrar vai também para os canais do grupo.</DialogDescription>
+                        <DialogTitle>{t.groups.addTo(g.name)}</DialogTitle>
+                        <DialogDescription>{t.groups.addToHelp}</DialogDescription>
                     </DialogHeader>
                     <ul className="max-h-72 overflow-y-auto rounded-md border">
                         {outside.map((p) => {
@@ -414,7 +407,7 @@ export default function GroupDetail({ group: g, groups, people }: Props) {
                     </ul>
                     <DialogFooter>
                         <Button variant="outline" onClick={() => setOpen(null)}>
-                            Cancelar
+                            {t.common.cancel}
                         </Button>
                         <Button
                             disabled={!adding.length}
@@ -427,7 +420,7 @@ export default function GroupDetail({ group: g, groups, people }: Props) {
                             }
                         >
                             <UserPlus />
-                            Adicionar {adding.length || ''}
+                            {t.common.add} {adding.length || ''}
                         </Button>
                     </DialogFooter>
                 </DialogContent>

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Link } from '@inertiajs/react';
 import { ArrowLeft, type LucideIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { t } from '@/lang';
 
 export function EmptyState({
     icon: Icon,
@@ -42,7 +43,7 @@ export function PageHeader({
                     variant="ghost"
                     size="icon-sm"
                     className="-mr-1 -ml-2 md:hidden"
-                    aria-label="Voltar"
+                    aria-label={t.common.back}
                     render={<Link href={back} />}
                 >
                     <ArrowLeft />

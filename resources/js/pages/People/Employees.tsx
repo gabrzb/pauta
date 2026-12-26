@@ -45,6 +45,7 @@ import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetT
 import { asUser, seenAgo, useWorkspace } from '@/lib/workspace';
 import { cn } from '@/lib/utils';
 import { SearchInput } from '@/components/search-input';
+import { locale, t } from '@/lang';
 
 type Access = 'active' | 'waiting' | 'expired' | 'blocked';
 
@@ -75,18 +76,18 @@ interface Line {
 }
 
 const ACCESS = {
-    active: { label: 'Ativo', icon: Check, cls: 'text-muted-foreground' },
-    waiting: { label: 'Aguardando primeiro acesso', icon: Clock4, cls: 'text-muted-foreground' },
-    expired: { label: 'Código expirado', icon: ClockAlert, cls: 'text-destructive' },
-    blocked: { label: 'Bloqueado', icon: Ban, cls: 'text-destructive' },
+    active: { label: t.people.states.active, icon: Check, cls: 'text-muted-foreground' },
+    waiting: { label: t.people.states.waiting, icon: Clock4, cls: 'text-muted-foreground' },
+    expired: { label: t.people.states.expired, icon: ClockAlert, cls: 'text-destructive' },
+    blocked: { label: t.people.states.blocked, icon: Ban, cls: 'text-destructive' },
 } as const;
 
 const blank = (): Line => ({ name: '', employee_number: '', email: '' });
 
 function note(e: Employee) {
     if (e.access_state === 'blocked' && e.blocked_at)
-        return `Suspenso em ${new Date(e.blocked_at).toLocaleDateString('pt-BR')}`;
-    if (e.access_state === 'waiting' && e.code_sent_at) return `Código enviado ${seenAgo(e.code_sent_at)}`;
+        return t.people.suspendedOn(new Date(e.blocked_at).toLocaleDateString(locale));
+    if (e.access_state === 'waiting' && e.code_sent_at) return t.people.codeSent(seenAgo(e.code_sent_at));
     return ACCESS[e.access_state].label;
 }
 
@@ -151,11 +152,8 @@ function AddEmployees({
         <Sheet open={open} onOpenChange={(v) => (onOpenChange(v), !v && reset())}>
             <SheetContent className="gap-0 p-0 data-[side=right]:w-full data-[side=right]:sm:max-w-md">
                 <SheetHeader className="border-b p-5">
-                    <SheetTitle>Adicionar funcionários</SheetTitle>
-                    <SheetDescription>
-                        Entram com perfil Só mensagens. Cada pessoa recebe um código no próprio e-mail e cria a senha no
-                        primeiro acesso.
-                    </SheetDescription>
+                    <SheetTitle>{t.people.addEmployees}</SheetTitle>
+                    <SheetDescription>{t.people.addEmployeesDesc}</SheetDescription>
                 </SheetHeader>
                 <div className="flex-1 space-y-4 overflow-y-auto p-5">
                     <div role="tablist" className="grid grid-cols-2 rounded-lg bg-muted p-0.5">
@@ -170,7 +168,7 @@ function AddEmployees({
                                     mode === m ? 'border bg-card font-semibold' : 'text-muted-foreground',
                                 )}
                             >
-                                {m === 'single' ? 'Um por um' : 'Planilha'}
+                                {m === 'single' ? t.people.oneByOne : t.people.sheet}
                             </button>
                         ))}
                     </div>
@@ -178,14 +176,14 @@ function AddEmployees({
                         <>
                             {rows.map((r, i) => (
                                 <fieldset key={i} className="space-y-2.5 rounded-lg border bg-card p-3">
-                                    <legend className="sr-only">Pessoa {i + 1}</legend>
+                                    <legend className="sr-only">{t.people.person(i + 1)}</legend>
                                     <div className="flex items-center justify-between text-xs font-bold text-muted-foreground">
-                                        Pessoa {i + 1}
+                                        {t.people.person(i + 1)}
                                         {rows.length > 1 && (
                                             <Button
                                                 variant="ghost"
                                                 size="icon-xs"
-                                                aria-label={`Remover pessoa ${i + 1}`}
+                                                aria-label={t.people.removePerson(i + 1)}
                                                 onClick={() => setRows(rows.filter((_, k) => k !== i))}
                                             >
                                                 <Trash2 />
@@ -195,7 +193,7 @@ function AddEmployees({
                                     <div className="grid grid-cols-[1fr_110px] gap-2.5">
                                         <div className="space-y-1">
                                             <Label htmlFor={`n${i}`} className="text-xs">
-                                                Nome completo
+                                                {t.common.fullName}
                                             </Label>
                                             <Input
                                                 id={`n${i}`}
@@ -205,7 +203,7 @@ function AddEmployees({
                                         </div>
                                         <div className="space-y-1">
                                             <Label htmlFor={`m${i}`} className="text-xs">
-                                                Matrícula
+                                                {t.people.number}
                                             </Label>
                                             <Input
                                                 id={`m${i}`}
@@ -220,19 +218,16 @@ function AddEmployees({
                                     </div>
                                     <div className="space-y-1">
                                         <Label htmlFor={`e${i}`} className="text-xs">
-                                            E-mail da pessoa
+                                            {t.people.personEmail}
                                         </Label>
                                         <Input
                                             id={`e${i}`}
                                             type="email"
-                                            placeholder="nome@email.com"
+                                            placeholder={t.people.personEmailExample}
                                             value={r.email}
                                             onChange={(e) => setRow(i, { email: e.target.value })}
                                         />
-                                        <p className="text-[11px] text-muted-foreground">
-                                            O código chega aqui. Depois a pessoa entra com este e-mail e a senha que
-                                            criar.
-                                        </p>
+                                        <p className="text-[11px] text-muted-foreground">{t.people.personEmailHelp}</p>
                                     </div>
                                 </fieldset>
                             ))}
@@ -241,12 +236,12 @@ function AddEmployees({
                                 className="flex items-center gap-1.5 font-semibold text-primary hover:underline"
                             >
                                 <Plus className="size-3.5" />
-                                Adicionar outra pessoa
+                                {t.people.addAnother}
                             </button>
                         </>
                     ) : (
                         <div className="space-y-1.5">
-                            <Label htmlFor="paste">Cole da planilha: nome; matrícula; e-mail</Label>
+                            <Label htmlFor="paste">{t.people.pasteSheet}</Label>
                             <Textarea
                                 id="paste"
                                 rows={7}
@@ -257,31 +252,30 @@ function AddEmployees({
                                 value={paste}
                                 onChange={(e) => setPaste(e.target.value)}
                             />
-                            <p className="text-xs text-muted-foreground">{parsed.length} linhas reconhecidas.</p>
+                            <p className="text-xs text-muted-foreground">{t.people.recognized(parsed.length)}</p>
                         </div>
                     )}
                     <div className="space-y-1.5">
-                        <Label htmlFor="group">Grupo</Label>
+                        <Label htmlFor="group">{t.common.group}</Label>
                         <select
                             id="group"
                             value={group}
                             onChange={(e) => setGroup(e.target.value)}
                             className="h-8 w-full rounded-md border bg-background px-2"
                         >
-                            <option value="">Sem grupo</option>
+                            <option value="">{t.people.noGroup}</option>
                             {fieldTeams.map((g) => (
                                 <option key={g.id} value={g.id}>
                                     {g.name}
                                 </option>
                             ))}
                         </select>
-                        <p className="text-xs text-muted-foreground">Define os canais em que a pessoa vai conversar.</p>
+                        <p className="text-xs text-muted-foreground">{t.people.groupHelp}</p>
                     </div>
                     {bad.length > 0 && list.length > 0 && (
                         <p role="alert" className="flex gap-1.5 text-xs text-destructive">
                             <CircleAlert className="mt-px size-3.5 shrink-0" />
-                            Confira {bad.map((b) => b.name || 'linha sem nome').join(', ')}: precisa de nome e
-                            sobrenome, matrícula de 4 a 6 dígitos e e-mail.
+                            {t.people.check(bad.map((b) => b.name || t.people.namelessLine).join(', '))}
                         </p>
                     )}
                     {errors.lines && (
@@ -291,11 +285,11 @@ function AddEmployees({
                     )}
                     {lineErrors && lineErrors.length > 0 && (
                         <div role="alert" className="space-y-1 rounded-md border border-destructive/40 p-3 text-xs">
-                            <p className="font-semibold text-destructive">Estas linhas não foram adicionadas:</p>
+                            <p className="font-semibold text-destructive">{t.people.notAdded}</p>
                             <ul className="space-y-0.5">
                                 {lineErrors.map((e) => (
                                     <li key={e.line}>
-                                        Linha {e.line} ({e.name || 'sem nome'}): {e.message}
+                                        {t.people.line(e.line, e.name || t.people.nameless, e.message)}
                                     </li>
                                 ))}
                             </ul>
@@ -304,11 +298,11 @@ function AddEmployees({
                 </div>
                 <SheetFooter className="flex-row justify-end gap-2 border-t p-4">
                     <Button variant="outline" onClick={() => onOpenChange(false)}>
-                        Cancelar
+                        {t.common.cancel}
                     </Button>
                     <Button disabled={!list.length || bad.length > 0 || busy} onClick={submit}>
                         <KeyRound />
-                        Enviar {list.length || ''} {list.length === 1 ? 'código' : 'códigos'} por e-mail
+                        {t.people.sendCodes(list.length)}
                     </Button>
                 </SheetFooter>
             </SheetContent>
@@ -340,29 +334,26 @@ export default function Employees({ employees, groups }: { employees: Employee[]
         <div className="flex-1 space-y-5 overflow-y-auto p-4 md:p-6">
             <div className="flex flex-wrap items-end justify-between gap-3">
                 <div>
-                    <h2 className="text-xl font-bold">Funcionários</h2>
-                    <p className="text-muted-foreground">
-                        Pessoas com perfil Só mensagens. Entram com código de acesso, sem precisar de e-mail
-                        corporativo.
-                    </p>
+                    <h2 className="text-xl font-bold">{t.common.employees}</h2>
+                    <p className="text-muted-foreground">{t.people.employeesSub}</p>
                 </div>
                 <div className="flex flex-wrap gap-2">
                     <Button variant="outline" onClick={() => add(true)}>
                         <Upload />
-                        Importar planilha
+                        {t.people.importSheet}
                     </Button>
                     <Button onClick={() => add(false)}>
                         <UserPlus />
-                        Adicionar funcionários
+                        {t.people.addEmployees}
                     </Button>
                 </div>
             </div>
             <div className="grid grid-cols-3 gap-2 sm:gap-3">
                 {(
                     [
-                        ['active', 'Ativos', 'já entraram com o código'],
-                        ['waiting', 'Aguardando primeiro acesso', 'código enviado, ainda não entraram'],
-                        ['blocked', 'Bloqueados', 'acesso suspenso pelo administrador'],
+                        ['active', t.people.stats.active, t.people.stats.activeHelp],
+                        ['waiting', t.people.states.waiting, t.people.stats.waitingHelp],
+                        ['blocked', t.people.stats.blocked, t.people.stats.blockedHelp],
                     ] as const
                 ).map(([k, l, d]) => (
                     <button
@@ -382,18 +373,18 @@ export default function Employees({ employees, groups }: { employees: Employee[]
             </div>
             <div className="flex flex-wrap gap-2">
                 <SearchInput
-                    label="Nome ou matrícula"
+                    label={t.people.nameOrNumber}
                     className="w-full max-w-xs max-md:max-w-none"
                     value={q}
                     onChange={setQ}
                 />
                 <select
-                    aria-label="Grupo"
+                    aria-label={t.common.group}
                     value={group}
                     onChange={(e) => setGroup(e.target.value)}
                     className="h-8 rounded-md border bg-card px-2 max-md:min-w-0 max-md:flex-1"
                 >
-                    <option value="all">Grupo: todos</option>
+                    <option value="all">{t.people.allGroups}</option>
                     {groups.map((g) => (
                         <option key={g.id} value={g.id}>
                             {g.name}
@@ -401,12 +392,12 @@ export default function Employees({ employees, groups }: { employees: Employee[]
                     ))}
                 </select>
                 <select
-                    aria-label="Status"
+                    aria-label={t.common.status}
                     value={status}
                     onChange={(e) => setStatus(e.target.value as typeof status)}
                     className="h-8 rounded-md border bg-card px-2 max-md:min-w-0 max-md:flex-1"
                 >
-                    <option value="all">Status: todos</option>
+                    <option value="all">{t.people.allStatuses}</option>
                     {Object.entries(ACCESS).map(([k, v]) => (
                         <option key={k} value={k}>
                             {v.label}
@@ -418,11 +409,11 @@ export default function Employees({ employees, groups }: { employees: Employee[]
                 <table className="stack-table w-full text-left md:min-w-[720px]">
                     <thead className="bg-muted text-xs text-muted-foreground">
                         <tr>
-                            <th className="px-4 py-2 font-semibold">Nome</th>
-                            <th className="font-semibold">Grupo</th>
-                            <th className="font-semibold">Acesso</th>
+                            <th className="px-4 py-2 font-semibold">{t.common.name}</th>
+                            <th className="font-semibold">{t.common.group}</th>
+                            <th className="font-semibold">{t.people.access}</th>
                             <th>
-                                <span className="sr-only">Ações</span>
+                                <span className="sr-only">{t.common.actions}</span>
                             </th>
                         </tr>
                     </thead>
@@ -437,13 +428,13 @@ export default function Employees({ employees, groups }: { employees: Employee[]
                                             <span>
                                                 <span className="block font-semibold">{u.name}</span>
                                                 <span className="text-[11px] text-muted-foreground">
-                                                    Matrícula {u.employee_number}
+                                                    {t.people.number} {u.employee_number}
                                                 </span>
                                             </span>
                                         </span>
                                     </td>
                                     <td className={u.group_name ? '' : 'text-destructive'}>
-                                        {u.group_name ?? 'Sem grupo'}
+                                        {u.group_name ?? t.people.noGroup}
                                     </td>
                                     <td>
                                         <span className={cn('flex items-center gap-1.5 text-xs', a.cls)}>
@@ -456,7 +447,7 @@ export default function Employees({ employees, groups }: { employees: Employee[]
                                             {(u.access_state === 'waiting' || u.access_state === 'expired') && (
                                                 <Button size="xs" variant="outline" onClick={() => newCode(u)}>
                                                     <RefreshCw />
-                                                    Reenviar código
+                                                    {t.people.resend}
                                                 </Button>
                                             )}
                                             {u.access_state === 'blocked' && (
@@ -467,7 +458,7 @@ export default function Employees({ employees, groups }: { employees: Employee[]
                                                         router.delete(`${path(u)}/block`, { preserveScroll: true })
                                                     }
                                                 >
-                                                    Desbloquear
+                                                    {t.people.unblock}
                                                 </Button>
                                             )}
                                             <DropdownMenu>
@@ -476,7 +467,7 @@ export default function Employees({ employees, groups }: { employees: Employee[]
                                                         <Button
                                                             variant="ghost"
                                                             size="icon-sm"
-                                                            aria-label={`Ações para ${u.name}`}
+                                                            aria-label={t.common.actionsFor(u.name)}
                                                         />
                                                     }
                                                 >
@@ -493,7 +484,7 @@ export default function Employees({ employees, groups }: { employees: Employee[]
                                                         }
                                                     >
                                                         <UserIcon />
-                                                        Promover a Membro
+                                                        {t.people.promote}
                                                     </DropdownMenuItem>
                                                     {u.access_state !== 'blocked' && (
                                                         <>
@@ -503,7 +494,7 @@ export default function Employees({ employees, groups }: { employees: Employee[]
                                                                 onClick={() => setBlocking(u)}
                                                             >
                                                                 <Ban />
-                                                                Bloquear acesso
+                                                                {t.people.blockAccess}
                                                             </DropdownMenuItem>
                                                         </>
                                                     )}
@@ -517,13 +508,8 @@ export default function Employees({ employees, groups }: { employees: Employee[]
                     </tbody>
                 </table>
                 {!list.length && (
-                    <EmptyState
-                        icon={HardHat}
-                        title={employees.length ? 'Ninguém com esses filtros' : 'Nenhum funcionário'}
-                    >
-                        {employees.length
-                            ? 'Limpe a busca ou escolha outro status.'
-                            : 'Adicione as pessoas de campo, uma por uma ou colando da planilha.'}
+                    <EmptyState icon={HardHat} title={employees.length ? t.people.noneFiltered : t.people.noEmployees}>
+                        {employees.length ? t.people.noneFilteredHelp : t.people.noEmployeesHelp}
                     </EmptyState>
                 )}
             </div>
@@ -532,14 +518,11 @@ export default function Employees({ employees, groups }: { employees: Employee[]
             <AlertDialog open={!!blocking} onOpenChange={(o) => !o && setBlocking(null)}>
                 <AlertDialogContent>
                     <AlertDialogHeader>
-                        <AlertDialogTitle>Bloquear o acesso de {blocking?.name}?</AlertDialogTitle>
-                        <AlertDialogDescription>
-                            A pessoa sai na hora de todos os aparelhos e não consegue entrar de novo até ser
-                            desbloqueada. As mensagens enviadas continuam nos canais.
-                        </AlertDialogDescription>
+                        <AlertDialogTitle>{t.people.blockAsk(blocking?.name ?? '')}</AlertDialogTitle>
+                        <AlertDialogDescription>{t.people.blockDesc}</AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
-                        <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                        <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
                         <AlertDialogAction
                             variant="destructive"
                             onClick={() => (
@@ -548,7 +531,7 @@ export default function Employees({ employees, groups }: { employees: Employee[]
                             )}
                         >
                             <Ban />
-                            Bloquear
+                            {t.people.block}
                         </AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>

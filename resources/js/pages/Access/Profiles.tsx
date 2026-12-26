@@ -8,6 +8,7 @@ import { usePlatform } from '@/lib/platform';
 import { ROLE_LABELS, useWorkspace } from '@/lib/workspace';
 import { cn } from '@/lib/utils';
 import type { PermKey, Role } from '@/types';
+import { t } from '@/lang';
 
 type Editable = 'messages_only' | 'member' | 'guest';
 type Profile = Record<PermKey, boolean>;
@@ -21,47 +22,46 @@ interface Props {
 const ORDER: Role[] = ['messages_only', 'member', 'guest', 'admin', 'owner'];
 const ICON = { messages_only: MessageSquareLock, member: User, guest: User, admin: ShieldCheck, owner: Crown };
 const DESC: Record<Role, string> = {
-    messages_only:
-        'Para equipes de campo e operação: conversam nos canais do próprio grupo e com quem precisarem por DM, sem mexer na estrutura.',
-    member: 'Para o time do escritório: participa de qualquer canal público e organiza o próprio trabalho.',
-    guest: 'Para parceiros externos: só os canais em que forem adicionados.',
-    admin: 'Acesso total, exceto transferir a propriedade do workspace.',
-    owner: 'Acesso total. Só existe uma.',
+    messages_only: t.groups.about.messages_only,
+    member: t.groups.about.member,
+    guest: t.groups.about.guest,
+    admin: t.groups.about.admin,
+    owner: t.groups.about.owner,
 };
 const PERMS: { key: PermKey | 'send'; label: string; desc?: string; section: string }[] = [
     {
         key: 'send',
-        label: 'Enviar e responder mensagens',
-        desc: 'Nos canais do grupo, em threads e em DMs.',
-        section: 'Mensagens',
+        label: t.groups.permissions.send,
+        desc: t.groups.permissions.sendHelp,
+        section: t.common.messages,
     },
     {
         key: 'attachments',
-        label: 'Enviar anexos',
-        desc: 'Fotos de comprovante, PDFs.',
-        section: 'Mensagens',
+        label: t.groups.permissions.attach,
+        desc: t.groups.permissions.attachHelp,
+        section: t.common.messages,
     },
-    { key: 'react', label: 'Reagir a mensagens', section: 'Mensagens' },
+    { key: 'react', label: t.groups.permissions.react, section: t.common.messages },
     {
         key: 'edit_own',
-        label: 'Editar e excluir as próprias mensagens',
-        desc: 'Até 15 minutos depois de enviar.',
-        section: 'Mensagens',
+        label: t.groups.permissions.edit,
+        desc: t.groups.permissions.editHelp,
+        section: t.common.messages,
     },
     {
         key: 'dm_any',
-        label: 'Iniciar DM com qualquer pessoa',
-        desc: 'Desligado: só com quem está nos mesmos canais.',
-        section: 'Mensagens',
+        label: t.groups.permissions.dm,
+        desc: t.groups.permissions.dmHelp,
+        section: t.common.messages,
     },
-    { key: 'browse_channels', label: 'Explorar e entrar em canais públicos', section: 'Canais e estrutura' },
-    { key: 'create_channels', label: 'Criar canais', section: 'Canais e estrutura' },
-    { key: 'pin_and_channel_mention', label: 'Fixar mensagens e usar @canal', section: 'Canais e estrutura' },
+    { key: 'browse_channels', label: t.groups.permissions.browse, section: t.groups.structure },
+    { key: 'create_channels', label: t.groups.permissions.create, section: t.groups.structure },
+    { key: 'pin_and_channel_mention', label: t.groups.permissions.pin, section: t.groups.structure },
     {
         key: 'directory',
-        label: 'Ver diretório de pessoas',
-        desc: 'Desligado: vê só quem está nos mesmos canais.',
-        section: 'Visibilidade',
+        label: t.groups.permissions.directory,
+        desc: t.groups.permissions.directoryHelp,
+        section: t.groups.visibility,
     },
 ];
 const SECTIONS = [...new Set(PERMS.map((p) => p.section))];
@@ -89,10 +89,8 @@ export default function Profiles({ profiles, counts, groups }: Props) {
     return (
         <div className="space-y-5 p-4 md:p-8">
             <div className="min-w-0">
-                <h1 className="text-xl font-bold md:text-[22px]">Perfis de acesso</h1>
-                <p className="text-muted-foreground">
-                    Cada pessoa tem um perfil, definido pelo grupo ou individualmente.
-                </p>
+                <h1 className="text-xl font-bold md:text-[22px]">{t.common.accessProfiles}</h1>
+                <p className="text-muted-foreground">{t.groups.profilesSub}</p>
             </div>
             <div className="grid gap-5 lg:grid-cols-[280px_1fr]">
                 <div className="space-y-2">
@@ -115,16 +113,14 @@ export default function Profiles({ profiles, counts, groups }: Props) {
                                     <span className={cn('block font-bold', on && 'text-primary')}>
                                         {ROLE_LABELS[role]}
                                     </span>
-                                    <span className="text-xs text-muted-foreground">
-                                        {n} {n === 1 ? 'pessoa' : 'pessoas'}
-                                    </span>
+                                    <span className="text-xs text-muted-foreground">{t.common.peopleCount(n)}</span>
                                 </span>
                                 <ChevronRight className="size-3.5 text-muted-foreground" />
                             </button>
                         );
                     })}
                     <div className="space-y-2 rounded-lg border bg-card p-3">
-                        <h2 className="font-bold">Grupos com este perfil</h2>
+                        <h2 className="font-bold">{t.groups.groupsWith}</h2>
                         {groups
                             .filter((g) => g.profile === sel)
                             .map((g) => (
@@ -139,7 +135,7 @@ export default function Profiles({ profiles, counts, groups }: Props) {
                                 </Link>
                             ))}
                         {!groups.some((g) => g.profile === sel) && (
-                            <p className="text-xs text-muted-foreground">Nenhum grupo usa este perfil.</p>
+                            <p className="text-xs text-muted-foreground">{t.groups.noGroupUses}</p>
                         )}
                     </div>
                 </div>
@@ -166,14 +162,14 @@ export default function Profiles({ profiles, counts, groups }: Props) {
                                             {p.desc && (
                                                 <span className="text-xs text-muted-foreground">
                                                     {p.desc}
-                                                    {p.key === 'attachments' && ` Limite de ${maxFileMb} MB.`}
+                                                    {p.key === 'attachments' && ` ${t.groups.fileLimit(maxFileMb)}`}
                                                 </span>
                                             )}
                                         </span>
                                         {fixed && (
                                             <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
                                                 <Lock className="size-3" />
-                                                sempre
+                                                {t.groups.always}
                                             </span>
                                         )}
                                         <Switch
@@ -194,18 +190,17 @@ export default function Profiles({ profiles, counts, groups }: Props) {
                                 {changes ? (
                                     <>
                                         <CircleAlert className="size-3.5" />
-                                        {changes} {changes === 1 ? 'alteração não salva' : 'alterações não salvas'} ·
-                                        vale para {affected} {affected === 1 ? 'pessoa' : 'pessoas'} na hora
+                                        {t.groups.unsaved(changes, t.common.peopleCount(affected))}
                                     </>
                                 ) : (
-                                    <span className="font-normal text-muted-foreground">Sem alterações</span>
+                                    <span className="font-normal text-muted-foreground">{t.groups.unchanged}</span>
                                 )}
                             </p>
                             <Button size="sm" variant="outline" disabled={!changes} onClick={() => setDraft(saved)}>
-                                Descartar
+                                {t.groups.discard}
                             </Button>
                             <Button size="sm" disabled={!changes || processing} onClick={save}>
-                                Salvar perfil
+                                {t.groups.saveProfile}
                             </Button>
                         </footer>
                     )}

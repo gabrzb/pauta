@@ -27,6 +27,7 @@ import { formatSize, upload } from '@/lib/uploads';
 import { cn } from '@/lib/utils';
 import { useWorkspace, useWorkspaceActions } from '@/lib/workspace';
 import type { Attachment } from '@/types';
+import { t } from '@/lang';
 
 const wrapWith = (el: HTMLTextAreaElement, a: string, b = a) => {
     const { selectionStart: s, selectionEnd: e, value } = el;
@@ -50,7 +51,7 @@ export function Composer({
     placeholder,
     onSubmit,
     onCancel,
-    submitLabel = 'Enviar',
+    submitLabel = t.common.send,
     autoFocus,
     compact,
 }: {
@@ -76,7 +77,7 @@ export function Composer({
     const add = (list: File[]) => {
         for (const f of list) {
             if (f.size > maxFileMb * 1024 * 1024) {
-                toast.error(`${f.name}: o arquivo passa do limite de ${maxFileMb} MB.`);
+                toast.error(t.chat.tooLarge(f.name, maxFileMb));
                 continue;
             }
             const key = crypto.randomUUID();
@@ -96,10 +97,14 @@ export function Composer({
         mention !== null
             ? [
                   ...(convId && s.conv(convId)?.kind === 'channel' && s.can('pin_and_channel_mention')
-                      ? [{ text: 'canal', name: '@canal', sub: 'Avisa todos do canal' }]
+                      ? [{ text: t.chat.channelWord, name: `@${t.chat.channelWord}`, sub: t.chat.tellsEveryone }]
                       : []),
                   ...s.members.map((u) => ({ text: u.name, name: u.name, sub: u.title, user: u })),
-                  ...s.groupHandles.map((g) => ({ text: g.handle, name: `@${g.handle}`, sub: `Grupo ${g.name}` })),
+                  ...s.groupHandles.map((g) => ({
+                      text: g.handle,
+                      name: `@${g.handle}`,
+                      sub: t.chat.groupNamed(g.name),
+                  })),
               ]
                   .filter((o) => `${o.name} ${o.sub}`.toLowerCase().includes(mention.toLowerCase()))
                   .slice(0, 6)
@@ -142,7 +147,7 @@ export function Composer({
             {matches.length > 0 && (
                 <ul
                     role="listbox"
-                    aria-label="Mencionar"
+                    aria-label={t.chat.mention}
                     className="absolute bottom-full left-0 z-20 mb-1 w-72 rounded-lg border bg-popover p-1 shadow-md"
                 >
                     {matches.map((o, i) => (
@@ -183,30 +188,30 @@ export function Composer({
                     <div
                         className="flex gap-0.5 border-b px-1.5 py-1 max-md:hidden"
                         role="toolbar"
-                        aria-label="Formatação"
+                        aria-label={t.chat.formatting}
                     >
-                        <IconAction label="Negrito" onClick={() => fmt('**')}>
+                        <IconAction label={t.chat.bold} onClick={() => fmt('**')}>
                             <Bold />
                         </IconAction>
-                        <IconAction label="Itálico" onClick={() => fmt('_')}>
+                        <IconAction label={t.chat.italic} onClick={() => fmt('_')}>
                             <Italic />
                         </IconAction>
-                        <IconAction label="Riscado" onClick={() => fmt('~')}>
+                        <IconAction label={t.chat.strike} onClick={() => fmt('~')}>
                             <Strikethrough />
                         </IconAction>
-                        <IconAction label="Link" onClick={() => fmt('https://', '')}>
+                        <IconAction label={t.chat.link} onClick={() => fmt('https://', '')}>
                             <Link2 />
                         </IconAction>
-                        <IconAction label="Lista" onClick={() => fmt('\n- ', '')}>
+                        <IconAction label={t.chat.list} onClick={() => fmt('\n- ', '')}>
                             <List />
                         </IconAction>
-                        <IconAction label="Lista numerada" onClick={() => fmt('\n1. ', '')}>
+                        <IconAction label={t.chat.numberedList} onClick={() => fmt('\n1. ', '')}>
                             <ListOrdered />
                         </IconAction>
-                        <IconAction label="Código" onClick={() => fmt('`')}>
+                        <IconAction label={t.chat.code} onClick={() => fmt('`')}>
                             <Code />
                         </IconAction>
-                        <IconAction label="Bloco de código" onClick={() => fmt('\n```\n', '\n```\n')}>
+                        <IconAction label={t.chat.codeBlock} onClick={() => fmt('\n```\n', '\n```\n')}>
                             <SquareCode />
                         </IconAction>
                     </div>
@@ -267,10 +272,10 @@ export function Composer({
                                 <Paperclip className="size-3" />
                                 {f.name}
                                 <span className="text-muted-foreground" aria-live="polite">
-                                    {f.id ? formatSize(f.size) : `enviando ${f.progress}%`}
+                                    {f.id ? formatSize(f.size) : t.chat.uploading(f.progress)}
                                 </span>
                                 <button
-                                    aria-label={`Remover ${f.name}`}
+                                    aria-label={t.chat.removeFile(f.name)}
                                     className="max-md:-my-1 max-md:-mr-2 max-md:p-3"
                                     onClick={() => setFiles((x) => x.filter((y) => y.key !== f.key))}
                                 >
@@ -295,18 +300,25 @@ export function Composer({
                         )}
                     >
                         {canAttach && (
-                            <IconAction label="Anexar arquivo" onClick={() => fileRef.current?.click()}>
+                            <IconAction label={t.chat.attach} onClick={() => fileRef.current?.click()}>
                                 <Plus />
                             </IconAction>
                         )}
                         {!compact && (
                             <span className="contents max-md:hidden">
-                                <IconAction label="Mencionar" onClick={() => fmt('@', '')}>
+                                <IconAction label={t.chat.mention} onClick={() => fmt('@', '')}>
                                     <AtSign />
                                 </IconAction>
                                 <EmojiPicker
                                     onPick={(e) => fmt(e, '')}
-                                    trigger={<Button variant="ghost" size="icon-sm" aria-label="Emoji" title="Emoji" />}
+                                    trigger={
+                                        <Button
+                                            variant="ghost"
+                                            size="icon-sm"
+                                            aria-label={t.chat.emoji}
+                                            title={t.chat.emoji}
+                                        />
+                                    }
                                 >
                                     <Smile />
                                 </EmojiPicker>
@@ -326,7 +338,7 @@ export function Composer({
                     <div className={cn('flex gap-1.5 max-md:order-3', onCancel && 'max-md:w-full max-md:justify-end')}>
                         {onCancel && (
                             <Button variant="outline" size="sm" onClick={onCancel}>
-                                Cancelar
+                                {t.common.cancel}
                             </Button>
                         )}
                         {compact ? (

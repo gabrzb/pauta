@@ -18,6 +18,7 @@ import (
 	"go.laravel.com/urls"
 
 	"app/events"
+	"app/lang"
 	"app/mails"
 	"app/models"
 	"app/policies"
@@ -152,7 +153,7 @@ func AddEmployees(ctx context.Context, actor *models.Actor, groupID int64, lines
 
 func enroll(ctx context.Context, workspaceID, userID int64, number string) (*models.WorkspaceMember, error) {
 	values := db.Values{
-		"role": models.RoleMessagesOnly, "title": "Funcionário", "employee_number": number,
+		"role": models.RoleMessagesOnly, "title": lang.In(lang.General(ctx), "Employee"), "employee_number": number,
 		"access_state": models.AccessWaiting, "blocked_at": nil, "removed_at": nil,
 	}
 	member, err := model.Query[models.WorkspaceMember]().WhereEq("workspace_id", workspaceID).WhereEq("user_id", userID).First(ctx)
@@ -175,7 +176,7 @@ func NewCode(ctx context.Context, actor *models.Actor, id int64) (*models.User, 
 			return nil, err
 		}
 		if member.AccessState == models.AccessBlocked {
-			return nil, auth.Deny("Desbloqueie o acesso antes de enviar um código.")
+			return nil, auth.Deny(lang.T(ctx, "Unblock their access before sending a code."))
 		}
 		ws, err := model.Query[models.Workspace]().Find(ctx, actor.WorkspaceID)
 		if err != nil {
@@ -258,7 +259,7 @@ func issue(ctx context.Context, ws *models.Workspace, member *models.WorkspaceMe
 	if err != nil {
 		return err
 	}
-	brand, err := platform.Brand(ctx)
+	brand, err := platform.Brand(ctx, user)
 	if err != nil {
 		return err
 	}
@@ -319,22 +320,22 @@ func checkLines(ctx context.Context, workspaceID int64, lines []NewEmployee) ([]
 		message := ""
 		switch {
 		case len(strings.Fields(line.Name)) < 2 || len(line.Name) > 255:
-			message = "Precisa de nome e sobrenome."
+			message = "Needs a first and last name."
 		case !employeeNumberForm.MatchString(line.EmployeeNumber):
-			message = "A matrícula tem de 4 a 6 dígitos."
+			message = "Employee numbers have 4 to 6 digits."
 		case line.Email == "":
-			message = "Informe o e-mail da pessoa: o código vai para lá."
+			message = "Enter the person's e-mail: the code goes there."
 		case len(line.Email) > 255 || !emailForm.MatchString(line.Email):
-			message = "E-mail inválido."
+			message = "Invalid e-mail."
 		case slices.Contains(superadmins, line.Email):
-			message = "Este e-mail não pode ser usado."
+			message = "This e-mail can't be used."
 		case seen[line.EmployeeNumber], returning[line.EmployeeNumber] != "" && returning[line.EmployeeNumber] != line.Email:
-			message = "Matrícula já cadastrada."
+			message = "This employee number is already in use."
 		case present[line.Email]:
-			message = "Já faz parte do workspace."
+			message = "Already in the workspace."
 		}
 		if message != "" {
-			failed = append(failed, LineError{Line: i + 1, Name: line.Name, Message: message})
+			failed = append(failed, LineError{Line: i + 1, Name: line.Name, Message: lang.T(ctx, message)})
 			continue
 		}
 		seen[line.EmployeeNumber] = true

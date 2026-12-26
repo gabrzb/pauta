@@ -1,6 +1,7 @@
 import { Lock } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import { Button } from '@/components/ui/button';
+import { t } from '@/lang';
 
 interface Props {
     error: {
@@ -10,16 +11,16 @@ interface Props {
 }
 
 const MESSAGES: Record<number, string> = {
-    404: 'Página não encontrada',
-    419: 'A página expirou. Recarregue e tente de novo.',
-    429: 'Muitas tentativas. Aguarde um pouco.',
-    500: 'Algo deu errado do nosso lado.',
-    503: 'Voltamos em instantes.',
+    404: t.workspace.notFound,
+    419: t.workspace.pageExpired,
+    429: t.workspace.tooMany,
+    500: t.workspace.serverError,
+    503: t.workspace.soon,
 };
 
 const home = (
     <Button variant="outline" nativeButton={false} render={<a href="/home" />}>
-        Voltar ao início
+        {t.workspace.backHome}
     </Button>
 );
 
@@ -32,7 +33,7 @@ export default function Error({ error }: Props) {
             {error.status === 403 ? (
                 <main className="flex flex-1 flex-col items-center justify-center gap-2 px-6 text-center">
                     <Lock className="size-6 text-muted-foreground" aria-hidden />
-                    <h1 className="font-semibold">Área restrita</h1>
+                    <h1 className="font-semibold">{t.workspace.restricted}</h1>
                     <p className="mb-2 text-muted-foreground">{error.message}</p>
                     {home}
                 </main>

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { motion } from 'motion/react';
 import BlurText from '@/components/BlurText';
+import { LanguagePicker } from '@/components/language-picker';
 import { Logo } from '@/components/logo';
 
 export function AuthLayout({ title, sub, children }: { title: string; sub?: ReactNode; children: ReactNode }) {
@@ -20,6 +21,7 @@ export function AuthLayout({ title, sub, children }: { title: string; sub?: Reac
                     {sub && <p className="leading-relaxed text-muted-foreground">{sub}</p>}
                 </div>
                 {children}
+                <LanguagePicker className="bg-transparent text-xs text-muted-foreground" />
             </motion.div>
         </main>
     );

@@ -19,5 +19,3 @@ export const inApp = () => typeof navigator !== 'undefined' && navigator.userAge
 export const newTab = inApp() ? {} : { target: '_blank', rel: 'noreferrer' };
 
 export const inPhoneApp = () => inApp() && /Android|iPhone|iPad/.test(navigator.userAgent);
-
-export const days = (n: number) => (n === 1 ? '1 dia' : `${n} dias`);

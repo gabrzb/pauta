@@ -10,6 +10,8 @@ import { inApp, isPauta, usePlatform } from '@/lib/platform';
 import { cn } from '@/lib/utils';
 import { FieldError } from '@/components/field';
 import { emailOk } from '@/lib/utils';
+import { LanguagePicker } from '@/components/language-picker';
+import { t } from '@/lang';
 
 const tall = 'h-12.5 lg:h-[min(50px,44*var(--u,1.14px))]';
 
@@ -78,12 +80,12 @@ export default function Login({ google, signup }: { google: boolean; signup: boo
     const err = { email: local.email ?? form.errors.email, password: local.password ?? form.errors.password };
     const submit = (e: FormEvent) => {
         e.preventDefault();
-        if (!emailOk(form.data.email)) return setLocal({ email: 'Digite um e-mail válido, como nome@empresa.com.br.' });
-        if (form.data.password.length < 8) return setLocal({ password: 'A senha tem pelo menos 8 caracteres.' });
+        if (!emailOk(form.data.email)) return setLocal({ email: t.auth.emailExample });
+        if (form.data.password.length < 8) return setLocal({ password: t.auth.passwordHas8 });
         setLocal({});
         form.post('/login', { onFinish: () => form.reset('password') });
     };
-    const title = 'Entrar no seu workspace';
+    const title = t.auth.title;
     const fields = (
         <form onSubmit={submit} className="space-y-3" noValidate>
             {typeof flash.error === 'string' && (
@@ -94,7 +96,7 @@ export default function Login({ google, signup }: { google: boolean; signup: boo
             )}
             <IconField
                 id="email"
-                label="E-mail"
+                label={t.common.email}
                 icon={AtSign}
                 type="email"
                 autoComplete="email"
@@ -105,7 +107,7 @@ export default function Login({ google, signup }: { google: boolean; signup: boo
             />
             <IconField
                 id="password"
-                label="Senha"
+                label={t.common.password}
                 icon={LockKeyhole}
                 type="password"
                 autoComplete="current-password"
@@ -117,7 +119,8 @@ export default function Login({ google, signup }: { google: boolean; signup: boo
                         href="/forgot-password"
                         className="text-[13px] font-semibold text-primary hover:underline max-md:py-3"
                     >
-                        Esqueci<span className="sr-only"> a senha</span>
+                        {t.auth.forgot}
+                        <span className="sr-only"> {t.auth.forgotRest}</span>
                     </Link>
                 }
             />
@@ -126,7 +129,7 @@ export default function Login({ google, signup }: { google: boolean; signup: boo
                     checked={form.data.remember}
                     onCheckedChange={(checked) => form.setData('remember', checked)}
                 />
-                Manter conectado neste dispositivo
+                {t.auth.remember}
             </label>
             <Button
                 type="submit"
@@ -136,7 +139,7 @@ export default function Login({ google, signup }: { google: boolean; signup: boo
                 )}
                 disabled={form.processing}
             >
-                Entrar
+                {t.common.logIn}
                 {form.processing ? <Loader2 className="animate-spin" /> : <ArrowRight />}
             </Button>
             {/* Google refuses logins inside apps. A plain <a>: it needs a full page load. */}
@@ -148,7 +151,7 @@ export default function Login({ google, signup }: { google: boolean; signup: boo
                     render={<a href={`/auth/google/redirect${form.data.remember ? '?remember=1' : ''}`} />}
                 >
                     <GoogleLogo />
-                    Entrar com Google
+                    {t.auth.withGoogle}
                 </Button>
             )}
         </form>
@@ -157,23 +160,23 @@ export default function Login({ google, signup }: { google: boolean; signup: boo
         <>
             {signup && (
                 <p>
-                    Novo por aqui?{' '}
+                    {t.auth.newHere}{' '}
                     <Link href="/signup" className="font-semibold text-primary hover:underline max-md:py-2">
-                        Criar conta
+                        {t.common.createAccount}
                     </Link>
                 </p>
             )}
             <p>
-                Recebeu um código da sua empresa?{' '}
+                {t.auth.gotCode}{' '}
                 <Link href="/login/code" className="font-semibold text-primary hover:underline max-md:py-2">
-                    Entrar com código
+                    {t.auth.withCode}
                 </Link>
             </p>
             {inApp() && (
                 <p>
-                    Endereço errado? {/* The app catches this address and opens its connection page. */}
+                    {t.auth.wrongAddress} {/* The app catches this address and opens its connection page. */}
                     <a href="/connect" className="font-semibold text-primary hover:underline max-md:py-2">
-                        Trocar de servidor
+                        {t.auth.changeServer}
                     </a>
                 </p>
             )}
@@ -187,7 +190,15 @@ export default function Login({ google, signup }: { google: boolean; signup: boo
             </AuthLayout>
         );
     return (
-        <PautaStage title={title} footer={links}>
+        <PautaStage
+            title={title}
+            footer={
+                <>
+                    {links}
+                    <LanguagePicker className="bg-transparent text-[13px]" />
+                </>
+            }
+        >
             {fields}
         </PautaStage>
     );

@@ -52,6 +52,7 @@ import { dayLabel, hhmm, when } from '@/lib/dates';
 import { cn, fast, isPhone } from '@/lib/utils';
 import { messagePath, usePanel, useWorkspace, useWorkspaceActions } from '@/lib/workspace';
 import type { Message } from '@/types';
+import { t } from '@/lang';
 
 function linkedIn(m: Message) {
     const cards: { id: string; path: string; channel: string; text: string }[] = [];
@@ -115,13 +116,13 @@ function MessageSheet({
                 finalFocus={false}
                 className="max-h-[85dvh] gap-1 overflow-y-auto select-none rounded-t-2xl p-3 pb-[max(env(safe-area-inset-bottom),0.75rem)]"
             >
-                <SheetTitle className="sr-only">Ações da mensagem</SheetTitle>
+                <SheetTitle className="sr-only">{t.chat.messageActions}</SheetTitle>
                 {s.can('react') && (
                     <div className="flex justify-between px-1 pt-1 pb-2">
                         {quick.map((e) => (
                             <button
                                 key={e}
-                                aria-label={`Reagir com ${e}`}
+                                aria-label={t.chat.reactWith(e)}
                                 className={round}
                                 onClick={close(() => act.react(m.id, e))}
                             >
@@ -130,7 +131,7 @@ function MessageSheet({
                         ))}
                         <EmojiPicker
                             onPick={(e) => (act.react(m.id, e), onOpenChange(false))}
-                            trigger={<button aria-label="Mais emojis" className={round} />}
+                            trigger={<button aria-label={t.chat.moreEmojis} className={round} />}
                         >
                             <SmilePlus className="size-5" />
                         </EmojiPicker>
@@ -139,34 +140,36 @@ function MessageSheet({
                 {!inThread &&
                     item(
                         Reply,
-                        'Responder',
+                        t.chat.reply,
                         close(() => setReplying(m)),
                     )}
                 {!inThread &&
                     item(
                         MessageSquareReply,
-                        'Responder na thread',
+                        t.chat.replyInThread,
                         close(() => setPanel(`thread:${m.id}`)),
                     )}
                 {item(
                     saved ? BookmarkCheck : Bookmark,
-                    saved ? 'Remover dos salvos' : 'Salvar',
+                    saved ? t.chat.unsave : t.common.save,
                     close(() => act.toggleSave(m.id)),
                 )}
-                {m.text && item(Copy, 'Copiar texto', copyAnd(m.text, 'Texto copiado'))}
-                {item(Link2, 'Copiar link', copyAnd(`${location.origin}${messagePath(s.ws, m)}`, 'Link copiado'))}
+                {m.text && item(Copy, t.chat.copyText, copyAnd(m.text, t.chat.textCopied))}
+                {item(
+                    Link2,
+                    t.chat.copyLink,
+                    copyAnd(`${location.origin}${messagePath(s.ws, m)}`, t.common.linkCopied),
+                )}
                 {s.can('pin_and_channel_mention') &&
                     item(
                         m.pinned ? PinOff : Pin,
-                        m.pinned ? 'Desafixar do canal' : 'Fixar no canal',
+                        m.pinned ? t.chat.unpin : t.chat.pin,
                         close(() => act.togglePin(m.id)),
                     )}
-                {mine && s.can('edit_own') && item(Pencil, 'Editar', close(onEdit))}
-                {mine && s.can('edit_own') && item(Trash2, 'Excluir mensagem', close(onRemove), true)}
+                {mine && s.can('edit_own') && item(Pencil, t.common.edit, close(onEdit))}
+                {mine && s.can('edit_own') && item(Trash2, t.chat.deleteMessage, close(onRemove), true)}
                 {mine && !s.can('edit_own') && (
-                    <p className="px-3 py-2 text-xs text-muted-foreground">
-                        Editar e excluir estão desativados no seu perfil.
-                    </p>
+                    <p className="px-3 py-2 text-xs text-muted-foreground">{t.chat.editOff}</p>
                 )}
             </SheetContent>
         </Sheet>
@@ -289,7 +292,7 @@ export function MessageRow({
                 <button
                     className="h-fit rounded-md focus-visible:ring-2 focus-visible:ring-ring outline-none"
                     onClick={() => setPanel(`profile:${author.id}`)}
-                    aria-label={`Ver perfil de ${author.name}`}
+                    aria-label={t.chat.seeProfileOf(author.name)}
                 >
                     <Avatar user={author} />
                 </button>
@@ -303,11 +306,11 @@ export function MessageRow({
                         <time dateTime={m.ts} className="text-xs text-muted-foreground">
                             {hhmm(m.ts)}
                         </time>
-                        {m.edited && <span className="text-xs text-muted-foreground">(editada)</span>}
+                        {m.edited && <span className="text-xs text-muted-foreground">{t.chat.edited}</span>}
                         {m.pinned && (
                             <span className="flex items-center gap-1 text-xs text-muted-foreground">
                                 <Pin className="size-3" />
-                                fixada
+                                {t.chat.pinned}
                             </span>
                         )}
                     </div>
@@ -316,10 +319,10 @@ export function MessageRow({
                     <Composer
                         initial={m.text}
                         autoFocus
-                        submitLabel="Salvar"
+                        submitLabel={t.common.save}
                         onCancel={() => setEditing(false)}
                         onSubmit={(t) => (act?.edit(m.id, t), setEditing(false))}
-                        placeholder="Editar mensagem"
+                        placeholder={t.chat.editMessage}
                     />
                 ) : (
                     <>
@@ -337,7 +340,7 @@ export function MessageRow({
                                     <MessageCircle className="size-3.5 shrink-0" />
                                 )}
                                 <span className="truncate">
-                                    {l.channel || 'Mensagem direta'} · “{plain(l.text) || 'Arquivo'}”
+                                    {l.channel || t.chat.directMessageCard} · “{plain(l.text) || t.common.file}”
                                 </span>
                             </Link>
                         ))}
@@ -348,15 +351,15 @@ export function MessageRow({
                 ))}
                 {m.status === 'failed' && act && (
                     <p className="mt-1 flex items-center gap-1.5 text-xs text-destructive" role="alert">
-                        <CircleAlert className="size-3.5" /> Não enviada.
+                        <CircleAlert className="size-3.5" /> {t.chat.notSent}
                         <button className="font-semibold text-primary hover:underline" onClick={() => act?.retry(m.id)}>
-                            Tentar de novo
+                            {t.chat.retry}
                         </button>
                     </p>
                 )}
                 {m.status === 'queued' && (
                     <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
-                        <Clock className="size-3.5" /> Na fila, sai quando a conexão voltar
+                        <Clock className="size-3.5" /> {t.chat.waiting}
                     </p>
                 )}
                 {m.reactions.length > 0 && (
@@ -394,7 +397,7 @@ export function MessageRow({
                                 onPick={(e) => act.react(m.id, e)}
                                 trigger={
                                     <button
-                                        aria-label="Adicionar reação"
+                                        aria-label={t.chat.addReaction}
                                         className="flex size-6 items-center justify-center rounded-full max-md:size-9 text-muted-foreground outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
                                     />
                                 }
@@ -414,10 +417,8 @@ export function MessageRow({
                                 <Avatar key={u} user={s.user(u)} size={20} />
                             ))}
                         </span>
-                        <span className="text-[0.8rem] font-semibold text-primary">
-                            {replies} {replies === 1 ? 'resposta' : 'respostas'}
-                        </span>
-                        <span className="text-xs text-muted-foreground">Última {when(lastReply)}</span>
+                        <span className="text-[0.8rem] font-semibold text-primary">{t.chat.replies(replies)}</span>
+                        <span className="text-xs text-muted-foreground">{t.chat.lastReply(when(lastReply))}</span>
                     </button>
                 )}
             </div>
@@ -434,29 +435,33 @@ export function MessageRow({
                         <EmojiPicker
                             onPick={(e) => act.react(m.id, e)}
                             onOpenChange={setReacting}
-                            trigger={<Button variant="ghost" size="icon-sm" aria-label="Reagir" title="Reagir" />}
+                            trigger={
+                                <Button variant="ghost" size="icon-sm" aria-label={t.chat.react} title={t.chat.react} />
+                            }
                         >
                             <SmilePlus />
                         </EmojiPicker>
                     )}
                     {!inThread && (
-                        <IconAction label="Responder (Q)" onClick={() => setReplying(m)}>
+                        <IconAction label={`${t.chat.reply} (Q)`} onClick={() => setReplying(m)}>
                             <Reply />
                         </IconAction>
                     )}
                     {!inThread && (
-                        <IconAction label="Responder na thread (R)" onClick={() => setPanel(`thread:${m.id}`)}>
+                        <IconAction label={`${t.chat.replyInThread} (R)`} onClick={() => setPanel(`thread:${m.id}`)}>
                             <MessageSquareReply />
                         </IconAction>
                     )}
                     <IconAction
-                        label={saved ? 'Remover dos salvos (S)' : 'Salvar (S)'}
+                        label={`${saved ? t.chat.unsave : t.common.save} (S)`}
                         onClick={() => act.toggleSave(m.id)}
                     >
                         {saved ? <BookmarkCheck className="text-primary" /> : <Bookmark />}
                     </IconAction>
                     <DropdownMenu open={menu} onOpenChange={setMenu}>
-                        <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label="Mais ações" />}>
+                        <DropdownMenuTrigger
+                            render={<Button variant="ghost" size="icon-sm" aria-label={t.chat.moreActions} />}
+                        >
                             <MoreHorizontal />
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end" className="w-52">
@@ -465,39 +470,37 @@ export function MessageRow({
                                     {m.pinned ? (
                                         <>
                                             <PinOff />
-                                            Desafixar do canal
+                                            {t.chat.unpin}
                                         </>
                                     ) : (
                                         <>
                                             <Pin />
-                                            Fixar no canal
+                                            {t.chat.pin}
                                         </>
                                     )}
                                 </DropdownMenuItem>
                             )}
                             <DropdownMenuItem
-                                onClick={() => copy(`${location.origin}${messagePath(s.ws, m)}`, 'Link copiado')}
+                                onClick={() => copy(`${location.origin}${messagePath(s.ws, m)}`, t.common.linkCopied)}
                             >
                                 <Link2 />
-                                Copiar link
+                                {t.chat.copyLink}
                             </DropdownMenuItem>
                             {mine && s.can('edit_own') && (
                                 <>
                                     <DropdownMenuItem onClick={() => setEditing(true)}>
                                         <Pencil />
-                                        Editar <kbd className="ml-auto text-xs text-muted-foreground">E</kbd>
+                                        {t.common.edit} <kbd className="ml-auto text-xs text-muted-foreground">E</kbd>
                                     </DropdownMenuItem>
                                     <DropdownMenuSeparator />
                                     <DropdownMenuItem variant="destructive" onClick={() => setConfirm(true)}>
                                         <Trash2 />
-                                        Excluir mensagem
+                                        {t.chat.deleteMessage}
                                     </DropdownMenuItem>
                                 </>
                             )}
                             {mine && !s.can('edit_own') && (
-                                <p className="px-2 py-1.5 text-xs text-muted-foreground">
-                                    Editar e excluir estão desativados no seu perfil.
-                                </p>
+                                <p className="px-2 py-1.5 text-xs text-muted-foreground">{t.chat.editOff}</p>
                             )}
                         </DropdownMenuContent>
                     </DropdownMenu>
@@ -518,20 +521,14 @@ export function MessageRow({
             <AlertDialog open={confirm} onOpenChange={setConfirm}>
                 <AlertDialogContent>
                     <AlertDialogHeader>
-                        <AlertDialogTitle>Excluir esta mensagem?</AlertDialogTitle>
-                        <AlertDialogDescription>
-                            Ela some para todos
-                            {replies
-                                ? `, junto com ${replies === 1 ? 'a resposta' : `as ${replies} respostas`} da thread`
-                                : ''}
-                            . Não dá para desfazer.
-                        </AlertDialogDescription>
+                        <AlertDialogTitle>{t.chat.deleteAsk}</AlertDialogTitle>
+                        <AlertDialogDescription>{t.chat.deleteDesc(replies ?? 0)}</AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
-                        <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                        <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
                         <AlertDialogAction variant="destructive" onClick={() => act?.remove(m.id)}>
                             <Trash2 />
-                            Excluir
+                            {t.common.delete}
                         </AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>
@@ -575,7 +572,7 @@ export function MessageList({ list, inThread, unread = 0 }: { list: Message[]; i
                         {m.id === firstNew && (
                             <div id="new-messages" role="separator" className="flex items-center gap-3 px-4 py-1">
                                 <span className="h-px flex-1 bg-primary" />
-                                <span className="text-xs font-semibold text-primary">Novas mensagens</span>
+                                <span className="text-xs font-semibold text-primary">{t.chat.newMessages}</span>
                                 <span className="h-px flex-1 bg-primary" />
                             </div>
                         )}

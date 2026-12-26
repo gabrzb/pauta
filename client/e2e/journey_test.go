@@ -22,10 +22,10 @@ func TestJourney(t *testing.T) {
 
 	a := newApp(t, "8001", "8081", "9000")
 	a.open()
-	a.sees("Conecte ao servidor da sua empresa")
+	a.sees("Conecte ao servidor da sua empresa", "Connect to your company's server")
 	a.fill("#address", "http://127.0.0.1:9")
-	a.press("Conectar")
-	a.sees("Não foi possível falar com o servidor")
+	a.press("Conectar", "Connect")
+	a.sees("Não foi possível falar com o servidor", "Couldn't reach the server")
 	a.fill("#address", site)
 	a.until("connecting, again if the machine is slow", `(() => {
 	if (location.pathname === '/login') return true;
@@ -90,8 +90,8 @@ func TestJourney(t *testing.T) {
 	a.close()
 	server.lock()
 	a.open()
-	a.sees("Sem contato com o servidor")
+	a.sees("Sem contato com o servidor", "Can't reach the server")
 	server.unlock(t)
-	a.press("Tentar de novo")
+	a.press("Tentar de novo", "Try again")
 	a.at("/w/atlas-logistica")
 }

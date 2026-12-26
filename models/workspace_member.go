@@ -23,7 +23,7 @@ func (r Role) Broader(other Role) bool {
 }
 
 var roleLabels = map[Role]string{
-	RoleOwner: "Proprietária", RoleAdmin: "Administrador", RoleMember: "Membro", RoleGuest: "Convidado", RoleMessagesOnly: "Só mensagens",
+	RoleOwner: "Owner", RoleAdmin: "Administrator", RoleMember: "Member", RoleGuest: "Guest", RoleMessagesOnly: "Messages only",
 }
 
 func (r Role) Label() string {

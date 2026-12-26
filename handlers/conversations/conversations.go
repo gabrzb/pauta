@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/lang"
 	"app/models"
 	"app/security"
 	"app/services/conversations"
@@ -52,11 +53,11 @@ func (f *ChannelSettings) Rules(r *web.Request) (validation.Rules, error) {
 
 func channelName(r *web.Request, ignore int64) []validation.Rule {
 	return []validation.Rule{
-		rule.Required.Message("Letras minúsculas, números e hífen, de 2 a 40 caracteres."),
+		rule.Required.Message("Lowercase letters, numbers and hyphens, from 2 to 40 characters."),
 		rule.Bail,
-		rule.Regex(`^[a-z0-9-]{2,40}$`).Message("Letras minúsculas, números e hífen, de 2 a 40 caracteres."),
+		rule.Regex(`^[a-z0-9-]{2,40}$`).Message("Lowercase letters, numbers and hyphens, from 2 to 40 characters."),
 		model.Unique[models.Conversation]("name").Where("workspace_id", security.CurrentActor(r).WorkspaceID).Ignore(ignore).
-			Message("Já existe um canal com esse nome."),
+			Message("There is already a channel with this name."),
 	}
 }
 
@@ -170,7 +171,7 @@ func Update(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "success", "Canal atualizado")
+	inertia.Flash(r, "success", lang.T(r, "Channel updated"))
 
 	return web.Back()
 }

@@ -13,6 +13,7 @@ import { asUser, ROLE_LABELS, useWorkspace } from '@/lib/workspace';
 import { cn } from '@/lib/utils';
 import type { Role } from '@/types';
 import { SearchInput } from '@/components/search-input';
+import { t } from '@/lang';
 
 interface Props {
     groups: Group[];
@@ -55,7 +56,7 @@ export default function NewGroup({ groups, people, channels }: Props) {
     const allOn = candidates.length > 0 && candidates.every((p) => d.user_ids.includes(p.user_id));
     const togglePerson = (id: number, on: boolean) =>
         form.setData('user_ids', on ? [...d.user_ids, id] : d.user_ids.filter((x) => x !== id));
-    const handleError = taken ? 'Já existe um grupo com esse identificador.' : form.errors.handle;
+    const handleError = taken ? t.groups.handleTaken : form.errors.handle;
 
     return (
         <form
@@ -68,20 +69,20 @@ export default function NewGroup({ groups, people, channels }: Props) {
             }}
         >
             <div className="flex-1 space-y-4 overflow-y-auto p-4 md:p-6">
-                <Trail ws={ws}>Novo grupo</Trail>
-                <h2 className="text-xl font-bold">Novo grupo</h2>
+                <Trail ws={ws}>{t.groups.new}</Trail>
+                <h2 className="text-xl font-bold">{t.groups.new}</h2>
                 <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_420px]">
                     <div className="space-y-4">
                         <fieldset className="min-w-0 space-y-3 rounded-lg border bg-card p-4">
-                            <legend className="sr-only">Informações</legend>
-                            <h3 className="font-bold">Informações</h3>
+                            <legend className="sr-only">{t.groups.info}</legend>
+                            <h3 className="font-bold">{t.groups.info}</h3>
                             <div className="grid gap-3 sm:grid-cols-2">
                                 <div className="space-y-1.5">
-                                    <Label htmlFor="g-name">Nome do grupo</Label>
+                                    <Label htmlFor="g-name">{t.groups.groupName}</Label>
                                     <Input
                                         id="g-name"
                                         autoFocus
-                                        placeholder="Ex.: Motoristas Curitiba"
+                                        placeholder={t.groups.groupNameExample}
                                         value={d.name}
                                         onChange={(e) => form.setData('name', e.target.value)}
                                         aria-invalid={!!form.errors.name}
@@ -89,7 +90,7 @@ export default function NewGroup({ groups, people, channels }: Props) {
                                     {form.errors.name && <p className="text-xs text-destructive">{form.errors.name}</p>}
                                 </div>
                                 <div className="space-y-1.5">
-                                    <Label htmlFor="g-handle">Identificador para menção</Label>
+                                    <Label htmlFor="g-handle">{t.groups.handle}</Label>
                                     <div className="relative">
                                         <span className="absolute top-1/2 left-2.5 -translate-y-1/2 font-mono text-muted-foreground">
                                             @
@@ -116,34 +117,31 @@ export default function NewGroup({ groups, people, channels }: Props) {
                                             handleError ? 'text-destructive' : 'text-muted-foreground',
                                         )}
                                     >
-                                        {handleError ??
-                                            (slug
-                                                ? `Use @${slug} para avisar todo o grupo.`
-                                                : 'Gerado a partir do nome.')}
+                                        {handleError ?? (slug ? t.groups.handleUse(slug) : t.groups.handleHelp)}
                                     </p>
                                 </div>
                             </div>
                             <div className="space-y-1.5">
-                                <Label htmlFor="g-desc">Descrição</Label>
+                                <Label htmlFor="g-desc">{t.common.description}</Label>
                                 <Textarea
                                     id="g-desc"
-                                    placeholder="Quem faz parte e para que serve"
+                                    placeholder={t.groups.descriptionExample}
                                     value={d.description}
                                     onChange={(e) => form.setData('description', e.target.value)}
                                 />
                             </div>
                             <div className="grid gap-3 sm:grid-cols-2">
                                 <div className="space-y-1.5">
-                                    <Label htmlFor="g-unit">Unidade</Label>
+                                    <Label htmlFor="g-unit">{t.groups.unit}</Label>
                                     <Input
                                         id="g-unit"
-                                        placeholder="Ex.: CD Curitiba"
+                                        placeholder={t.groups.unitExample}
                                         value={d.unit}
                                         onChange={(e) => form.setData('unit', e.target.value)}
                                     />
                                 </div>
                                 <div className="space-y-1.5">
-                                    <Label htmlFor="g-owner">Responsável</Label>
+                                    <Label htmlFor="g-owner">{t.groups.owner}</Label>
                                     <select
                                         id="g-owner"
                                         value={d.owner_id ?? ''}
@@ -152,7 +150,7 @@ export default function NewGroup({ groups, people, channels }: Props) {
                                         }
                                         className="h-8 w-full rounded-md border bg-background px-2"
                                     >
-                                        <option value="">Ninguém</option>
+                                        <option value="">{t.groups.nobody}</option>
                                         {people
                                             .filter((p) => p.role !== 'messages_only')
                                             .map((p) => (
@@ -165,15 +163,12 @@ export default function NewGroup({ groups, people, channels }: Props) {
                             </div>
                         </fieldset>
                         <fieldset className="min-w-0 space-y-3 rounded-lg border bg-card p-4">
-                            <legend className="sr-only">Perfil de acesso</legend>
+                            <legend className="sr-only">{t.common.accessProfile}</legend>
                             <div>
-                                <h3 className="font-bold">Perfil de acesso</h3>
-                                <p className="text-xs text-muted-foreground">
-                                    Vale para todas as pessoas do grupo. Quem estiver em dois grupos fica com o perfil
-                                    mais amplo.
-                                </p>
+                                <h3 className="font-bold">{t.common.accessProfile}</h3>
+                                <p className="text-xs text-muted-foreground">{t.groups.profileScope}</p>
                             </div>
-                            <div role="radiogroup" aria-label="Perfil de acesso" className="space-y-2">
+                            <div role="radiogroup" aria-label={t.common.accessProfile} className="space-y-2">
                                 {PROFILES.map((o) => {
                                     const on = d.profile === o.value;
                                     return (
@@ -209,9 +204,14 @@ export default function NewGroup({ groups, people, channels }: Props) {
                     </div>
                     <div className="space-y-4">
                         <fieldset className="min-w-0 space-y-3 rounded-lg border bg-card p-4">
-                            <legend className="sr-only">Pessoas</legend>
-                            <h3 className="font-bold">Pessoas · {d.user_ids.length} selecionadas</h3>
-                            <SearchInput label="Buscar pessoas" placeholder="Nome ou cargo" value={q} onChange={setQ} />
+                            <legend className="sr-only">{t.common.people}</legend>
+                            <h3 className="font-bold">{t.groups.selected(d.user_ids.length)}</h3>
+                            <SearchInput
+                                label={t.common.searchPeople}
+                                placeholder={t.common.nameOrTitle}
+                                value={q}
+                                onChange={setQ}
+                            />
                             <div className="overflow-hidden rounded-md border">
                                 <label className="flex items-center gap-2.5 border-b bg-muted px-3 py-2 text-xs font-semibold">
                                     <Checkbox
@@ -228,7 +228,7 @@ export default function NewGroup({ groups, people, channels }: Props) {
                                             )
                                         }
                                     />
-                                    <span className="flex-1">{q ? `Resultado de “${q}”` : 'Todas as pessoas'}</span>
+                                    <span className="flex-1">{q ? t.groups.resultOf(q) : t.groups.everyone}</span>
                                     <span className="font-normal text-muted-foreground">{candidates.length}</span>
                                 </label>
                                 <ul className="max-h-72 overflow-y-auto">
@@ -246,7 +246,7 @@ export default function NewGroup({ groups, people, channels }: Props) {
                                                         <span className="block font-semibold">{p.name}</span>
                                                         <span className="block truncate text-[11px] text-muted-foreground">
                                                             {p.title || p.email}
-                                                            {g ? ` · já está em ${g.name}` : ''}
+                                                            {g ? t.groups.alreadyIn(g.name) : ''}
                                                         </span>
                                                     </span>
                                                 </label>
@@ -258,12 +258,10 @@ export default function NewGroup({ groups, people, channels }: Props) {
                             {form.errors.user_ids && <p className="text-xs text-destructive">{form.errors.user_ids}</p>}
                         </fieldset>
                         <fieldset className="min-w-0 space-y-3 rounded-lg border bg-card p-4">
-                            <legend className="sr-only">Canais automáticos</legend>
+                            <legend className="sr-only">{t.groups.autoChannels}</legend>
                             <div>
-                                <h3 className="font-bold">Canais automáticos</h3>
-                                <p className="text-xs text-muted-foreground">
-                                    O grupo entra nesses canais agora e quem for adicionado depois também.
-                                </p>
+                                <h3 className="font-bold">{t.groups.autoChannels}</h3>
+                                <p className="text-xs text-muted-foreground">{t.groups.autoChannelsHelp}</p>
                             </div>
                             <div className="flex flex-wrap gap-1.5">
                                 {channels
@@ -277,7 +275,7 @@ export default function NewGroup({ groups, people, channels }: Props) {
                                             {c.name}
                                             <button
                                                 type="button"
-                                                aria-label={`Remover ${c.name}`}
+                                                aria-label={t.groups.removeNamed(c.name)}
                                                 className="max-md:-mr-2 max-md:p-2"
                                                 onClick={() =>
                                                     form.setData(
@@ -291,7 +289,7 @@ export default function NewGroup({ groups, people, channels }: Props) {
                                         </span>
                                     ))}
                                 <select
-                                    aria-label="Adicionar canal"
+                                    aria-label={t.groups.addChannel}
                                     value=""
                                     onChange={(e) =>
                                         e.target.value &&
@@ -299,7 +297,7 @@ export default function NewGroup({ groups, people, channels }: Props) {
                                     }
                                     className="h-6.5 rounded-md border border-dashed bg-transparent px-2 text-xs max-md:text-base"
                                 >
-                                    <option value="">+ Adicionar canal</option>
+                                    <option value="">{t.groups.plusChannel}</option>
                                     {channels
                                         .filter((c) => !d.channel_ids.includes(Number(c.id)))
                                         .map((c) => (
@@ -314,7 +312,7 @@ export default function NewGroup({ groups, people, channels }: Props) {
                                     checked={d.own_channel}
                                     onCheckedChange={(v) => form.setData('own_channel', v)}
                                 />
-                                Criar também {slug ? `#${slug}` : 'um canal'}, só para o grupo
+                                {t.groups.ownChannel(slug)}
                             </label>
                         </fieldset>
                     </div>
@@ -322,16 +320,14 @@ export default function NewGroup({ groups, people, channels }: Props) {
             </div>
             <div className="sticky bottom-0 flex flex-wrap items-center gap-2 border-t bg-background px-4 py-3 md:px-6">
                 <p className="flex-1 text-muted-foreground">
-                    {d.user_ids.length
-                        ? `${d.user_ids.length} ${d.user_ids.length === 1 ? 'pessoa vai' : 'pessoas vão'} receber um aviso de que entraram no grupo.`
-                        : 'Selecione ao menos uma pessoa.'}
+                    {d.user_ids.length ? t.groups.willBeTold(d.user_ids.length) : t.groups.pickSomeone}
                 </p>
                 <Button type="button" variant="outline" render={<Link href={`/w/${ws}/admin/groups`} />}>
-                    Cancelar
+                    {t.common.cancel}
                 </Button>
                 <Button type="submit" disabled={!valid || form.processing}>
                     <Check />
-                    Criar grupo
+                    {t.groups.create}
                 </Button>
             </div>
         </form>

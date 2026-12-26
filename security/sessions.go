@@ -18,6 +18,7 @@ import (
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
+	"app/lang"
 	"app/mails"
 	"app/models"
 	"app/services/identity"
@@ -111,7 +112,7 @@ func FinishLogin(r *web.Request, user *models.User, remember, byEmail bool) *web
 
 func SendPasswordLink(r *web.Request, email string) error {
 	return auth.SendResetLinkWith(r, email, func(ctx context.Context, user *models.User, link string) error {
-		brand, err := platform.Brand(ctx)
+		brand, err := platform.Brand(ctx, user)
 		if err != nil {
 			return err
 		}
@@ -135,13 +136,13 @@ func ConfirmPassword(r *web.Request) error {
 	}
 	_, err = rate.Attempt(r, "confirm-password:"+user.AuthIdentifier(), rate.PerMinute(10), rate.PerHour(30))
 	if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
-		return tooMany.On("current_password", "Muitas tentativas. Tente de novo em :seconds s.")
+		return tooMany.On("current_password", lang.T(r, "Too many tries. Try again in :seconds s."))
 	}
 	if err != nil {
 		return err
 	}
 	if !hash.Check(form.CurrentPassword, *user.Password) {
-		return &web.InputError{Fields: validation.Errors{{Field: "current_password", Messages: []string{"Senha incorreta."}}}}
+		return &web.InputError{Fields: validation.Errors{{Field: "current_password", Messages: []string{"Wrong password."}}}}
 	}
 
 	return nil

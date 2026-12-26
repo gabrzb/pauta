@@ -2,7 +2,6 @@ package workspaces
 
 import (
 	"errors"
-	"fmt"
 	"strings"
 
 	"go.laravel.com/inertia"
@@ -10,6 +9,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/lang"
 	"app/models"
 	"app/rules"
 	"app/services/access"
@@ -23,7 +23,7 @@ type NewWorkspace struct {
 
 func (f *NewWorkspace) Rules() validation.Rules {
 	return validation.For(f,
-		rule.Field(&f.Name, rule.Required.Message("Dê um nome ao workspace."), rule.Min(2), rule.Max(80)),
+		rule.Field(&f.Name, rule.Required.Message("Give the workspace a name."), rule.Min(2), rule.Max(80)),
 		rules.AdminEmail(&f.AdminEmail),
 	)
 }
@@ -47,12 +47,12 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if workspaces.Slug(form.Name) == "" {
-		return web.Invalid("name", "Use ao menos uma letra ou número no nome.")
+		return web.Invalid("name", "Use at least one letter or number in the name.")
 	}
 
 	ws, err := workspaces.Create(r, models.CurrentUser(r), strings.Join(strings.Fields(form.Name), " "), form.AdminEmail)
 	if elsewhere, ok := errors.AsType[*access.AdministersElsewhere](err); ok {
-		return web.Invalid("admin_email", elsewhere.Error())
+		return web.Invalid("admin_email", elsewhere.Text(r))
 	}
 	if errors.Is(err, workspaces.ErrSuperadmin) {
 		return web.Invalid("admin_email", err.Error())
@@ -60,7 +60,7 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "success", fmt.Sprintf("Workspace %s criado. Convite enviado a %s", ws.Name, strings.ToLower(form.AdminEmail)))
+	inertia.Flash(r, "success", lang.T(r, "Workspace %s created. Invite sent to %s", ws.Name, strings.ToLower(form.AdminEmail)))
 
 	return web.Back()
 }

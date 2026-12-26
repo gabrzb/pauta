@@ -12,6 +12,7 @@ import { formatSize } from '@/lib/uploads';
 import { cn } from '@/lib/utils';
 import { convLabel, messagePath, useWorkspace } from '@/lib/workspace';
 import type { Attachment, Message } from '@/types';
+import { t } from '@/lang';
 
 export const fileIcon = { pdf: FileText, image: Image, spreadsheet: FileSpreadsheet, text: FileText };
 type Sent = Pick<Message, 'userId' | 'convId' | 'ts'>;
@@ -26,7 +27,7 @@ export function ImageViewer({ a, by, m, onClose }: { a: Attachment; by: Sent; m?
     const share = (m: Message) => {
         const url = `${location.origin}${messagePath(s.ws, m)}`;
         if (navigator.share) navigator.share({ title: a.name, url }).catch(() => {});
-        else copy(url, 'Link copiado');
+        else copy(url, t.common.linkCopied);
     };
     const tool =
         'flex h-10 items-center gap-2 rounded-lg bg-white/10 px-3 text-sm font-semibold text-white outline-none hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-white/70';
@@ -35,19 +36,19 @@ export function ImageViewer({ a, by, m, onClose }: { a: Attachment; by: Sent; m?
             {m && !m.parentId && (
                 <button className={tool} onClick={() => (onClose(), setReplying(m))}>
                     <Reply className="size-4" />
-                    Responder
+                    {t.chat.reply}
                 </button>
             )}
             {inPhoneApp() ? (
                 <a href={`${src}#share`} {...newTab} className={tool}>
                     <Share className="size-4" />
-                    Compartilhar
+                    {t.files.share}
                 </a>
             ) : (
                 m && (
                     <button className={tool} onClick={() => share(m)}>
                         <Share className="size-4" />
-                        Compartilhar
+                        {t.files.share}
                     </button>
                 )
             )}
@@ -62,7 +63,7 @@ export function ImageViewer({ a, by, m, onClose }: { a: Attachment; by: Sent; m?
                     <DialogPrimitive.Title className="sr-only">{a.name}</DialogPrimitive.Title>
                     <header className="flex items-center gap-3 p-4">
                         <DialogPrimitive.Close
-                            aria-label="Fechar"
+                            aria-label={t.common.close}
                             className={cn(tool, 'w-10 justify-center px-0 md:hidden')}
                         >
                             <X className="size-5" />
@@ -71,7 +72,7 @@ export function ImageViewer({ a, by, m, onClose }: { a: Attachment; by: Sent; m?
                         <div className="min-w-0 flex-1">
                             <p className="truncate font-bold">{author.name}</p>
                             <p className="truncate text-xs text-white/70">
-                                <span className="hidden md:inline">em </span>
+                                <span className="hidden md:inline">{t.chat.in} </span>
                                 {where} · {when(by.ts)}
                                 <span className="hidden md:inline">
                                     {' '}
@@ -81,14 +82,14 @@ export function ImageViewer({ a, by, m, onClose }: { a: Attachment; by: Sent; m?
                         </div>
                         <div className="hidden items-center gap-2 md:flex">
                             <button
-                                aria-label="Diminuir zoom"
+                                aria-label={t.files.zoomOut}
                                 className={cn(tool, 'w-10 justify-center px-0')}
                                 onClick={() => setZoom((z) => Math.max(0.5, z - 0.25))}
                             >
                                 <ZoomOut className="size-5" />
                             </button>
                             <button
-                                aria-label="Aumentar zoom"
+                                aria-label={t.files.zoomIn}
                                 className={cn(tool, 'w-10 justify-center px-0')}
                                 onClick={() => setZoom((z) => Math.min(3, z + 0.25))}
                             >
@@ -102,10 +103,10 @@ export function ImageViewer({ a, by, m, onClose }: { a: Attachment; by: Sent; m?
                             className={cn(tool, 'max-md:w-10 max-md:justify-center max-md:px-0')}
                         >
                             <Download className="size-4" />
-                            <span className="max-md:sr-only">Baixar</span>
+                            <span className="max-md:sr-only">{t.files.download}</span>
                         </a>
                         <DialogPrimitive.Close
-                            aria-label="Fechar"
+                            aria-label={t.common.close}
                             className={cn(tool, 'hidden w-10 justify-center px-0 md:flex')}
                         >
                             <X className="size-5" />
@@ -123,7 +124,8 @@ export function ImageViewer({ a, by, m, onClose }: { a: Attachment; by: Sent; m?
                         />
                     </div>
                     <footer className="flex flex-col items-center gap-3 p-4 text-sm text-white/80">
-                        1 de 1 · {Math.round(zoom * 100)}%<div className="flex gap-3 md:hidden">{replyAndShare}</div>
+                        {t.files.zoomed(Math.round(zoom * 100))}
+                        <div className="flex gap-3 md:hidden">{replyAndShare}</div>
                     </footer>
                 </DialogPrimitive.Popup>
             </DialogPrimitive.Portal>
@@ -143,7 +145,7 @@ export function AttachmentCard({ a, by, m, sending }: { a: Attachment; by: Sent;
                 <a
                     href={`/w/${ws}/files/${a.id}`}
                     {...newTab}
-                    aria-label={`Abrir ${a.name}`}
+                    aria-label={t.files.openNamed(a.name)}
                     onClick={(e) => (e.preventDefault(), setOpen(true))}
                 >
                     <img
@@ -179,7 +181,7 @@ export function AttachmentCard({ a, by, m, sending }: { a: Attachment; by: Sent;
                 <Button
                     variant="ghost"
                     size="icon-sm"
-                    aria-label={`Compartilhar ${a.name}`}
+                    aria-label={t.files.shareNamed(a.name)}
                     render={<a href={`/w/${ws}/files/${a.id}#share`} {...newTab} />}
                 >
                     <Share />
@@ -189,7 +191,7 @@ export function AttachmentCard({ a, by, m, sending }: { a: Attachment; by: Sent;
                 <Button
                     variant="ghost"
                     size="icon-sm"
-                    aria-label={`Baixar ${a.name}`}
+                    aria-label={t.files.downloadNamed(a.name)}
                     render={<a href={`/w/${ws}/files/${a.id}`} {...newTab} />}
                 >
                     <Download />

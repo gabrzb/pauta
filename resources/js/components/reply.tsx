@@ -5,6 +5,7 @@ import { plain } from '@/components/rich-text';
 import { cn } from '@/lib/utils';
 import { useWorkspace } from '@/lib/workspace';
 import type { Message } from '@/types';
+import { t } from '@/lang';
 
 let replying: Message | null = null;
 const replyListeners = new Set<() => void>();
@@ -31,7 +32,7 @@ export function Quote({ q, onClose }: { q: NonNullable<Message['replyTo']>; onCl
         >
             <legend className="-ml-1.5 flex max-w-full items-center gap-1.5 px-1.5 text-sm leading-5 font-semibold">
                 <Avatar user={who} size={20} className="rounded-sm text-[8px]!" />
-                <span className="truncate">{onClose ? `Respondendo a ${who.name}` : who.name}</span>
+                <span className="truncate">{onClose ? t.chat.replyingTo(who.name) : who.name}</span>
             </legend>
             <div className="flex items-start gap-2">
                 <button
@@ -41,12 +42,12 @@ export function Quote({ q, onClose }: { q: NonNullable<Message['replyTo']>; onCl
                     }
                 >
                     <span className="line-clamp-3 text-muted-foreground">
-                        {q.text ? plain(q.text) : 'Mensagem apagada'}
+                        {q.text ? plain(q.text) : t.chat.deletedMessage}
                     </span>
                 </button>
                 {onClose && (
                     <button
-                        aria-label="Cancelar resposta"
+                        aria-label={t.chat.cancelReply}
                         onClick={onClose}
                         className="relative z-10 p-0.5 hover:bg-accent max-md:-my-2 max-md:-mr-1.5 max-md:p-3"
                     >

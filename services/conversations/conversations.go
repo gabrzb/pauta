@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/model"
 
 	"app/events"
+	"app/lang"
 	"app/models"
 	"app/policies"
 )
@@ -21,11 +22,10 @@ const (
 	AccessDenied  = "denied"
 )
 
-var (
-	ErrArchived = auth.Deny("Este canal está arquivado.")
-	ErrNoBrowse = auth.Deny("Seu perfil só permite os canais do seu grupo. Peça acesso ao responsável.")
-	ErrNoDM     = auth.Deny("Seu perfil só abre conversa com quem está nos seus canais.")
-)
+// Archived is why nobody writes in an archived channel.
+func Archived(ctx context.Context) error {
+	return auth.Deny(lang.T(ctx, "This channel is archived."))
+}
 
 type Channel struct {
 	Name        string
@@ -113,9 +113,9 @@ func Join(ctx context.Context, actor *models.Actor, id int64) (*models.Conversat
 	case conv.Kind != models.KindChannel || conv.Private:
 		return nil, auth.DenyAsNotFound()
 	case !Browses(actor):
-		return nil, ErrNoBrowse
+		return nil, auth.Deny(lang.T(ctx, "Your profile only allows your group's channels. Ask your manager for access."))
 	case conv.ArchivedAt != nil:
-		return nil, ErrArchived
+		return nil, Archived(ctx)
 	}
 
 	return conv, Enroll(ctx, conv, actor.UserID)
@@ -130,7 +130,7 @@ func AddPeople(ctx context.Context, actor *models.Actor, id int64, userIDs []int
 		return err
 	}
 	if conv.ArchivedAt != nil {
-		return ErrArchived
+		return Archived(ctx)
 	}
 	found, err := Directory(ctx, actor)
 	if err != nil {

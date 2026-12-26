@@ -131,7 +131,7 @@ func watch(win *mygo.Window, server *Server) {
 	site.OnDownloadDone(func(d *mygo.Download) {
 		if d.Err != nil {
 			log.Println("downloading:", d.Err)
-			go warn(win, errors.New("Não foi possível baixar o arquivo. Tente de novo."))
+			go warn(win, errors.New("Couldn't download the file. Try again."))
 
 			return
 		}
@@ -194,7 +194,7 @@ func openFile(win *mygo.Window, link string) {
 	dir, err := folder(phone)
 	if err != nil {
 		log.Println("finding where to download:", err)
-		warn(win, errors.New("Não foi possível baixar o arquivo. Tente de novo."))
+		warn(win, errors.New("Couldn't download the file. Try again."))
 
 		return
 	}
@@ -216,7 +216,7 @@ func openFile(win *mygo.Window, link string) {
 	}
 	if err != nil {
 		log.Println("handing over a file:", err)
-		warn(win, errors.New("Não foi possível salvar ou compartilhar o arquivo. Tente de novo."))
+		warn(win, errors.New("Couldn't save or share the file. Try again."))
 	}
 }
 
@@ -242,5 +242,7 @@ func folder(phone bool) (string, error) {
 }
 
 func warn(win *mygo.Window, err error) {
-	_, _ = mygo.Dialog.Message(mygo.MessageOptions{Parent: win, Type: mygo.MessageWarning, Title: "Pauta", Message: err.Error()})
+	language, _ := win.Page().Eval("document.documentElement.lang")
+	tag, _ := language.(string)
+	_, _ = mygo.Dialog.Message(mygo.MessageOptions{Parent: win, Type: mygo.MessageWarning, Title: "Pauta", Message: translate(tag, err.Error())})
 }

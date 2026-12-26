@@ -32,6 +32,7 @@ var publicRoutes = []string{
 	"/auth/{provider}/redirect", // Google login
 	"/auth/{provider}/callback", // validates the OAuth state
 	"/invite/{code}",
+	"/language",                        // picks the language of the login page, in a cookie
 	"/setup",                           // 404 without the install's token in the session, and once it is done
 	"/setup/code",                      // same
 	"/setup/key",                       // same

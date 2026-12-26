@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/model"
 
 	"app/events"
+	"app/lang"
 	"app/models"
 )
 
@@ -32,7 +33,7 @@ func OpenDM(ctx context.Context, actor *models.Actor, userIDs []int64) (int64, e
 			return 0, err
 		}
 		if near != len(others) {
-			return 0, ErrNoDM
+			return 0, auth.Deny(lang.T(ctx, "Your profile only allows conversations with people in your channels."))
 		}
 	}
 

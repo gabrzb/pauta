@@ -18,7 +18,7 @@ import (
 	"app/services/identity"
 )
 
-const expiredLink = "Este link expirou ou já foi usado. Peça um novo."
+const expiredLink = "This link expired or was already used. Ask for a new one."
 
 type ForgotPassword struct {
 	Email string `json:"email" transform:"lowercase"`
@@ -82,7 +82,7 @@ func Update(r *web.Request) *web.Response {
 		return web.Invalid("password", expiredLink)
 	}
 	if hash.Check(form.Password, previous.AuthPassword()) {
-		return web.Invalid("password", "Use uma senha diferente da anterior.")
+		return web.Invalid("password", "Use a password different from the last one.")
 	}
 
 	user, err := db.TransactionValue(r, func(ctx context.Context) (*models.User, error) {

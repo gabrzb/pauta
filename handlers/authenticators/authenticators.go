@@ -6,6 +6,7 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
+	"app/lang"
 	"app/models"
 	"app/security"
 	"app/services/identity"
@@ -42,17 +43,17 @@ func Update(r *web.Request) *web.Response {
 	}
 	secret, ok := r.Session().Value[string](secretKey)
 	if !ok {
-		return web.Invalid("code", "Esta configuração expirou. Comece de novo.")
+		return web.Invalid("code", "This setup expired. Start again.")
 	}
 	err = identity.EnableAuthenticator(r, models.CurrentUser(r), secret, form.Code)
 	if errors.Is(err, identity.ErrInvalidCode) {
-		return web.Invalid("code", "Código incorreto. Confira o código atual no aplicativo.")
+		return web.Invalid("code", "Wrong code. Check the current code in the app.")
 	}
 	if err != nil {
 		return web.Fail(err)
 	}
 	r.Session().Forget(secretKey)
-	inertia.Flash(r, "success", "Autenticador ativado")
+	inertia.Flash(r, "success", lang.T(r, "Authenticator turned on"))
 
 	return web.Back()
 }
@@ -68,7 +69,7 @@ func Destroy(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "success", "Autenticador removido")
+	inertia.Flash(r, "success", lang.T(r, "Authenticator removed"))
 
 	return web.Back()
 }

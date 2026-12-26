@@ -5,6 +5,7 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
+	"app/lang"
 	"app/policies"
 	"app/security"
 	"app/services/people"
@@ -28,7 +29,7 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "toast", "Link para "+user.Name+" criar uma senha nova enviado por e-mail")
+	inertia.Flash(r, "toast", lang.T(r, "Link for %s to create a new password sent by e-mail", user.Name))
 
 	return web.Back()
 }

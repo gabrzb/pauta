@@ -8,6 +8,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { t } from '@/lang';
 
 export function FormDialog(props: {
     title: string;
@@ -36,7 +37,7 @@ export function FormDialog(props: {
                     {props.children}
                     <DialogFooter>
                         <Button type="button" variant="outline" onClick={props.onClose}>
-                            Cancelar
+                            {t.common.cancel}
                         </Button>
                         <Button type="submit" disabled={props.processing}>
                             {props.action}

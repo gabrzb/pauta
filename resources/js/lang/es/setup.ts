@@ -1,0 +1,47 @@
+import type en from '../en/setup';
+
+const messages: typeof en = {
+    step: (n: number) => `Paso ${n} de 5`,
+    accountTitle: 'Crea la cuenta de superadmin',
+    accountSub:
+        'Crea los workspaces y cuida la plataforma, pero no participa en las conversaciones. Para conversar, usarás otra cuenta, con otro correo.',
+    mailTitle: 'Configura el envío de correos',
+    mailSub: (starttls: string) => `Las invitaciones y los códigos de acceso salen por aquí. ${starttls}`,
+    testing: 'Probando',
+    testAndSave: 'Probar y guardar',
+    testGoesTo: (email: string) => `Un correo de prueba va a ${email}. Si el envío falla, no se guarda nada.`,
+    confirmTitle: 'Confirma tu correo',
+    confirmSub: 'Cada vez que entres, un código va a esta dirección. Si está mal, corrígela ahora.',
+    yourEmail: 'Tu correo',
+    sendCode: 'Enviar código',
+    didntArrive: '¿No llegó? Revisa el spam o',
+    changeMail: 'cambia el servidor de correo',
+    keepKeySub: 'Solo aparece ahora. Guárdala en un gestor de contraseñas o anótala en un lugar seguro.',
+    keyTitle: 'Genera una clave de acceso',
+    keySub: 'Si el correo deja de funcionar, el código para entrar no llega. Con la clave, entras igual.',
+    keyAgain: 'Ya generaste una clave. Si no la guardaste, genera otra: la anterior deja de funcionar.',
+    createAnotherKey: 'Generar otra clave',
+    createKey: 'Generar clave',
+    brandTitle: 'Nombre y logo',
+    brandSub: 'Aparecen en el inicio de sesión, la pestaña del navegador y los correos. Puedes cambiarlos después.',
+    workspaceTitle: 'Crea el primer workspace',
+    workspaceSub: (days: string, email: string) =>
+        `Quien administra recibe una invitación por correo, válida por ${days}. Si eres tú, usa una dirección distinta de ${email}.`,
+    createAndFinish: 'Crear y terminar',
+    finish: 'Terminar sin workspace',
+    logo: 'Logo',
+    logoFile: 'Archivo del logo',
+    changeLogo: 'Cambiar logo',
+    removeLogo: 'Quitar logo',
+    logoHelp: 'PNG o JPG de hasta 2 MB. El cambio se aplica al instante.',
+    starttls: 'La conexión usa STARTTLS, normalmente en el puerto 587. El puerto 465 no funciona.',
+    server: 'Servidor',
+    serverExample: 'smtp.ejemplo.com',
+    port: 'Puerto',
+    user: 'Usuario',
+    passwordSet: 'Contraseña definida. Complétala solo para cambiarla.',
+    from: 'Correo del remitente',
+    fromExample: 'no-responder@ejemplo.com',
+};
+
+export default messages;

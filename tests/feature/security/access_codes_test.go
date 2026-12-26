@@ -11,6 +11,7 @@ import (
 
 	"app/database/factories"
 	"app/handlers/codelogins"
+	"app/lang"
 	"app/models"
 	"app/services/identity"
 	"app/services/people"
@@ -29,7 +30,7 @@ func TestAccessCodesCantBeGuessedOverAndOver(t *testing.T) {
 		if i%2 == 0 {
 			path = "/login/code/preview"
 		}
-		guesser.PostJSON(path, map[string]string{"code": fmt.Sprintf("AT-ZZZZZZ%02d", i)}).AssertInvalidMessage("code", codelogins.InvalidMessage)
+		guesser.PostJSON(path, map[string]string{"code": fmt.Sprintf("AT-ZZZZZZ%02d", i)}).AssertInvalidMessage("code", lang.In(lang.Portuguese, codelogins.InvalidMessage))
 	}
 
 	guesser.PostJSON("/login/code", map[string]string{"code": code}).AssertInvalid("code").AssertGuest()
@@ -93,8 +94,8 @@ func TestABlockedOrRemovedEmployeesCodeLetsNobodyIn(t *testing.T) {
 
 	for _, c := range codes {
 		browser := client.NewBrowser().From("/login/code")
-		browser.PostJSON("/login/code/preview", map[string]string{"code": c}).AssertInvalidMessage("code", codelogins.InvalidMessage)
-		browser.PostJSON("/login/code", map[string]string{"code": c}).AssertInvalidMessage("code", codelogins.InvalidMessage).AssertGuest()
+		browser.PostJSON("/login/code/preview", map[string]string{"code": c}).AssertInvalidMessage("code", lang.In(lang.Portuguese, codelogins.InvalidMessage))
+		browser.PostJSON("/login/code", map[string]string{"code": c}).AssertInvalidMessage("code", lang.In(lang.Portuguese, codelogins.InvalidMessage)).AssertGuest()
 	}
 }
 

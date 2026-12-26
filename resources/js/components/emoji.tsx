@@ -3,6 +3,7 @@ import { Popover } from '@base-ui/react/popover';
 import { Apple, Car, Clock, Flag, Hash, Lightbulb, PawPrint, Search, Smile, Trophy, Users } from 'lucide-react';
 import { BackCloses } from '@/lib/back';
 import { cn, isPhone } from '@/lib/utils';
+import { locale, t } from '@/lang';
 
 interface Emoji {
     unicode: string;
@@ -13,15 +14,15 @@ interface Emoji {
 }
 
 const GROUPS = [
-    { id: 0, label: 'Carinhas e emoções', icon: Smile },
-    { id: 1, label: 'Pessoas e corpo', icon: Users },
-    { id: 3, label: 'Animais e natureza', icon: PawPrint },
-    { id: 4, label: 'Comida e bebida', icon: Apple },
-    { id: 5, label: 'Viagens e lugares', icon: Car },
-    { id: 6, label: 'Atividades', icon: Trophy },
-    { id: 7, label: 'Objetos', icon: Lightbulb },
-    { id: 8, label: 'Símbolos', icon: Hash },
-    { id: 9, label: 'Bandeiras', icon: Flag },
+    { id: 0, label: t.chat.emojiGroups.smileys, icon: Smile },
+    { id: 1, label: t.chat.emojiGroups.people, icon: Users },
+    { id: 3, label: t.chat.emojiGroups.animals, icon: PawPrint },
+    { id: 4, label: t.chat.emojiGroups.food, icon: Apple },
+    { id: 5, label: t.chat.emojiGroups.travel, icon: Car },
+    { id: 6, label: t.chat.emojiGroups.activities, icon: Trophy },
+    { id: 7, label: t.chat.emojiGroups.objects, icon: Lightbulb },
+    { id: 8, label: t.chat.emojiGroups.symbols, icon: Hash },
+    { id: 9, label: t.chat.emojiGroups.flags, icon: Flag },
 ];
 
 const RECENT_KEY = 'pauta:recent-emojis';
@@ -38,9 +39,15 @@ export const recent = (): string[] => {
 const remember = (e: string) =>
     localStorage.setItem(RECENT_KEY, JSON.stringify([e, ...recent().filter((x) => x !== e)].slice(0, 16)));
 
+const DATA: Record<string, () => Promise<{ default: unknown }>> = {
+    pt: () => import('emojibase-data/pt/compact.json'),
+    en: () => import('emojibase-data/en/compact.json'),
+    es: () => import('emojibase-data/es/compact.json'),
+};
+
 let loading: Promise<Emoji[]> | null = null;
 const loadEmojis = () =>
-    (loading ??= import('emojibase-data/pt/compact.json').then((m) =>
+    (loading ??= (DATA[locale.slice(0, 2)] ?? DATA.en)().then((m) =>
         (m.default as Emoji[]).filter((e) => e.group !== undefined && e.group !== 2),
     ));
 
@@ -138,7 +145,7 @@ function Grid({ onPick }: { onPick: (emoji: string) => void }) {
         <div className="flex flex-col">
             <div className="border-b p-2">
                 <label className="relative block">
-                    <span className="sr-only">Buscar emoji</span>
+                    <span className="sr-only">{t.chat.searchEmoji}</span>
                     <Search className="absolute top-1/2 left-2.5 -translate-y-1/2 size-4 text-muted-foreground" />
                     <input
                         autoFocus={!isPhone()}
@@ -150,14 +157,14 @@ function Grid({ onPick }: { onPick: (emoji: string) => void }) {
                                 onPick(found[0].unicode);
                             }
                         }}
-                        placeholder="Buscar emoji"
+                        placeholder={t.chat.searchEmoji}
                         className="h-8 w-full rounded-md border bg-background pr-2 pl-8 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:h-10 md:text-sm"
                     />
                 </label>
             </div>
             {!found && (
-                <nav aria-label="Categorias" className="flex justify-between border-b px-1.5 py-1">
-                    {[{ id: -1, label: 'Usados recentemente', icon: Clock }, ...GROUPS].map((g) => (
+                <nav aria-label={t.chat.categories} className="flex justify-between border-b px-1.5 py-1">
+                    {[{ id: -1, label: t.chat.recentEmojis, icon: Clock }, ...GROUPS].map((g) => (
                         <button
                             key={g.id}
                             type="button"
@@ -175,16 +182,16 @@ function Grid({ onPick }: { onPick: (emoji: string) => void }) {
             )}
             <div ref={body} className="h-72 overflow-y-auto px-1.5 pb-1.5">
                 {!all ? (
-                    <p className="p-4 text-center text-sm text-muted-foreground">Carregando emojis…</p>
+                    <p className="p-4 text-center text-sm text-muted-foreground">{t.chat.loadingEmojis}</p>
                 ) : found ? (
                     found.length ? (
-                        section('emoji-results', `Resultados · ${found.length}`, found)
+                        section('emoji-results', t.chat.results(found.length), found)
                     ) : (
-                        <p className="p-4 text-center text-sm text-muted-foreground">Nenhum emoji para “{q}”.</p>
+                        <p className="p-4 text-center text-sm text-muted-foreground">{t.chat.noEmoji(q)}</p>
                     )
                 ) : (
                     <>
-                        {section('emoji-group--1', 'Usados recentemente', recents)}
+                        {section('emoji-group--1', t.chat.recentEmojis, recents)}
                         {groups.map((g) => section(`emoji-group-${g.id}`, g.label, g.list))}
                     </>
                 )}
@@ -196,7 +203,7 @@ function Grid({ onPick }: { onPick: (emoji: string) => void }) {
                         <span className="truncate">{hover.label}</span>
                     </>
                 ) : (
-                    'Escolha um emoji'
+                    t.chat.pickEmoji
                 )}
             </p>
         </div>

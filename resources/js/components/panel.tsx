@@ -27,6 +27,7 @@ import { CloseButton } from '@/components/shell';
 import { Checkbox } from '@/components/ui/checkbox';
 import { newTab } from '@/lib/platform';
 import { formatSize } from '@/lib/uploads';
+import { t } from '@/lang';
 
 function Head({ title, sub, onClose }: { title: string; sub?: ReactNode; onClose: () => void }) {
     return (
@@ -52,8 +53,8 @@ function Thread({ id, onClose }: { id: string; onClose: () => void }) {
     if (!root)
         return (
             <>
-                <Head title="Thread" onClose={onClose} />
-                <p className="p-4 text-muted-foreground">Esta mensagem foi excluída.</p>
+                <Head title={t.chat.thread} onClose={onClose} />
+                <p className="p-4 text-muted-foreground">{t.chat.messageDeleted}</p>
             </>
         );
     const replies = s.messages.filter((m) => m.parentId === id);
@@ -61,11 +62,11 @@ function Thread({ id, onClose }: { id: string; onClose: () => void }) {
     const conv = s.conv(root.convId)!;
     return (
         <>
-            <Head title="Thread" sub={convLabel(conv)} onClose={onClose} />
+            <Head title={t.chat.thread} sub={convLabel(conv)} onClose={onClose} />
             <div className="min-h-0 flex-1 overflow-y-auto py-2">
                 <MessageRow m={root} inThread />
                 <div className="flex items-center gap-2 px-4 py-2 text-xs text-muted-foreground">
-                    {total} {total === 1 ? 'resposta' : 'respostas'}
+                    {t.chat.replies(total)}
                     <span className="h-px flex-1 bg-border" />
                 </div>
                 {olderReplies > 0 && (
@@ -84,7 +85,7 @@ function Thread({ id, onClose }: { id: string; onClose: () => void }) {
                             }
                         >
                             {loadingOlder && <Loader2 className="animate-spin" />}
-                            Respostas anteriores
+                            {t.chat.olderReplies}
                         </Button>
                     </div>
                 )}
@@ -92,7 +93,7 @@ function Thread({ id, onClose }: { id: string; onClose: () => void }) {
                 {newerReplies && (
                     <div className="flex justify-center py-2">
                         <Button variant="outline" size="sm" onClick={() => openPanel(`thread:${id}`)}>
-                            Ir para as respostas recentes
+                            {t.chat.latestReplies}
                         </Button>
                     </div>
                 )}
@@ -103,7 +104,7 @@ function Thread({ id, onClose }: { id: string; onClose: () => void }) {
                         compact
                         convId={root.convId}
                         draftKey={`thread:${id}`}
-                        placeholder="Responder…"
+                        placeholder={t.chat.replyPlaceholder}
                         onSubmit={(t, f) => {
                             const send = () => {
                                 act.send(root.convId, t, id, f);
@@ -115,7 +116,7 @@ function Thread({ id, onClose }: { id: string; onClose: () => void }) {
                     />
                     <label className="flex items-center gap-2 text-xs text-muted-foreground">
                         <Checkbox checked={alsoSend} onCheckedChange={(v) => setAlsoSend(!!v)} />
-                        Também enviar para {conv.kind === 'channel' ? `#${conv.name}` : 'a conversa'}
+                        {t.chat.alsoSend(conv.kind === 'channel' ? `#${conv.name}` : t.chat.theConversation)}
                     </label>
                 </div>
             )}
@@ -130,7 +131,7 @@ function Profile({ id, onClose }: { id: string; onClose: () => void }) {
     const here = open?.kind === 'dm' && open.members.includes(id) && id !== s.me.id;
     return (
         <>
-            <Head title="Perfil" onClose={onClose} />
+            <Head title={t.common.profile} onClose={onClose} />
             <div className="flex-1 space-y-4.5 overflow-y-auto p-5">
                 <Avatar user={u} size={88} className="rounded-[14px] text-[28px]!" />
                 <div className="text-[13px] text-muted-foreground">
@@ -138,19 +139,19 @@ function Profile({ id, onClose }: { id: string; onClose: () => void }) {
                     <p>{[u.title, s.workspace.name].filter(Boolean).join(' · ')}</p>
                     <p className="mt-1 flex items-center gap-1.5">
                         <PresenceDot presence={u.presence} />
-                        {u.presence === 'online' ? 'Ativo' : `Visto ${u.lastSeen}`}
+                        {u.presence === 'online' ? 'Ativo' : t.chat.seen(u.lastSeen)}
                     </p>
                     {u.status && <p className="mt-1">{u.status}</p>}
                 </div>
                 {u.id === s.me.id ? (
                     <Button variant="outline" render={<Link href={`/w/${s.ws}/profile?edit`} />}>
-                        Editar perfil
+                        {t.chat.editProfile}
                     </Button>
                 ) : (
                     !here && (
                         <Button onClick={() => openDm(s.ws, u.id)}>
                             <MessageCircle />
-                            Mensagem
+                            {t.common.message}
                         </Button>
                     )
                 )}
@@ -159,7 +160,7 @@ function Profile({ id, onClose }: { id: string; onClose: () => void }) {
                     <div className="flex gap-3">
                         <Mail className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
                         <div className="min-w-0 break-words">
-                            <dt className="text-xs text-muted-foreground">E-mail</dt>
+                            <dt className="text-xs text-muted-foreground">{t.common.email}</dt>
                             <dd>
                                 <a className="text-primary hover:underline" href={`mailto:${u.email}`}>
                                     {u.email}
@@ -170,7 +171,7 @@ function Profile({ id, onClose }: { id: string; onClose: () => void }) {
                     <div className="flex gap-3">
                         <Users className="mt-0.5 size-4 text-muted-foreground" />
                         <div>
-                            <dt className="text-xs text-muted-foreground">Função no workspace</dt>
+                            <dt className="text-xs text-muted-foreground">{t.chat.workspaceRole}</dt>
                             <dd>{u.role && ROLE_LABELS[u.role]}</dd>
                         </div>
                     </div>
@@ -191,7 +192,7 @@ function InThisDm({ person }: { person: string }) {
         <>
             {common.length > 1 && (
                 <section className="space-y-2 border-t pt-3.5">
-                    <h4 className={heading}>Workspaces em comum</h4>
+                    <h4 className={heading}>{t.chat.sharedWorkspaces}</h4>
                     <ul className="space-y-2">
                         {common.map((ws) => (
                             <li key={ws} className="flex items-center gap-2 text-[13px]">
@@ -200,13 +201,13 @@ function InThisDm({ person }: { person: string }) {
                                     {s.workspaces.find((w) => w.id === ws)?.name}
                                 </span>
                                 {ws === s.ws ? (
-                                    <span className="text-xs text-muted-foreground">esta conversa</span>
+                                    <span className="text-xs text-muted-foreground">{t.chat.thisConversation}</span>
                                 ) : (
                                     <button
                                         onClick={() => openDm(ws, person)}
                                         className="rounded text-xs text-muted-foreground outline-none hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring"
                                     >
-                                        Abrir DM
+                                        {t.chat.openDm}
                                     </button>
                                 )}
                             </li>
@@ -216,7 +217,7 @@ function InThisDm({ person }: { person: string }) {
             )}
             {files.length > 0 && (
                 <section className="space-y-2 border-t pt-3.5">
-                    <h4 className={heading}>Arquivos nesta conversa</h4>
+                    <h4 className={heading}>{t.chat.filesHere}</h4>
                     {viewing && <ImageViewer a={viewing} by={viewing} onClose={() => setViewing(undefined)} />}
                     <ul className="space-y-2">
                         {files.slice(0, 5).map((f) => {
@@ -259,7 +260,7 @@ function Pinned({ id }: { id: string }) {
         <section>
             <h3 className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
                 <Pin className="size-3" />
-                Fixadas · {pinned.length}
+                {t.chat.pinnedCount(pinned.length)}
             </h3>
             {pinned.length ? (
                 pinned.map((m) => (
@@ -274,8 +275,7 @@ function Pinned({ id }: { id: string }) {
                 ))
             ) : (
                 <p className="text-muted-foreground">
-                    Nada fixado
-                    {s.can('pin_and_channel_mention') ? '. Use “Fixar no canal” no menu de uma mensagem.' : '.'}
+                    {s.can('pin_and_channel_mention') ? t.chat.nothingPinnedHelp : t.chat.nothingPinned}
                 </p>
             )}
         </section>
@@ -288,8 +288,8 @@ function Details({ id, onClose }: { id: string; onClose: () => void }) {
     if (!c)
         return (
             <>
-                <Head title="Detalhes" onClose={onClose} />
-                <p className="p-4 text-muted-foreground">Conversa não encontrada.</p>
+                <Head title={t.chat.details} onClose={onClose} />
+                <p className="p-4 text-muted-foreground">{t.chat.conversationNotFound}</p>
             </>
         );
     const canAdd =
@@ -297,11 +297,11 @@ function Details({ id, onClose }: { id: string; onClose: () => void }) {
     const { files = [] } = usePage<{ files?: SharedFile[] }>().props;
     return (
         <>
-            <Head title={convLabel(c)} sub="Detalhes" onClose={onClose} />
+            <Head title={convLabel(c)} sub={t.chat.details} onClose={onClose} />
             <div className="flex-1 space-y-6 overflow-y-auto p-4">
                 {c.description && (
                     <section>
-                        <h3 className="mb-1 text-xs font-semibold text-muted-foreground">Sobre</h3>
+                        <h3 className="mb-1 text-xs font-semibold text-muted-foreground">{t.chat.about}</h3>
                         <p className="leading-relaxed">{c.description}</p>
                     </section>
                 )}
@@ -309,13 +309,15 @@ function Details({ id, onClose }: { id: string; onClose: () => void }) {
                 <Pinned id={id} />
                 <section>
                     <div className="mb-2 flex items-center justify-between">
-                        <h3 className="text-xs font-semibold text-muted-foreground">Membros · {c.members.length}</h3>
+                        <h3 className="text-xs font-semibold text-muted-foreground">
+                            {t.chat.membersCount(c.members.length)}
+                        </h3>
                         {canAdd && (
                             <PeoplePicker
                                 trigger={<Button variant="outline" size="xs" />}
-                                title={`Adicionar pessoas a #${c.name}`}
-                                description="Elas veem o histórico do canal."
-                                submitLabel={() => 'Adicionar'}
+                                title={t.chat.addPeopleTo(c.name)}
+                                description={t.chat.theySeeHistory}
+                                submitLabel={() => t.common.add}
                                 allow={(u) => u.role !== 'messages_only' && !c.members.includes(u.id)}
                                 onSubmit={(ids) =>
                                     router.post(
@@ -326,7 +328,7 @@ function Details({ id, onClose }: { id: string; onClose: () => void }) {
                                 }
                             >
                                 <UserPlus />
-                                Adicionar
+                                {t.common.add}
                             </PeoplePicker>
                         )}
                     </div>
@@ -345,7 +347,7 @@ function Details({ id, onClose }: { id: string; onClose: () => void }) {
                 </section>
                 {files.length > 0 && (
                     <section>
-                        <h3 className="mb-1 text-xs font-semibold text-muted-foreground">Arquivos recentes</h3>
+                        <h3 className="mb-1 text-xs font-semibold text-muted-foreground">{t.chat.recentFiles}</h3>
                         {files.map((f) => (
                             <AttachmentCard
                                 key={f.id}
@@ -359,7 +361,7 @@ function Details({ id, onClose }: { id: string; onClose: () => void }) {
                 {c.kind === 'channel' && !s.isRestricted && (
                     <Button variant="outline" render={<Link href={`/w/${s.ws}/c/${id}/settings`} />}>
                         <Settings />
-                        Configurar canal
+                        {t.chat.channelSettings}
                     </Button>
                 )}
             </div>
@@ -370,28 +372,28 @@ function Details({ id, onClose }: { id: string; onClose: () => void }) {
 function AccessCard() {
     const s = useWorkspace();
     const rules: [boolean, string][] = [
-        [true, 'Enviar e responder mensagens'],
-        [s.can('attachments'), 'Enviar fotos e arquivos'],
-        [s.can('react'), 'Reagir a mensagens'],
-        [s.can('dm_any'), 'Iniciar DM com qualquer pessoa'],
-        [s.can('browse_channels'), 'Entrar em outros canais'],
-        [s.can('edit_own'), 'Editar ou excluir mensagens enviadas'],
+        [true, t.chat.can.send],
+        [s.can('attachments'), t.chat.can.attach],
+        [s.can('react'), t.chat.can.react],
+        [s.can('dm_any'), t.chat.can.dm_anyone],
+        [s.can('browse_channels'), t.chat.can.browse],
+        [s.can('edit_own'), t.chat.can.edit],
     ];
     return (
         <section className="space-y-2 rounded-lg bg-muted p-3">
             <h3 className="flex items-center gap-1.5 font-bold">
                 <MessageSquareLock className="size-4" />
-                Seu perfil: Só mensagens
+                {t.chat.yourProfile}
             </h3>
             <ul className="space-y-1.5 text-xs">
-                {rules.map(([ok, t]) => (
+                {rules.map(([ok, rule]) => (
                     <li
-                        key={t}
+                        key={rule}
                         className={ok ? 'flex items-center gap-2' : 'flex items-center gap-2 text-muted-foreground'}
                     >
                         {ok ? <Check className="size-3.5 text-success" /> : <Minus className="size-3.5" />}
-                        {t}
-                        <span className="sr-only">{ok ? ': permitido' : ': não permitido'}</span>
+                        {rule}
+                        <span className="sr-only">{ok ? t.chat.allowed : t.chat.notAllowed}</span>
                     </li>
                 ))}
             </ul>
@@ -406,7 +408,7 @@ export function RightPanel({ spec, onClose }: { spec: string; onClose: () => voi
     if (kind === 'pinned')
         return (
             <>
-                <Head title="Mensagens fixadas" onClose={onClose} />
+                <Head title={t.chat.pinnedMessages} onClose={onClose} />
                 <div className="flex-1 overflow-y-auto p-4">
                     <Pinned id={id} />
                 </div>

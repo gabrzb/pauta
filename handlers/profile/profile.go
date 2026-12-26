@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/lang"
 	"app/security"
 	"app/services/people"
 )
@@ -20,7 +21,7 @@ type ProfileForm struct {
 
 func (f *ProfileForm) Rules() validation.Rules {
 	return validation.For(f,
-		rule.Field(&f.Name, rule.Required.Message("Digite seu nome."), rule.Max(80)),
+		rule.Field(&f.Name, rule.Required.Message("Enter your name."), rule.Max(80)),
 		rule.Field(&f.Title, rule.Max(80)),
 		rule.Field(&f.Status, rule.Max(100)),
 	)
@@ -46,7 +47,7 @@ func Update(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "success", "Perfil salvo")
+	inertia.Flash(r, "success", lang.T(r, "Profile saved"))
 
 	return web.Back()
 }
