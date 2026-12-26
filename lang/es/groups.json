@@ -1,0 +1,17 @@
+{
+    "Channel of the group %s": "Canal del grupo %s",
+    "%d added to %s": "%d agregada(s) a %s",
+    "%d removed from the group": "%d eliminado(s) del grupo",
+    "%d moved to %s": "%d movido(s) a %s",
+    "You left the group %s.": "Saliste del grupo %s.",
+    "You joined the group %s. Use @%s to talk to the whole group.": "Entraste al grupo %s. Usa @%s para hablar con todo el grupo.",
+    "Write the message.": "Escribe el mensaje.",
+    "Sending the message to %d people": "Enviando el mensaje a %d personas",
+    "Give the group a name.": "Ponle un nombre al grupo.",
+    "Lowercase letters, numbers and hyphens.": "Letras minúsculas, números y guion.",
+    "Select at least one person.": "Selecciona al menos una persona.",
+    "Choose a handle with at least 2 letters or numbers.": "Elige un identificador con al menos 2 letras o números.",
+    "There is already a group with this handle.": "Ya existe un grupo con ese identificador.",
+    "Group %s created with %d people": "Grupo %s creado con %d personas",
+    "Group %s deleted": "Grupo %s eliminado"
+}

@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/jobs"
+	"app/lang"
 	"app/models"
 	"app/security"
 	"app/services/access"
@@ -34,13 +35,13 @@ type NewGroup struct {
 
 func (f *NewGroup) Rules() validation.Rules {
 	return validation.For(f,
-		rule.Field(&f.Name, rule.Required.Message("Dê um nome ao grupo."), rule.Min(3), rule.Max(80)),
+		rule.Field(&f.Name, rule.Required.Message("Give the group a name."), rule.Min(3), rule.Max(80)),
 		rule.Field(&f.Handle,
-			rule.Regex(`^[a-z0-9]+(-[a-z0-9]+)*$`).Message("Letras minúsculas, números e hífen."), rule.Min(2), rule.Max(40)),
+			rule.Regex(`^[a-z0-9]+(-[a-z0-9]+)*$`).Message("Lowercase letters, numbers and hyphens."), rule.Min(2), rule.Max(40)),
 		rule.Field(&f.Description, rule.Max(500)),
 		rule.Field(&f.Unit, rule.Max(80)),
 		rule.Field(&f.Profile, rule.Required, rule.In(models.GroupProfiles...)),
-		rule.Field(&f.UserIDs, rule.Required.Message("Selecione ao menos uma pessoa."), rule.Max(500)),
+		rule.Field(&f.UserIDs, rule.Required.Message("Select at least one person."), rule.Max(500)),
 		rule.Field(&f.ChannelIDs, rule.Max(50)),
 	)
 }
@@ -93,7 +94,7 @@ func Store(r *web.Request) *web.Response {
 		handle = strings.Trim(handle[:min(len(handle), 40)], "-")
 	}
 	if len(handle) < 2 {
-		return web.Invalid("handle", "Escolha um identificador com ao menos 2 letras ou números.")
+		return web.Invalid("handle", "Choose a handle with at least 2 letters or numbers.")
 	}
 	group, err := groups.Create(r, security.CurrentActor(r), groups.NewGroup{
 		Name: name, Handle: handle, Description: strings.TrimSpace(form.Description), Unit: strings.TrimSpace(form.Unit),
@@ -103,17 +104,17 @@ func Store(r *web.Request) *web.Response {
 		return web.Invalid("handle", err.Error())
 	}
 	if elsewhere, ok := errors.AsType[*access.AdministersElsewhere](err); ok {
-		return web.Invalid("user_ids", elsewhere.Error())
+		return web.Invalid("user_ids", elsewhere.Text(r))
 	}
 	if err != nil {
 		return web.Fail(err)
 	}
 	actor := security.CurrentActor(r)
-	err = jobs.SendDirectMessages(r, actor, form.UserIDs, fmt.Sprintf("Você entrou no grupo %s. Use @%s para falar com todo o grupo.", group.Name, group.Handle), rand.Text())
+	err = jobs.SendDirectMessages(r, actor, form.UserIDs, lang.In(lang.General(r), "You joined the group %s. Use @%s to talk to the whole group.", group.Name, group.Handle), rand.Text())
 	if err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "success", fmt.Sprintf("Grupo %s criado com %d pessoas", group.Name, len(form.UserIDs)))
+	inertia.Flash(r, "success", lang.T(r, "Group %s created with %d people", group.Name, len(form.UserIDs)))
 
 	return web.Redirect(fmt.Sprintf("/w/%s/admin/groups/%d", r.PathValue("ws"), group.ID))
 }
@@ -149,7 +150,7 @@ func Destroy(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "toast", fmt.Sprintf("Grupo %s excluído", group.Name))
+	inertia.Flash(r, "toast", lang.T(r, "Group %s deleted", group.Name))
 
 	return web.Redirect(fmt.Sprintf("/w/%s/admin/groups", r.PathValue("ws")))
 }

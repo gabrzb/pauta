@@ -1,7 +1,6 @@
 package groupmessages
 
 import (
-	"fmt"
 	"strings"
 
 	"go.laravel.com/inertia"
@@ -10,6 +9,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/jobs"
+	"app/lang"
 	"app/security"
 	"app/services/groups"
 )
@@ -23,7 +23,7 @@ type Broadcast struct {
 func (f *Broadcast) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.UserIDs, rule.Required, rule.Max(500)),
-		rule.Field(&f.Body, rule.Required.Message("Escreva a mensagem."), rule.Max(4000)),
+		rule.Field(&f.Body, rule.Required.Message("Write the message."), rule.Max(4000)),
 		rule.Field(&f.Key, rule.Required, rule.Max(40)),
 	)
 }
@@ -46,7 +46,7 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "success", fmt.Sprintf("Enviando a mensagem para %d pessoas", len(members)))
+	inertia.Flash(r, "success", lang.T(r, "Sending the message to %d people", len(members)))
 
 	return web.Back()
 }
