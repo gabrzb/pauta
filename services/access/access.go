@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
+	"app/lang"
 	"app/models"
 	"app/policies"
 )
@@ -55,11 +56,15 @@ type AdministersElsewhere struct {
 }
 
 func (e *AdministersElsewhere) Error() string {
+	return "access: already administer another workspace: " + strings.Join(e.Names, ", ")
+}
+
+func (e *AdministersElsewhere) Text(ctx context.Context) string {
 	if len(e.Names) == 1 {
-		return e.Names[0] + " já administra outro workspace."
+		return lang.T(ctx, "%s already administers another workspace.", e.Names[0])
 	}
 
-	return "Já administram outro workspace: " + strings.Join(e.Names, ", ") + "."
+	return lang.T(ctx, "Already administer another workspace: %s.", strings.Join(e.Names, ", "))
 }
 
 func Administrators() *db.Query {

@@ -17,6 +17,7 @@ import (
 	"app/database/schema"
 	"app/database/seeders"
 	"app/jobs"
+	"app/lang"
 	"app/listeners"
 	"app/mails"
 	"app/models"
@@ -54,13 +55,17 @@ func Options() laravel.Options {
 			}
 			m.Global.Prepend(security.Headers{})
 
-			m.Web.Append(security.OldLinks{}, auth.Session[models.User]{}, security.SessionEpoch{})
+			m.Web.Append(security.OldLinks{}, auth.Session[models.User]{}, security.SessionEpoch{}, security.Language{})
 
 			m.Web.Append(inertia.Middleware{
 				Share:          share,
 				ErrorPage:      "Error",
 				EncryptHistory: true,
-			})
+			}, web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Response {
+				inertia.ViewData(r, "lang", lang.Tag(lang.Of(r)))
+
+				return next(r)
+			}))
 		},
 		Register: func(app *laravel.Registrar) error {
 			env := app.Env()
@@ -73,7 +78,8 @@ func Options() laravel.Options {
 
 			return nil
 		},
-		Views: resources.Views,
+		Errors: web.Errors{Render: security.TranslateErrors},
+		Views:  resources.Views,
 
 		Drivers:    []db.Driver{postgres.Driver},
 		Migrations: migrations.All,
@@ -105,6 +111,9 @@ func share(r *web.Request) (inertia.Props, error) {
 		"platform": inertia.Props{
 			"name": name, "logo": logo,
 			"maxFileMb": settings.MaxFileMB, "inviteDays": settings.InviteDays, "codeDays": settings.CodeDays,
+		},
+		"language": inertia.Props{
+			"tag": lang.Tag(lang.Of(r)), "own": lang.Own(r), "general": lang.General(r),
 		},
 		"status":    r.Session().Get("status"),
 		"auth.user": models.CurrentUser(r),

@@ -26,6 +26,7 @@ type User struct {
 	SessionEpoch      int64                    `json:"-" db:",default"`
 	AvatarPath        *string                  `json:"-"`
 	Preferences       *db.JSON[Preferences]    `json:"-"`
+	Language          *string                  `json:"-"`
 	Superadmin        bool                     `json:"superadmin"`
 	DigestedMessageID *int64                   `json:"-"`
 	ReadMentionID     *int64                   `json:"-"`

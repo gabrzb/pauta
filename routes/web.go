@@ -5,7 +5,6 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
-	"go.laravel.com/head"
 	"go.laravel.com/middleware"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
@@ -38,6 +37,7 @@ import (
 	"app/handlers/groups"
 	"app/handlers/home"
 	"app/handlers/invites"
+	"app/handlers/languages"
 	"app/handlers/loginkeys"
 	"app/handlers/logos"
 	"app/handlers/mailsettings"
@@ -77,17 +77,17 @@ func Web(route *routing.Router, cfg *config.Config) {
 	route.Redirect("/", "/login")
 
 	route.Middleware(auth.RedirectIfAuthenticated{}).Group(func(route *routing.Router) {
-		route.Get("/login", sessions.Create).Name("login").WithHead(head.Head{Title: "Entrar no seu workspace"})
+		route.Get("/login", sessions.Create).Name("login").Middleware(security.Titled("Log in to your workspace"))
 		route.Post("/login", sessions.Store)
-		route.Get("/login/code", codelogins.Create).WithHead(head.Head{Title: "Entrar com código de acesso"})
+		route.Get("/login/code", codelogins.Create).Middleware(security.Titled("Log in with an access code"))
 		route.Post("/login/code", codelogins.Store)
 		route.Post("/login/code/preview", codepreviews.Store)
-		route.Get("/login/code/password", codepasswords.Create).WithHead(head.Head{Title: "Crie sua senha"})
+		route.Get("/login/code/password", codepasswords.Create).Middleware(security.Titled("Create your password"))
 		route.Post("/login/code/password", codepasswords.Store)
-		route.Get("/signup", registrations.Create).WithHead(head.Head{Title: "Criar sua conta"}).
+		route.Get("/signup", registrations.Create).Middleware(security.Titled("Create your account")).
 			Middleware(middleware.ThrottlePerMinute(30).WithBucket("invite"))
 		route.Post("/signup", registrations.Store).Middleware(middleware.ThrottlePerMinute(5).WithBucket("signup"))
-		route.Get("/verify", verifications.Show).WithHead(head.Head{Title: "Confira seu e-mail"})
+		route.Get("/verify", verifications.Show).Middleware(security.Titled("Check your e-mail"))
 		route.Post("/verify", verifications.Store)
 		route.Post("/verify/resend", codes.Store)
 		route.Get("/auth/{provider}/redirect", sociallogin.Redirect)
@@ -95,16 +95,17 @@ func Web(route *routing.Router, cfg *config.Config) {
 	})
 
 	route.Get("/logo/{file}", logos.Show)
+	route.Put("/language", languages.Update).Middleware(middleware.ThrottlePerMinute(30).WithBucket("language"))
 
-	route.Inertia("/forgot-password", "Auth/Forgot").WithHead(head.Head{Title: "Recuperar senha"})
+	route.Inertia("/forgot-password", "Auth/Forgot").Middleware(security.Titled("Recover your password"))
 	route.Post("/forgot-password", passwords.Store).Middleware(middleware.ThrottlePerMinute(5).WithBucket("forgot-password"))
-	route.Get("/reset-password/{token}", passwords.Edit).Name("password.reset").WithHead(head.Head{Title: "Escolha uma nova senha"})
+	route.Get("/reset-password/{token}", passwords.Edit).Name("password.reset").Middleware(security.Titled("Choose a new password"))
 	route.Post("/reset-password", passwords.Update)
-	route.Get("/invite/{code}", invites.Show).WithHead(head.Head{Title: "Convite"}).
+	route.Get("/invite/{code}", invites.Show).Middleware(security.Titled("Invite")).
 		Middleware(middleware.ThrottlePerMinute(30).WithBucket("invite"))
 
 	route.Prefix("/setup").Middleware(middleware.ThrottlePerMinute(60).WithBucket("setup"), security.Setup{}).Group(func(route *routing.Router) {
-		route.Get("/", setup.Show).WithHead(head.Head{Title: "Instalação"})
+		route.Get("/", setup.Show).Middleware(security.Titled("Installation"))
 		route.Post("/", setup.Store)
 
 		route.Middleware(auth.Authenticate{}, security.RequireSuperadmin{}).Group(func(route *routing.Router) {
@@ -117,8 +118,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 
 	route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
 		route.Post("/logout", sessions.Destroy)
-		route.Get("/home", home.Show).Name("home").WithHead(head.Head{Title: "Início"})
-		route.Inertia("/join", "Workspaces/Join").WithHead(head.Head{Title: "Entrar em outro workspace"})
+		route.Get("/home", home.Show).Name("home").Middleware(security.Titled("Home"))
+		route.Inertia("/join", "Workspaces/Join").Middleware(security.Titled("Join another workspace"))
 		route.Post("/invite/{code}", memberships.Store).Middleware(middleware.ThrottlePerMinute(30).WithBucket("invite"))
 
 		route.Prefix("/security").Group(func(route *routing.Router) {
@@ -131,22 +132,22 @@ func Web(route *routing.Router, cfg *config.Config) {
 		})
 
 		route.Prefix("/superadmin").Middleware(security.RequireSuperadmin{}).Group(func(route *routing.Router) {
-			route.Get("/", workspaces.Index).WithHead(head.Head{Title: "Workspaces"})
+			route.Get("/", workspaces.Index).Middleware(security.Titled("Workspaces"))
 			route.Post("/workspaces", workspaces.Store)
 			route.Get("/workspaces/export", workspaceexports.Show)
 			route.Post("/workspaces/{id}/admins", workspaceadmins.Store)
 			route.Delete("/workspaces/{id}/admins", workspaceadmins.Destroy)
 			route.Post("/workspaces/{id}/suspension", workspacesuspensions.Store)
 			route.Delete("/workspaces/{id}/suspension", workspacesuspensions.Destroy)
-			route.Get("/settings", platformsettings.Edit).WithHead(head.Head{Title: "Geral"})
+			route.Get("/settings", platformsettings.Edit).Middleware(security.Titled("General"))
 			route.Put("/settings", platformsettings.Update)
 			route.Post("/logo", logos.Store)
 			route.Delete("/logo", logos.Destroy)
 			route.Put("/mail", mailsettings.Update)
 			route.Delete("/mail", mailsettings.Destroy)
-			route.Get("/mail", mailsettings.Edit).WithHead(head.Head{Title: "E-mail"})
-			route.Get("/security", securitysettings.Edit).WithHead(head.Head{Title: "Segurança"})
-			route.Get("/history", auditlogs.Index).WithHead(head.Head{Title: "Histórico"})
+			route.Get("/mail", mailsettings.Edit).Middleware(security.Titled("E-mail"))
+			route.Get("/security", securitysettings.Edit).Middleware(security.Titled("Security"))
+			route.Get("/history", auditlogs.Index).Middleware(security.Titled("History"))
 			route.Get("/history/export", auditlogexports.Show)
 		})
 
