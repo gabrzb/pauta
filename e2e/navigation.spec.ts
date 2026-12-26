@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { createWorkspace, email, signUp } from './support';
+import { createWorkspace, email, signUp, wentBack } from './support';
 
 const pdf = Buffer.from('%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n');
 
@@ -132,6 +132,7 @@ test('on a phone, "Você" leads to the personal pages and logs out', async ({ pa
     await page.getByRole('dialog', { name: 'Ações da mensagem' }).getByRole('button', { name: 'Editar' }).click();
     await expect(page.getByPlaceholder('Editar mensagem')).toBeFocused();
 
+    await wentBack(page);
     await page.goto('/w/doca-norte/profile');
     await page.getByRole('link', { name: 'Editar' }).click();
     await expect(page.getByLabel('Nome completo')).toBeVisible();
