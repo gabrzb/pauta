@@ -24,6 +24,9 @@ import (
 	"app/services/platform"
 )
 
+// Long enough that guessing needs no limit for the whole server, which would let anyone block everybody's invites.
+const inviteCodeLength = 10
+
 var ErrInvalidInvite = errors.New("workspaces: invalid invite")
 
 type Preview struct {
@@ -322,7 +325,7 @@ func createInvite(ctx context.Context, ws *models.Workspace, inviterID int64, em
 		return nil, err
 	}
 	for {
-		code := codePrefix(ws) + "-" + identity.RandomReadable(5)
+		code := codePrefix(ws) + "-" + identity.RandomReadable(inviteCodeLength)
 		taken, err := model.Query[models.Invite]().WhereEq("code", code).Exists(ctx)
 		if err != nil {
 			return nil, err

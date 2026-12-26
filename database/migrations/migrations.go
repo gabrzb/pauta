@@ -38,4 +38,5 @@ var All = []db.Migration{
 	{Name: "2026_12_26_000000_add_set_up_at_to_settings_table", Run: addSetUpAtToSettingsTable},
 	{Name: "2026_12_26_000001_void_short_access_codes", Run: voidShortAccessCodes},
 	{Name: "2026_12_26_000002_store_values_in_english", Run: storeValuesInEnglish},
+	{Name: "2026_12_26_000003_replace_short_invite_links", Run: replaceShortInviteLinks},
 }

@@ -19,7 +19,7 @@ export function InviteCodeForm() {
             <div className="flex gap-2">
                 <Input
                     id="invite-code"
-                    placeholder="Ex.: AT-7K2Q9"
+                    placeholder="Ex.: AT-7K2Q9MXR4T"
                     value={code}
                     onChange={(e) => setCode(e.target.value.toUpperCase())}
                 />

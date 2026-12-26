@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Changed
 
 - Access codes now have 8 characters after `AT-`. Updating the server cancels the codes nobody used yet: send those people a new one in **Funcionários**.
+- Invite codes now have 10 characters after the prefix. Updating the server replaces each workspace's invite link, and the old link stops working: copy the new one in **Membros**. Invites already sent by e-mail still work.
 - A channel opens faster when it has long threads. The replies load when you open the thread, 50 at a time.
 - A channel's details list its 50 most recent files.
 
