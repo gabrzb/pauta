@@ -4,6 +4,7 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
+	"app/lang"
 	"app/models"
 	"app/security"
 	"app/services/access"
@@ -47,7 +48,7 @@ func Update(r *web.Request) *web.Response {
 	if err := access.SaveProfile(r, security.CurrentActor(r), role, form.Permissions); err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "success", "Perfil "+role.Label()+" salvo")
+	inertia.Flash(r, "success", lang.T(r, "%s profile saved", lang.T(r, role.Label())))
 
 	return web.Back()
 }

@@ -2,7 +2,6 @@ package invites
 
 import (
 	"errors"
-	"fmt"
 	"net/url"
 
 	"go.laravel.com/inertia"
@@ -11,6 +10,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/lang"
 	"app/models"
 	"app/security"
 	"app/services/workspaces"
@@ -22,7 +22,7 @@ type NewInvites struct {
 
 func (f *NewInvites) Rules() validation.Rules {
 	return validation.For(f, rule.Field(&f.Emails, rule.Required, rule.Max(50), rule.Each(
-		rule.Email.Message("E-mail inválido."), rule.Max(255), rule.Distinct,
+		rule.Email.Message("Invalid e-mail."), rule.Max(255), rule.Distinct,
 	)))
 }
 
@@ -70,9 +70,9 @@ func Store(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 	}
-	sent := "1 convite enviado"
+	sent := lang.T(r, "1 invite sent")
 	if len(form.Emails) > 1 {
-		sent = fmt.Sprintf("%d convites enviados", len(form.Emails))
+		sent = lang.T(r, "%d invites sent", len(form.Emails))
 	}
 	inertia.Flash(r, "success", sent)
 

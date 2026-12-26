@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/lang"
 	"app/models"
 	"app/security"
 	"app/services/access"
@@ -60,14 +61,14 @@ func Update(r *web.Request) *web.Response {
 
 	user, err := people.ChangeRole(r, security.CurrentActor(r), id, form.Role)
 	if elsewhere, ok := errors.AsType[*access.AdministersElsewhere](err); ok {
-		inertia.Flash(r, "toast", elsewhere.Error())
+		inertia.Flash(r, "toast", elsewhere.Text(r))
 
 		return web.Back()
 	}
 	if err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "toast", user.Name+" agora é "+strings.ToLower(form.Role.Label()))
+	inertia.Flash(r, "toast", lang.T(r, "%s is now %s", user.Name, strings.ToLower(lang.T(r, form.Role.Label()))))
 
 	return web.Back()
 }
@@ -82,7 +83,7 @@ func Destroy(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "toast", user.Name+" removido")
+	inertia.Flash(r, "toast", lang.T(r, "%s removed", user.Name))
 
 	return web.Back()
 }

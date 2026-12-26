@@ -2,13 +2,13 @@ package employees
 
 import (
 	"errors"
-	"fmt"
 
 	"go.laravel.com/inertia"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/lang"
 	"app/security"
 	"app/services/access"
 	"app/services/groups"
@@ -21,7 +21,7 @@ type NewEmployees struct {
 }
 
 func (f *NewEmployees) Rules() validation.Rules {
-	return validation.For(f, rule.Field(&f.Lines, rule.Required.Message("Adicione ao menos uma pessoa."), rule.Max(500)))
+	return validation.For(f, rule.Field(&f.Lines, rule.Required.Message("Add at least one person."), rule.Max(500)))
 }
 
 func Index(r *web.Request) *web.Response {
@@ -45,7 +45,7 @@ func Store(r *web.Request) *web.Response {
 	}
 	added, failed, err := people.AddEmployees(r, security.CurrentActor(r), form.GroupID, form.Lines)
 	if elsewhere, ok := errors.AsType[*access.AdministersElsewhere](err); ok {
-		return web.Invalid("group_id", elsewhere.Error())
+		return web.Invalid("group_id", elsewhere.Text(r))
 	}
 	if err != nil {
 		return web.Fail(err)
@@ -55,9 +55,9 @@ func Store(r *web.Request) *web.Response {
 	switch len(added) {
 	case 0:
 	case 1:
-		inertia.Flash(r, "success", "Código de acesso enviado para "+added[0])
+		inertia.Flash(r, "success", lang.T(r, "Access code sent to %s", added[0]))
 	default:
-		inertia.Flash(r, "success", fmt.Sprintf("%d códigos de acesso enviados por e-mail", len(added)))
+		inertia.Flash(r, "success", lang.T(r, "%d access codes sent by e-mail", len(added)))
 	}
 
 	return web.Back()

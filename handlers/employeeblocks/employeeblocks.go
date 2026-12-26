@@ -4,6 +4,7 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
+	"app/lang"
 	"app/security"
 	"app/services/people"
 )
@@ -17,7 +18,7 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "toast", user.Name+" bloqueado")
+	inertia.Flash(r, "toast", lang.T(r, "%s blocked", user.Name))
 
 	return web.Back()
 }
@@ -31,7 +32,7 @@ func Destroy(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "toast", user.Name+" desbloqueado")
+	inertia.Flash(r, "toast", lang.T(r, "%s unblocked", user.Name))
 
 	return web.Back()
 }
