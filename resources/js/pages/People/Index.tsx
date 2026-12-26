@@ -5,6 +5,7 @@ import { EmptyState, PageHeader } from '@/components/page';
 import { Button } from '@/components/ui/button';
 import { openDm, usePanel, useWorkspace } from '@/lib/workspace';
 import { SearchInput } from '@/components/search-input';
+import { t } from '@/lang';
 
 export default function People({ directory }: { directory: boolean }) {
     const s = useWorkspace();
@@ -14,12 +15,12 @@ export default function People({ directory }: { directory: boolean }) {
     return (
         <>
             <PageHeader
-                title="Pessoas"
-                sub={directory ? `${s.members.length} pessoas em ${s.workspace.name}` : 'Pessoas dos seus canais'}
+                title={t.common.people}
+                sub={directory ? t.people.inWorkspace(s.members.length, s.workspace.name) : t.people.inYourChannels}
             >
                 <SearchInput
-                    label="Buscar pessoas"
-                    placeholder="Nome ou cargo"
+                    label={t.common.searchPeople}
+                    placeholder={t.common.nameOrTitle}
                     className="w-56 max-md:mb-1.5 max-md:w-full"
                     value={q}
                     onChange={setQ}
@@ -39,7 +40,7 @@ export default function People({ directory }: { directory: boolean }) {
                                     {u.name}
                                     {u.role === 'guest' && (
                                         <span className="rounded border px-1 text-[10px] text-muted-foreground">
-                                            Convidado
+                                            {t.common.roles.guest}
                                         </span>
                                     )}
                                 </p>
@@ -49,11 +50,11 @@ export default function People({ directory }: { directory: boolean }) {
                                 {u.id !== s.me.id && (
                                     <Button size="xs" variant="outline" onClick={() => openDm(s.ws, u.id)}>
                                         <MessageCircle className="md:hidden" />
-                                        <span className="max-md:sr-only">Mensagem</span>
+                                        <span className="max-md:sr-only">{t.common.message}</span>
                                     </Button>
                                 )}
                                 <Button size="xs" variant="ghost" onClick={() => openPanel(`profile:${u.id}`)}>
-                                    Perfil
+                                    {t.common.profile}
                                 </Button>
                             </div>
                         </div>
@@ -61,8 +62,8 @@ export default function People({ directory }: { directory: boolean }) {
                 ))}
                 {!list.length && (
                     <li className="col-span-full">
-                        <EmptyState icon={Users} title="Ninguém encontrado">
-                            Ninguém com “{q}” no nome ou cargo.
+                        <EmptyState icon={Users} title={t.people.nobody}>
+                            {t.people.nobodyToAdd(q)}
                         </EmptyState>
                     </li>
                 )}

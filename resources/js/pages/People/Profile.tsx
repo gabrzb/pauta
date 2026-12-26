@@ -10,12 +10,18 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
 import { initials, useWorkspace } from '@/lib/workspace';
+import { t } from '@/lang';
 
 interface Props {
     profile: { name: string; email: string; title: string; status: string; avatar: string };
 }
 
-const SHORTCUTS = ['Em reunião', 'Foco até 15h', 'Almoçando', 'De férias'];
+const SHORTCUTS = [
+    t.people.statuses.meeting,
+    t.people.statuses.focus,
+    t.people.statuses.lunch,
+    t.people.statuses.vacation,
+];
 
 export default function Profile({ profile }: Props) {
     const { ws, workspace, me, url } = useWorkspace();
@@ -39,8 +45,8 @@ export default function Profile({ profile }: Props) {
         <>
             <div className={cn('contents', !editing && 'max-md:hidden')}>
                 <PageHeader
-                    title="Seu perfil"
-                    sub={`Visível para todos em ${workspace.name}`}
+                    title={t.people.yourProfile}
+                    sub={t.people.visibleIn(workspace.name)}
                     back={`/w/${ws}/profile`}
                 />
             </div>
@@ -54,19 +60,19 @@ export default function Profile({ profile }: Props) {
                             {profile.status && <p className="truncate text-muted-foreground">{profile.status}</p>}
                         </div>
                         <Button variant="outline" size="sm" render={<Link href={`/w/${ws}/profile?edit`} />}>
-                            Editar
+                            {t.common.edit}
                         </Button>
                     </div>
-                    <nav aria-label="Você" className="flex flex-col px-1.5 py-2">
+                    <nav aria-label={t.common.you} className="flex flex-col px-1.5 py-2">
                         <PersonalLinks />
                         <div className="-mx-1.5 mt-2 flex flex-col border-t px-1.5 pt-2">
                             <Link href={`/w/${ws}/preferences`} className={row}>
                                 <Settings className="size-5" aria-hidden />
-                                Preferências
+                                {t.common.preferences}
                             </Link>
                             <button type="button" onClick={() => router.post('/logout')} className={row}>
                                 <LogOut className="size-5" aria-hidden />
-                                Sair
+                                {t.common.logOut}
                             </button>
                         </div>
                     </nav>
@@ -81,14 +87,14 @@ export default function Profile({ profile }: Props) {
                     <div className="flex items-center gap-4">
                         <Avatar user={person} size={72} className="text-2xl" />
                         <Button type="button" variant="outline" size="sm" onClick={() => photo.current?.click()}>
-                            Trocar foto
+                            {t.people.changePhoto}
                         </Button>
                         <input
                             ref={photo}
                             type="file"
                             accept="image/jpeg,image/png,image/gif"
                             hidden
-                            aria-label="Foto de perfil"
+                            aria-label={t.people.photo}
                             onChange={(e) => {
                                 const file = e.target.files?.[0];
                                 e.target.value = '';
@@ -102,7 +108,7 @@ export default function Profile({ profile }: Props) {
                         />
                     </div>
                     <div className="space-y-1.5">
-                        <Label htmlFor="pn">Nome completo</Label>
+                        <Label htmlFor="pn">{t.common.fullName}</Label>
                         <Input
                             id="pn"
                             required
@@ -113,14 +119,14 @@ export default function Profile({ profile }: Props) {
                         {form.errors.name && <p className="text-xs text-destructive">{form.errors.name}</p>}
                     </div>
                     <div className="space-y-1.5">
-                        <Label htmlFor="pt">Cargo</Label>
+                        <Label htmlFor="pt">{t.people.jobTitle}</Label>
                         <Input id="pt" value={title} onChange={(e) => form.setData('title', e.target.value)} />
                     </div>
                     <div className="space-y-1.5">
-                        <Label htmlFor="ps">Status</Label>
+                        <Label htmlFor="ps">{t.common.status}</Label>
                         <Input
                             id="ps"
-                            placeholder="Ex.: Em reunião até 15h"
+                            placeholder={t.people.statusExample}
                             value={status}
                             onChange={(e) => form.setData('status', e.target.value)}
                         />
@@ -139,11 +145,11 @@ export default function Profile({ profile }: Props) {
                         </div>
                     </div>
                     <div className="space-y-1.5">
-                        <Label>E-mail</Label>
-                        <p className="text-muted-foreground">{profile.email} · definido pelo administrador</p>
+                        <Label>{t.common.email}</Label>
+                        <p className="text-muted-foreground">{t.people.setByAdmin(profile.email)}</p>
                     </div>
                     <Button type="submit" disabled={form.processing} className="max-md:w-full">
-                        Salvar perfil
+                        {t.people.saveProfile}
                     </Button>
                 </form>
             </div>
