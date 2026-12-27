@@ -9,10 +9,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Changed
 
 - Access codes now have 10 characters after `AT-`. Updating the server cancels the codes nobody used yet: send those people a new one in **Funcionários**.
+- The language picked on the login page is only for who isn't logged in. After the login, Pauta uses the one in **Preferências**, or else the platform's.
 
 ### Fixed
 
 - Many addresses guessing access codes at once no longer block everybody's codes.
+- On a shared computer, a person no longer sees the language somebody else picked.
 
 ## [0.3.0] - 2026-12-26
 

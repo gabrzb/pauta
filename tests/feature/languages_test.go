@@ -54,6 +54,19 @@ func TestAPersonsLanguageFollowsThemAndLeavesTheOthersAlone(t *testing.T) {
 	client.NewBrowser().ActingAs(&ana).Get("/superadmin").AssertForbidden().AssertSee("Only superadmins can open this page.")
 }
 
+func TestTheBrowsersPickIsOnlyForGuests(t *testing.T) {
+	client := tests.New(t)
+	ana, bruno := client.Create(factories.User), client.Create(factories.User)
+	pick(client, lang.Spanish)
+
+	client.ActingAs(&bruno).Get("/join").AssertSee(`<html lang="pt-BR"`).AssertProp("language.own", nil)
+
+	other := client.NewBrowser()
+	pick(other.ActingAs(&ana), lang.English)
+	other.Post("/logout", nil)
+	other.Get("/login").AssertProp("language.own", nil)
+}
+
 func TestEMailsAreInTheRecipientsLanguage(t *testing.T) {
 	client := tests.New(t)
 	emails := mailtest.New(client)

@@ -18,7 +18,7 @@ import (
 const languageCookie = "pauta_language"
 
 // Language answers in the person's own language, or else in the platform's.
-// Before the login, a cookie remembers what they picked.
+// Only guests follow the cookie: on a shared computer, it holds somebody else's pick.
 type Language struct{}
 
 func (Language) Handle(r *web.Request, next web.Next) *web.Response {
@@ -27,7 +27,7 @@ func (Language) Handle(r *web.Request, next web.Next) *web.Response {
 		return web.Fail(err)
 	}
 	var own *string
-	if user := models.CurrentUser(r); user != nil && user.Language != nil {
+	if user := models.CurrentUser(r); user != nil {
 		own = user.Language
 	} else if picked := r.CookieValue(languageCookie); slices.Contains(lang.All, picked) {
 		own = &picked
@@ -44,9 +44,7 @@ func PickLanguage(r *web.Request, language string) (*web.Response, error) {
 		own = &language
 	}
 	if user := models.CurrentUser(r); user != nil {
-		if err := model.Update(r, user, db.Values{"language": own}); err != nil {
-			return nil, err
-		}
+		return web.Back(), model.Update(r, user, db.Values{"language": own})
 	}
 	if own == nil {
 		return web.Back().WithoutCookie(languageCookie), nil
