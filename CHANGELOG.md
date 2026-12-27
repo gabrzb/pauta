@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- Access codes now have 10 characters after `AT-`. Updating the server cancels the codes nobody used yet: send those people a new one in **Funcionários**.
+
+### Fixed
+
+- Many addresses guessing access codes at once no longer block everybody's codes.
+
 ## [0.3.0] - 2026-12-26
 
 ### Added
