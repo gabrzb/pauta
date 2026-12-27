@@ -14,7 +14,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
-- Updating the server logs out whoever uses an authenticator app, once. Turning the app on or off also logs out the account's other devices.
+- Updating the server logs everybody out, once. On the same browser, the password is enough to come back, except for those who confirm every login.
+- Turning the authenticator app on or off logs out the account's other devices.
 - Access codes now have 10 characters after `AT-`. Updating the server cancels the codes nobody used yet: send those people a new one in **Funcionários**.
 - The language picked on the login page is only for who isn't logged in. After the login, Pauta uses the one in **Preferências**, or else the platform's.
 
