@@ -56,7 +56,7 @@ func Store(r *web.Request) *web.Response {
 	}
 	// TrimStrings and the lowercase transform normalize the e-mail, so
 	// " Ana@X.com" and "ana@x.com" share one counter.
-	throttle := identity.ThrottleLogin(form.Email, r.IP())
+	throttle := identity.ThrottleLogin(form.Email, r.IPNetwork())
 	left, wait, err := throttle.Reserve(r)
 	if err != nil {
 		return web.Fail(err)
