@@ -25,6 +25,7 @@ export default {
     seeProfileOf: (name: string): string => `See ${name}'s profile`,
     edited: '(edited)',
     pinned: 'pinned',
+    pinnedBar: (n: number): string => `${n} pinned`,
     editMessage: 'Edit message',
     notSent: 'Not sent.',
     retry: 'Try again',

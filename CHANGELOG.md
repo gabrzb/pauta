@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- The bar of pinned messages follows the person's language, instead of always saying "fixadas".
+
 ## [0.4.0] - 2026-12-27
 
 ### Added

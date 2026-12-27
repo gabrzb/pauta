@@ -236,9 +236,7 @@ export default function Show({ conversation: c, access, older = 0, newer = false
                     className="flex shrink-0 items-center gap-2 truncate border-b bg-muted px-4 max-sm:hidden py-1.5 text-left text-xs hover:bg-accent"
                 >
                     <Pin className="size-3" />
-                    <strong>
-                        {pinned.length} {pinned.length === 1 ? t.chat.pinned : 'fixadas'}
-                    </strong>
+                    <strong>{t.chat.pinnedBar(pinned.length)}</strong>
                     <span className="truncate text-muted-foreground">
                         · {pinned.map((m) => m.text.split(/\n|: /)[0].replace(/\*\*/g, '').slice(0, 48)).join('  ·  ')}
                     </span>

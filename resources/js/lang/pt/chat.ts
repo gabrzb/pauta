@@ -27,6 +27,7 @@ const messages: typeof en = {
     seeProfileOf: (name: string) => `Ver perfil de ${name}`,
     edited: '(editada)',
     pinned: 'fixada',
+    pinnedBar: (n: number) => (n === 1 ? '1 fixada' : `${n} fixadas`),
     editMessage: 'Editar mensagem',
     notSent: 'Não enviada.',
     retry: 'Tentar de novo',
