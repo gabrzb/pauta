@@ -51,7 +51,7 @@ func Options() laravel.Options {
 		},
 		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
 			if len(proxies) > 0 {
-				m.Proxies = proxies
+				m.TrustedProxies = proxies
 			}
 			m.Global.Prepend(security.Headers{})
 

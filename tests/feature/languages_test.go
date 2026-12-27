@@ -64,7 +64,7 @@ func TestEMailsAreInTheRecipientsLanguage(t *testing.T) {
 	tests.Workspace(t, client, &ana, "Atlas", carla.Email, "new@example.com")
 	var subjects []string
 	for _, m := range emails.Queued[mails.Invite]() {
-		subjects = append(subjects, m.Mailable.Build().Subject)
+		subjects = append(subjects, m.Mailable.Build(client.Context()).Subject)
 	}
 	if len(subjects) != 2 || subjects[0] != ana.Name+" te invitó a Atlas" || subjects[1] != ana.Name+" invited you to Atlas" {
 		t.Errorf("subjects = %q", subjects)

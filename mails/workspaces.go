@@ -1,6 +1,8 @@
 package mails
 
 import (
+	"context"
+
 	"go.laravel.com/mail"
 )
 
@@ -12,7 +14,7 @@ type Invite struct {
 	Days      int
 }
 
-func (m Invite) Build() mail.Message {
+func (m Invite) Build(ctx context.Context) mail.Message {
 	return mail.Message{Subject: m.T("%s invited you to %s", m.Inviter, m.Workspace), View: "mails.invite", Data: m}
 }
 
@@ -24,7 +26,7 @@ type AccessCode struct {
 	Days      int
 }
 
-func (m AccessCode) Build() mail.Message {
+func (m AccessCode) Build(ctx context.Context) mail.Message {
 	return mail.Message{Subject: m.T("Your access code for %s", m.Workspace), View: "mails.access-code", Data: m}
 }
 
@@ -41,7 +43,7 @@ type Mention struct {
 	Link   string
 }
 
-func (m Digest) Build() mail.Message {
+func (m Digest) Build(ctx context.Context) mail.Message {
 	subject := m.T("You have 1 unread mention")
 	if m.Total > 1 {
 		subject = m.T("You have %d unread mentions", m.Total)

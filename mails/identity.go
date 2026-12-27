@@ -1,6 +1,10 @@
 package mails
 
-import "go.laravel.com/mail"
+import (
+	"context"
+
+	"go.laravel.com/mail"
+)
 
 type Code struct {
 	Brand
@@ -8,7 +12,7 @@ type Code struct {
 	Login bool
 }
 
-func (m Code) Build() mail.Message {
+func (m Code) Build(ctx context.Context) mail.Message {
 	subject := m.T("Your verification code")
 	if m.Login {
 		subject = m.T("Your login code")
@@ -19,7 +23,7 @@ func (m Code) Build() mail.Message {
 
 type AccountExists struct{ Brand }
 
-func (m AccountExists) Build() mail.Message {
+func (m AccountExists) Build(ctx context.Context) mail.Message {
 	return mail.Message{Subject: m.T("You already have an account"), View: "mails.account-exists", Data: m}
 }
 
@@ -28,6 +32,6 @@ type ResetPassword struct {
 	Link string
 }
 
-func (m ResetPassword) Build() mail.Message {
+func (m ResetPassword) Build(ctx context.Context) mail.Message {
 	return mail.Message{Subject: m.T("Create a new password"), View: "mails.reset-password", Data: m}
 }
