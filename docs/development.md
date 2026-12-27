@@ -100,11 +100,11 @@ On the server, write the text in English and add its translations to `lang/pt/<a
 - `lang.T(r, "Message sent")` for what the person sees now: flash messages, denials, exports.
 - `lang.In(lang.General(ctx), "general")` for what is stored and seen by everyone, like a channel's name.
 - `{{.T "Accept invite"}}` in an e-mail, which goes in its recipient's language.
-- Validation messages need only the translation, because `security.TranslateErrors` handles them. Laravel's own messages become "Check this field.", so give each rule a message.
+- Validation messages need only the translation, because `security.TranslateErrors` handles them. Laravel's own messages are in `lang/pt.json` and `lang/es.json`, with the names of the fields they mention: add a new field's name there. After upgrading Laravel, run `laravel lang:publish pt` and `laravel lang:publish es`, and translate what they add.
 
 The apps' few warnings are in `client/lang.go`.
 
-To add a language, copy the folder of another one in both places, and add it to `lang.All`, `resources/js/lang/index.ts`, `vite.config.ts`, `client/src/main.tsx`, the `Language` type and `translations` in `client/lang.go`.
+To add a language, copy the folder of another one in both places and `lang/<language>.json`, and add it to `lang.All`, `resources/js/lang/index.ts`, `vite.config.ts`, `client/src/main.tsx`, the `Language` type and `translations` in `client/lang.go`.
 
 ## Release
 

@@ -59,13 +59,38 @@ func TestAPersonsLanguageComesBeforeThePlatforms(t *testing.T) {
 	}
 }
 
-func TestTheFrameworksMessagesDontShowUpInEnglish(t *testing.T) {
-	fields := validation.Errors{{Field: "name", Messages: []string{"The name field is required.", "Invalid e-mail."}}}
-	got := Validation(With(context.Background(), nil, Portuguese), fields)
-	if want := []string{"Confira este campo.", "E-mail inválido."}; !slices.Equal(got[0].Messages, want) {
-		t.Errorf("got %q, want %q", got[0].Messages, want)
+func TestTheFrameworksMessagesAreAllTranslated(t *testing.T) {
+	texts := map[string]map[string]any{}
+	for _, language := range []string{Portuguese, Spanish} {
+		data, err := Files.ReadFile(language + ".json")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var catalog map[string]any
+		if err := json.Unmarshal(data, &catalog); err != nil {
+			t.Fatal(err)
+		}
+		for text, translated := range catalog {
+			if translated == "" {
+				t.Errorf("%s doesn't translate %q", language, text)
+			}
+		}
+		texts[language] = catalog
 	}
-	if fields[0].Messages[0] != "The name field is required." {
-		t.Error("translating changed the original errors")
+	for text := range texts[Portuguese] {
+		if _, ok := texts[Spanish][text]; !ok {
+			t.Errorf("only Portuguese has %q", text)
+		}
+	}
+	if len(texts[Portuguese]) != len(texts[Spanish]) {
+		t.Error("Spanish has texts that Portuguese doesn't")
+	}
+}
+
+func TestValidationLeavesTheOriginalErrorsAlone(t *testing.T) {
+	fields := validation.Errors{{Field: "name", Messages: []string{"Invalid e-mail."}}}
+	got := Validation(With(context.Background(), nil, Portuguese), fields)
+	if got[0].Messages[0] != "E-mail inválido." || fields[0].Messages[0] != "Invalid e-mail." {
+		t.Errorf("got %q from %q", got[0].Messages, fields[0].Messages)
 	}
 }

@@ -81,6 +81,8 @@ func Options() laravel.Options {
 		Errors: web.Errors{Render: security.TranslateErrors},
 		Views:  resources.Views,
 
+		Translations: lang.Files,
+
 		Drivers:    []db.Driver{postgres.Driver},
 		Migrations: migrations.All,
 		Schema:     schema.Dumps,

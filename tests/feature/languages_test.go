@@ -1,6 +1,7 @@
 package feature_test
 
 import (
+	"strings"
 	"testing"
 
 	"go.laravel.com/db"
@@ -65,6 +66,22 @@ func TestTheBrowsersPickIsOnlyForGuests(t *testing.T) {
 	pick(other.ActingAs(&ana), lang.English)
 	other.Post("/logout", nil)
 	other.Get("/login").AssertProp("language.own", nil)
+}
+
+func TestTheFrameworksMessagesSayWhatIsWrong(t *testing.T) {
+	client := tests.New(t)
+	ana := client.Create(factories.User)
+	tests.Workspace(t, client, &ana, "Atlas")
+	draft := map[string]any{"conversation_id": 1, "body": strings.Repeat("a", 4001)}
+
+	for language, want := range map[string]string{
+		lang.Portuguese: "O campo mensagem pode ter no máximo 4000 caracteres.",
+		lang.English:    "The body field must not be greater than 4000 characters.",
+		lang.Spanish:    "El campo mensaje puede tener como máximo 4000 caracteres.",
+	} {
+		platformLanguage(t, client, language)
+		client.ActingAs(&ana).From("/w/atlas").PostJSON("/w/atlas/drafts", draft).AssertInvalidMessage("body", want)
+	}
 }
 
 func TestEMailsAreInTheRecipientsLanguage(t *testing.T) {
