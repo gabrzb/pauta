@@ -15,27 +15,26 @@ import (
 )
 
 type User struct {
-	ID                int64                    `json:"id"`
-	Name              string                   `json:"name"`
-	Email             string                   `json:"email"`
-	EmailVerifiedAt   *time.Time               `json:"email_verified_at"`
-	Password          *string                  `json:"-"`
-	RememberToken     *string                  `json:"-"`
-	Provider          *social.Provider         `json:"-"`
-	ProviderID        *string                  `json:"-"`
-	SessionEpoch      int64                    `json:"-" db:",default"`
-	AvatarPath        *string                  `json:"-"`
-	Preferences       *db.JSON[Preferences]    `json:"-"`
-	Language          *string                  `json:"-"`
-	Superadmin        bool                     `json:"superadmin"`
-	DigestedMessageID *int64                   `json:"-"`
-	ReadMentionID     *int64                   `json:"-"`
-	TwoFactorEmail    bool                     `json:"-" db:",default"`
-	TotpSecret        *crypt.Encrypted[string] `json:"-"`
-	TotpLastStep      *int64                   `json:"-"`
-	LoginKeyHash      *string                  `json:"-"`
-	CreatedAt         time.Time                `json:"created_at"`
-	UpdatedAt         time.Time                `json:"updated_at"`
+	ID                int64                                       `json:"id"`
+	Name              string                                      `json:"name"`
+	Email             string                                      `json:"email"`
+	EmailVerifiedAt   *time.Time                                  `json:"email_verified_at"`
+	Password          *string                                     `json:"-"`
+	RememberToken     *string                                     `json:"-"`
+	Provider          *social.Provider                            `json:"-"`
+	ProviderID        *string                                     `json:"-"`
+	SessionEpoch      int64                                       `json:"-" db:",default"`
+	AvatarPath        *string                                     `json:"-"`
+	Preferences       *db.JSON[Preferences]                       `json:"-"`
+	Language          *string                                     `json:"-"`
+	Superadmin        bool                                        `json:"superadmin"`
+	DigestedMessageID *int64                                      `json:"-"`
+	ReadMentionID     *int64                                      `json:"-"`
+	TwoFactorEmail    bool                                        `json:"-" db:",default"`
+	TwoFactor         *crypt.Encrypted[auth.TwoFactorCredentials] `json:"-"`
+	LoginKeyHash      *string                                     `json:"-"`
+	CreatedAt         time.Time                                   `json:"created_at"`
+	UpdatedAt         time.Time                                   `json:"updated_at"`
 }
 
 func (u User) AuthIdentifier() string {
@@ -56,6 +55,18 @@ func (u User) AuthRememberToken() string {
 	}
 
 	return *u.RememberToken
+}
+
+func (u User) TwoFactorAccount() string {
+	return u.Email
+}
+
+func (u User) TwoFactorCredentials() *auth.TwoFactorCredentials {
+	if u.TwoFactor == nil {
+		return nil
+	}
+
+	return &u.TwoFactor.Value
 }
 
 func (u User) MailAddress() mail.Address {

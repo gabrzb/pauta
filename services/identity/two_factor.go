@@ -3,11 +3,7 @@ package identity
 import (
 	"context"
 	"crypto/hmac"
-	"crypto/rand"
-	"crypto/sha1"
 	"crypto/sha256"
-	"encoding/base32"
-	"encoding/binary"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -15,10 +11,11 @@ import (
 	"slices"
 	"strings"
 
-	"go.laravel.com/date"
+	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/rate"
+	"go.laravel.com/web"
 
 	"app/models"
 	"app/services/access"
@@ -30,17 +27,15 @@ const (
 	ByEmail         Method = "email"
 	ByAuthenticator Method = "authenticator"
 	ByKey           Method = "key"
+	// ByRecovery is only for whoever lost the authenticator, so it isn't one of the Methods.
+	ByRecovery Method = "recovery"
 )
 
 var ErrLastMethod = errors.New("Keep at least one confirmation method on.")
 
-const totpPeriod = 30
-
-var totpEncoding = base32.StdEncoding.WithPadding(base32.NoPadding)
-
 func Methods(user *models.User) []Method {
 	var methods []Method
-	if user.TotpSecret != nil {
+	if auth.HasTwoFactor(user) {
 		methods = append(methods, ByAuthenticator)
 	}
 	if user.TwoFactorEmail {
@@ -58,10 +53,19 @@ type Security struct {
 	Authenticator bool `json:"authenticator"`
 	Key           bool `json:"key"`
 	Password      bool `json:"password"`
+	RecoveryCodes int  `json:"recoveryCodes"`
 }
 
 func SecurityOf(user *models.User) Security {
-	return Security{user.TwoFactorEmail, user.TotpSecret != nil, user.LoginKeyHash != nil, user.Password != nil}
+	return Security{user.TwoFactorEmail, auth.HasTwoFactor(user), user.LoginKeyHash != nil, user.Password != nil, len(RecoveryCodes(user))}
+}
+
+func RecoveryCodes(user *models.User) []string {
+	if credentials := user.TwoFactorCredentials(); credentials != nil {
+		return credentials.RecoveryCodes()
+	}
+
+	return nil
 }
 
 func NeedsSecondStep(ctx context.Context, user *models.User, deviceID string, byEmail bool) (bool, error) {
@@ -81,25 +85,29 @@ func NeedsSecondStep(ctx context.Context, user *models.User, deviceID string, by
 	return !trusted, err
 }
 
-func ConfirmLogin(ctx context.Context, userID int64, purpose Purpose, method Method, deviceID, code string) error {
+func ConfirmLogin(r *web.Request, userID int64, purpose Purpose, method Method, deviceID, code string) error {
 	if purpose != DeviceCode {
 		if method != ByEmail {
 			return ErrInvalidCode
 		}
 
-		return ConfirmCode(ctx, userID, purpose, deviceID, code)
+		return ConfirmCode(r, userID, purpose, deviceID, code)
 	}
-	user, err := model.Find[models.User](ctx, userID)
+	user, err := model.Find[models.User](r, userID)
 	if err != nil {
 		return err
 	}
-	if !slices.Contains(Methods(&user), method) {
+	on := method
+	if method == ByRecovery {
+		on = ByAuthenticator
+	}
+	if !slices.Contains(Methods(&user), on) {
 		return ErrInvalidCode
 	}
 	if method == ByEmail {
-		return ConfirmCode(ctx, userID, purpose, deviceID, code)
+		return ConfirmCode(r, userID, purpose, deviceID, code)
 	}
-	if _, err := rate.Attempt(ctx, fmt.Sprintf("second-step:%d", userID), rate.PerMinute(5), rate.PerHour(30)); err != nil {
+	if _, err := rate.Attempt(r, fmt.Sprintf("second-step:%d", userID), rate.PerMinute(5), rate.PerHour(30)); err != nil {
 		return err
 	}
 	if method == ByKey {
@@ -109,25 +117,12 @@ func ConfirmLogin(ctx context.Context, userID int64, purpose Purpose, method Met
 
 		return nil
 	}
-	step, ok := matchTOTP(ctx, user.TotpSecret.Value, code)
-	if !ok {
-		return ErrInvalidCode
-	}
-	// The condition makes the code single use, even for two logins at once.
-	spent, err := model.Query[models.User]().WhereEq("id", userID).Where("totp_last_step", "<", step).
-		Update(ctx, db.Values{"totp_last_step": step})
-	if err == nil && spent == 0 {
+	_, err = auth.VerifyTwoFactor(r, &user, code)
+	if _, ok := errors.AsType[*web.InputError](err); ok {
 		return ErrInvalidCode
 	}
 
 	return err
-}
-
-func NewTOTPSecret() string {
-	b := make([]byte, 20)
-	rand.Read(b)
-
-	return totpEncoding.EncodeToString(b)
 }
 
 func TOTPURI(issuer, email, secret string) string {
@@ -135,15 +130,6 @@ func TOTPURI(issuer, email, secret string) string {
 
 	// Apps show a "+" as it is, not as a space.
 	return "otpauth://totp/" + url.PathEscape(issuer) + ":" + url.PathEscape(email) + "?" + strings.ReplaceAll(query, "+", "%20")
-}
-
-func EnableAuthenticator(ctx context.Context, user *models.User, secret, code string) error {
-	step, ok := matchTOTP(ctx, secret, code)
-	if !ok {
-		return ErrInvalidCode
-	}
-
-	return model.Update(ctx, user, db.Values{"totp_secret": secret, "totp_last_step": step})
 }
 
 func IssueLoginKey(ctx context.Context, user *models.User) (string, error) {
@@ -161,8 +147,8 @@ func TurnOnEmail(ctx context.Context, userID int64) error {
 	return err
 }
 
-func TurnOff(ctx context.Context, userID int64, method Method) error {
-	return db.Transaction(ctx, func(ctx context.Context) error {
+func TurnOff(r *web.Request, userID int64, method Method) error {
+	return db.Transaction(r, func(ctx context.Context) error {
 		// Locked, so two requests can't turn off the last two at once.
 		user, err := model.Query[models.User]().WhereEq("id", userID).LockForUpdate().First(ctx)
 		if err != nil {
@@ -175,37 +161,15 @@ func TurnOff(ctx context.Context, userID int64, method Method) error {
 		if len(methods) == 1 {
 			return ErrLastMethod
 		}
+		if method == ByAuthenticator {
+			return auth.DisableTwoFactor(r.WithContext(ctx))
+		}
 
 		return model.Update(ctx, &user, map[Method]db.Values{
-			ByEmail:         {"two_factor_email": false},
-			ByAuthenticator: {"totp_secret": nil, "totp_last_step": nil},
-			ByKey:           {"login_key_hash": nil},
+			ByEmail: {"two_factor_email": false},
+			ByKey:   {"login_key_hash": nil},
 		}[method])
 	})
-}
-
-func matchTOTP(ctx context.Context, secret, code string) (int64, bool) {
-	now := date.Now(ctx).Unix() / totpPeriod
-	for step := now + 1; step >= now-1; step-- {
-		if expected, err := TOTP(secret, step); err == nil && hmac.Equal([]byte(expected), []byte(code)) {
-			return step, true
-		}
-	}
-
-	return 0, false
-}
-
-func TOTP(secret string, step int64) (string, error) {
-	key, err := totpEncoding.DecodeString(secret)
-	if err != nil {
-		return "", err
-	}
-	mac := hmac.New(sha1.New, key)
-	mac.Write(binary.BigEndian.AppendUint64(nil, uint64(step)))
-	sum := mac.Sum(nil)
-	offset := sum[len(sum)-1] & 0xf
-
-	return fmt.Sprintf("%06d", binary.BigEndian.Uint32(sum[offset:])&0x7fffffff%1_000_000), nil
 }
 
 // loginKeyHash is how a key is stored: it is 100 random bits, so a plain

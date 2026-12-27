@@ -1,5 +1,6 @@
 export default {
-    emailOffRisk: "With e-mail off, whoever loses the phone and the key can't get into the account anymore.",
+    emailOffRisk:
+        "With e-mail off, whoever loses the phone, the key and the recovery codes can't get into the account anymore.",
     emailOnTitle: 'Turn on codes by e-mail',
     emailOnDesc: "You'll be able to get the login code by e-mail.",
     on: 'Turn on',
@@ -9,6 +10,16 @@ export default {
     appOnDesc: 'Have your phone at hand with the app, such as Google Authenticator or Microsoft Authenticator.',
     appOffTitle: 'Turn off the authenticator app',
     appOffDesc: "The app's codes stop working. To use it again, you'll need to scan a new QR code.",
+    createCodes: 'Create recovery codes',
+    createCodesDesc: 'You get 8 new codes, and the ones you had stop working.',
+    codesLeft: (n: number): string =>
+        n === 1 ? 'You have 1 recovery code left.' : `You have ${n} recovery codes left.`,
+    keepCodes: 'Keep your recovery codes',
+    keepCodesDesc:
+        "If you lose your phone, each one logs you in once. They only show now, so keep them somewhere that isn't the phone.",
+    recoveryCodes: 'Recovery codes',
+    copyCodes: 'Copy codes',
+    codesKept: "I've kept the codes",
     createKey: 'Create key',
     createKeyDesc: 'The key works as many times as you need. It shows only once.',
     createAnotherKey: 'Create another key',

@@ -83,7 +83,12 @@ test('someone swaps the e-mail code for an authenticator app', async ({ page }) 
     const secret = await page.getByLabel('Ou digite este código no aplicativo').inputValue();
     await page.getByLabel('Código de 6 dígitos').fill(authenticatorCode(secret));
     await page.getByRole('button', { name: 'Confirmar' }).click();
+    const codes = page.getByRole('list', { name: 'Códigos de recuperação' }).getByRole('listitem');
+    await expect(codes).toHaveCount(8);
+    const recovery = (await codes.first().textContent())!;
+    await page.getByRole('button', { name: 'Já guardei os códigos' }).click();
     await expect(page.getByRole('dialog')).toBeHidden();
+    await expect(page.getByText('Restam 8 códigos de recuperação.')).toBeVisible();
 
     await page.getByRole('switch', { name: 'E-mail' }).click();
     await page.getByLabel('Sua senha atual').fill(password);
@@ -97,5 +102,13 @@ test('someone swaps the e-mail code for an authenticator app', async ({ page }) 
     await expect(page).toHaveURL(/\/verify$/);
     await expect(page.getByRole('button', { name: 'Receber código por e-mail' })).toBeHidden();
     await page.getByLabel('Dígito 1').fill(authenticatorCode(secret, 1));
+    await expect(page).toHaveURL(/\/w\/rota-leste(\/|$)/);
+
+    await page.goto('/w/rota-leste/preferences');
+    await page.getByRole('button', { name: 'Sair' }).click();
+    await logIn(page, address);
+    await page.getByRole('button', { name: 'Perdi o celular: usar um código de recuperação' }).click();
+    await page.getByLabel('Código de recuperação').fill(recovery);
+    await page.getByRole('button', { name: 'Entrar', exact: true }).click();
     await expect(page).toHaveURL(/\/w\/rota-leste(\/|$)/);
 });

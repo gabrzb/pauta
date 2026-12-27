@@ -62,6 +62,7 @@ What someone may not see answers 404, not 403, so its existence doesn't leak. A 
 Every login ends in `security.FinishLogin`, whether it began with a password, Google or an access code. It asks for a second step on a new browser, and always for administrators and superadmins.
 
 - Codes are stored as an HMAC with `APP_KEY`; six digits are too few for a plain hash to hide.
+- The authenticator app and its recovery codes are Laravel's own two-factor. The codes by e-mail, the login key and the choice of when to ask are Pauta's, so the app never calls `auth.Attempt`.
 - Each user has a `session_epoch`. Raising it ends all their sessions at once, which is how removing or blocking someone takes effect.
 - Failed logins count by e-mail and by IP. The attempt is counted before the password is checked, so many at once can't get past the limit.
 

@@ -22,6 +22,7 @@ export interface SecurityMethods {
     authenticator: boolean;
     key: boolean;
     password: boolean;
+    recoveryCodes: number;
 }
 
 interface Change {
@@ -66,6 +67,13 @@ const CHANGES = {
         method: 'delete',
         url: '/security/authenticator',
     },
+    codesNew: {
+        title: t.security.createCodes,
+        description: t.security.createCodesDesc,
+        action: t.security.createCodes,
+        method: 'post',
+        url: '/security/recovery-codes',
+    },
     keyOn: {
         title: t.security.createKey,
         description: t.security.createKeyDesc,
@@ -98,6 +106,7 @@ export function Security({ security }: { security: SecurityMethods }) {
     const [change, setChange] = useState<Change>();
     const [enrollment, setEnrollment] = useState<Enrollment>();
     const [key, setKey] = useState('');
+    const [codes, setCodes] = useState<string[]>();
     const count = [security.email, security.authenticator, security.key].filter(Boolean).length;
 
     const row = (
@@ -134,9 +143,19 @@ export function Security({ security }: { security: SecurityMethods }) {
                 {row(
                     'authenticator',
                     t.security.app,
-                    t.security.appDesc,
+                    security.authenticator
+                        ? `${t.security.appDesc} ${t.security.codesLeft(security.recoveryCodes)}`
+                        : t.security.appDesc,
                     CHANGES.authenticatorOn,
                     CHANGES.authenticatorOff,
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        aria-label={t.security.createCodes}
+                        onClick={() => setChange(CHANGES.codesNew)}
+                    >
+                        {t.security.recoveryCodes}
+                    </Button>,
                 )}
                 {row(
                     'key',
@@ -157,11 +176,22 @@ export function Security({ security }: { security: SecurityMethods }) {
                     onDone={(flash) => {
                         setChange(undefined);
                         if (flash.authenticator) setEnrollment(flash.authenticator as Enrollment);
+                        if (flash.recoveryCodes) setCodes(flash.recoveryCodes as string[]);
                         if (typeof flash.key === 'string') setKey(flash.key);
                     }}
                 />
             )}
-            {enrollment && <EnrollAuthenticator {...enrollment} onClose={() => setEnrollment(undefined)} />}
+            {enrollment && (
+                <EnrollAuthenticator
+                    {...enrollment}
+                    onClose={() => setEnrollment(undefined)}
+                    onDone={(flash) => {
+                        setEnrollment(undefined);
+                        setCodes(flash.recoveryCodes as string[]);
+                    }}
+                />
+            )}
+            {codes && <ShowCodes codes={codes} onClose={() => setCodes(undefined)} />}
             {key && <ShowKey value={key} onClose={() => setKey('')} />}
         </section>
     );
@@ -213,7 +243,12 @@ function ConfirmChange({
     );
 }
 
-function EnrollAuthenticator({ secret, uri, onClose }: Enrollment & { onClose: () => void }) {
+function EnrollAuthenticator({
+    secret,
+    uri,
+    onClose,
+    onDone,
+}: Enrollment & { onClose: () => void; onDone: (flash: Record<string, unknown>) => void }) {
     const form = useForm({ code: '' });
     return (
         <FormDialog
@@ -222,7 +257,12 @@ function EnrollAuthenticator({ secret, uri, onClose }: Enrollment & { onClose: (
             action={t.common.confirm}
             processing={form.processing}
             onClose={onClose}
-            onSubmit={() => form.put('/security/authenticator', { preserveScroll: true, onSuccess: onClose })}
+            onSubmit={() =>
+                form.put('/security/authenticator', {
+                    preserveScroll: true,
+                    onSuccess: (page) => onDone(page.flash),
+                })
+            }
         >
             {/* White in the dark theme too: cameras need the contrast. */}
             <QRCodeSVG value={uri} size={176} marginSize={2} title={t.security.qrCode} className="mx-auto rounded-md" />
@@ -253,6 +293,33 @@ function ShowKey({ value, onClose }: { value: string; onClose: () => void }) {
                 <Copyable id="generated-key" label={t.common.key} value={value} />
                 <DialogFooter>
                     <Button onClick={onClose}>{t.common.keyKept}</Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+function ShowCodes({ codes, onClose }: { codes: string[]; onClose: () => void }) {
+    return (
+        <Dialog open onOpenChange={(open) => !open && onClose()}>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>{t.security.keepCodes}</DialogTitle>
+                    <DialogDescription>{t.security.keepCodesDesc}</DialogDescription>
+                </DialogHeader>
+                <ul
+                    aria-label={t.security.recoveryCodes}
+                    className="grid grid-cols-2 gap-x-6 gap-y-2 rounded-md border p-4 font-mono"
+                >
+                    {codes.map((code) => (
+                        <li key={code}>{code}</li>
+                    ))}
+                </ul>
+                <DialogFooter>
+                    <Button variant="outline" onClick={() => copy(codes.join('\n'), t.common.copied)}>
+                        {t.security.copyCodes}
+                    </Button>
+                    <Button onClick={onClose}>{t.security.codesKept}</Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>

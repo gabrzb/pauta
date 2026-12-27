@@ -54,6 +54,7 @@ import (
 	"app/handlers/preferences"
 	"app/handlers/profile"
 	"app/handlers/reactions"
+	"app/handlers/recoverycodes"
 	"app/handlers/registrations"
 	"app/handlers/savedmessages"
 	"app/handlers/search"
@@ -87,7 +88,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/signup", registrations.Create).Middleware(security.Titled("Create your account")).
 			Middleware(middleware.ThrottlePerMinute(30).WithBucket("invite"))
 		route.Post("/signup", registrations.Store).Middleware(middleware.ThrottlePerMinute(5).WithBucket("signup"))
-		route.Get("/verify", verifications.Show).Middleware(security.Titled("Check your e-mail"))
+		route.Get("/verify", verifications.Show).Name("two-factor.challenge").Middleware(security.Titled("Check your e-mail"))
 		route.Post("/verify", verifications.Store)
 		route.Post("/verify/resend", codes.Store)
 		route.Get("/auth/{provider}/redirect", sociallogin.Redirect)
@@ -127,6 +128,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 			route.Post("/authenticator", authenticators.Store)
 			route.Put("/authenticator", authenticators.Update)
 			route.Delete("/authenticator", authenticators.Destroy)
+			route.Post("/recovery-codes", recoverycodes.Store)
 			route.Post("/key", loginkeys.Store)
 			route.Delete("/key", loginkeys.Destroy)
 		})

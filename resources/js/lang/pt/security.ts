@@ -1,7 +1,8 @@
 import type en from '../en/security';
 
 const messages: typeof en = {
-    emailOffRisk: 'Com o e-mail desligado, quem perde o celular e a chave não consegue mais entrar na conta.',
+    emailOffRisk:
+        'Com o e-mail desligado, quem perde o celular, a chave e os códigos de recuperação não consegue mais entrar na conta.',
     emailOnTitle: 'Ligar código por e-mail',
     emailOnDesc: 'Você vai poder receber no seu e-mail o código para entrar.',
     on: 'Ligar',
@@ -11,6 +12,15 @@ const messages: typeof en = {
     appOnDesc: 'Tenha em mãos o celular com o aplicativo, como Google Authenticator ou Microsoft Authenticator.',
     appOffTitle: 'Desligar aplicativo autenticador',
     appOffDesc: 'Os códigos do aplicativo param de funcionar. Para voltar a usar, será preciso ler um novo QR code.',
+    createCodes: 'Gerar códigos de recuperação',
+    createCodesDesc: 'Você recebe 8 códigos novos, e os que você tinha param de funcionar.',
+    codesLeft: (n: number) => (n === 1 ? 'Resta 1 código de recuperação.' : `Restam ${n} códigos de recuperação.`),
+    keepCodes: 'Guarde seus códigos de recuperação',
+    keepCodesDesc:
+        'Se você perder o celular, cada um serve para entrar uma vez. Eles só aparecem agora: guarde fora do celular.',
+    recoveryCodes: 'Códigos de recuperação',
+    copyCodes: 'Copiar códigos',
+    codesKept: 'Já guardei os códigos',
     createKey: 'Gerar chave',
     createKeyDesc: 'A chave serve para entrar quantas vezes você precisar. Ela aparece uma única vez.',
     createAnotherKey: 'Gerar outra chave',
