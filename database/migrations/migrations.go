@@ -41,4 +41,5 @@ var All = []db.Migration{
 	{Name: "2026_12_26_000003_replace_short_invite_links", Run: replaceShortInviteLinks},
 	{Name: "2026_12_26_000004_add_languages", Run: addLanguages},
 	{Name: "2026_12_27_000000_void_eight_character_access_codes", Run: voidEightCharacterAccessCodes},
+	{Name: "2026_12_27_000001_search_messages_in_every_language", Run: searchMessagesInEveryLanguage},
 }

@@ -90,6 +90,12 @@ func wants(f Filters, kind string) bool {
 	return f.Type == "" || f.Type == kind
 }
 
+// A message can be in any language, so every language's rules apply to the text and to the term.
+const (
+	bodyWords = "(to_tsvector('portuguese', messages.body) || to_tsvector('english', messages.body) || to_tsvector('spanish', messages.body))"
+	termWords = "(websearch_to_tsquery('portuguese', ?) || websearch_to_tsquery('english', ?) || websearch_to_tsquery('spanish', ?))"
+)
+
 func messages(ctx context.Context, actor *models.Actor, f Filters) ([]Message, error) {
 	type row struct {
 		ID             int64
@@ -102,8 +108,8 @@ func messages(ctx context.Context, actor *models.Actor, f Filters) ([]Message, e
 	q := narrow(ctx, db.Table("messages").WhereNull("messages.deleted_at").
 		WhereIn("messages.conversation_id", conversations.ReadableBy(actor)), "messages", "messages.user_id", f)
 	if f.Q != "" {
-		search := db.FullText{Columns: []string{"messages.body"}, Terms: f.Q, Mode: db.WebSearch, Language: "portuguese"}
-		q = q.WhereFullText(search).OrderByRelevance(search)
+		q = q.WhereRaw(bodyWords+" @@ "+termWords, f.Q, f.Q, f.Q).
+			OrderByRaw("ts_rank("+bodyWords+", "+termWords+") desc", f.Q, f.Q, f.Q)
 	}
 	rows, err := q.OrderByDesc("messages.id").Limit(20).
 		Select("messages.id", "messages.conversation_id", "messages.parent_id", "messages.user_id", "messages.body", "messages.created_at").
@@ -137,7 +143,7 @@ func DMs(ctx context.Context, userID int64, term string) ([]DMMatch, error) {
 		WhereEq("conversation_members.user_id", userID).WhereNe("conversations.kind", models.KindChannel).
 		WhereIn("conversations.workspace_id", models.EnterableWorkspaces(userID))
 	rows, err := db.Table("messages").WhereNull("deleted_at").WhereIn("conversation_id", mine).
-		WhereFullText(db.FullText{Columns: []string{"body"}, Terms: term, Mode: db.WebSearch, Language: "portuguese"}).
+		WhereRaw(bodyWords+" @@ "+termWords, term, term, term).
 		SelectRaw("distinct on (conversation_id) id, conversation_id, parent_id, body, created_at").
 		OrderBy("conversation_id").OrderByDesc("id").
 		Get[struct {

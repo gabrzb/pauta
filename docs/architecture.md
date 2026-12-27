@@ -103,4 +103,4 @@ E-mails are queued too.
 
 ## Search
 
-Messages use Postgres full-text search in Portuguese, so "entrega" also finds "entregas". Results only come from conversations the actor can read.
+Messages use Postgres full-text search with the rules of Portuguese, English and Spanish at once, so "entrega" also finds "entregas" and "delivery" finds "deliveries". Results only come from conversations the actor can read.

@@ -77,6 +77,20 @@ func TestMessagesAreFoundInPortugueseWithinWhatTheActorReads(t *testing.T) {
 	}
 }
 
+func TestMessagesAreFoundInEveryLanguage(t *testing.T) {
+	o := newOffice(t)
+	for body, term := range map[string]string{
+		"As entregas saem às 6h":            "entrega",
+		"She was running the deliveries":    "delivery",
+		"Los camiones llegaron al depósito": "camión",
+	} {
+		o.say(t, o.routes, &o.ana, body)
+		if got := texts(o.search(t, &o.carla, url.Values{"q": {term}})); len(got) != 1 || got[0] != body {
+			t.Errorf("%q found %q, want %q", term, got, body)
+		}
+	}
+}
+
 func TestTheFiltersNarrowMessages(t *testing.T) {
 	o := newOffice(t)
 	general := tests.Channel(t, o.client, o.ws, "avisos", false, &o.ana, &o.carla)

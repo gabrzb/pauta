@@ -15,6 +15,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Many addresses guessing access codes at once no longer block everybody's codes.
 - On a shared computer, a person no longer sees the language somebody else picked.
+- Search finds the variations of a word in English and Spanish too, not only in Portuguese.
 - Form errors say what is wrong in Portuguese and Spanish, instead of "Confira este campo".
 
 ## [0.3.0] - 2026-12-26
