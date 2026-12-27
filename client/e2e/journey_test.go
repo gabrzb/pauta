@@ -9,8 +9,8 @@ import (
 	"time"
 )
 
-// The first conversation of the seeded database is #geral.
-const channel = "/w/atlas-logistica/c/1"
+// The first conversation of the seeded database is #general.
+const channel = "/w/atlas-logistics/c/1"
 
 func TestJourney(t *testing.T) {
 	server := &door{}
@@ -38,7 +38,7 @@ func TestJourney(t *testing.T) {
 	a.press("Entrar")
 	a.at("/verify")
 	a.fill(`input[aria-label="Dígito 1"]`, codeFor(t, "carla@atlaslog.com.br", since))
-	a.at("/w/atlas-logistica")
+	a.at("/w/atlas-logistics")
 	a.until("leaving for the channel", `(window.leaving = true, location.href = %s, true)`, channel)
 	a.until("opening the channel", `!window.leaving && location.pathname === %s`, channel)
 
@@ -85,7 +85,7 @@ func TestJourney(t *testing.T) {
 
 	a.close()
 	a.open()
-	a.at("/w/atlas-logistica")
+	a.at("/w/atlas-logistics")
 
 	a.close()
 	server.lock()
@@ -93,5 +93,5 @@ func TestJourney(t *testing.T) {
 	a.sees("Sem contato com o servidor", "Can't reach the server")
 	server.unlock(t)
 	a.press("Tentar de novo", "Try again")
-	a.at("/w/atlas-logistica")
+	a.at("/w/atlas-logistics")
 }

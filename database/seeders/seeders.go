@@ -36,7 +36,7 @@ type world struct {
 func database(ctx context.Context) error {
 	w := &world{ctx: ctx, people: map[string]*models.User{}, actors: map[string]*models.Actor{}, conv: map[string]*models.Conversation{}}
 	for _, p := range []struct{ key, name, email string }{
-		{"root", "Equipe Pauta", "superadmin@pauta.app"},
+		{"root", "Pauta Team", "superadmin@pauta.app"},
 		{"gabriel", "Gabriel Beltrame", "gabriel@atlaslog.com.br"},
 		{"carla", "Carla Mendes", "carla@atlaslog.com.br"},
 		{"tiago", "Tiago Lima", "tiago@atlaslog.com.br"},
@@ -56,7 +56,7 @@ func database(ctx context.Context) error {
 	}
 	delete(w.people, "root")
 
-	ws, err := w.open("Atlas Logística")
+	ws, err := w.open("Atlas Logistics")
 	if err != nil {
 		return err
 	}
@@ -74,7 +74,7 @@ func database(ctx context.Context) error {
 		return err
 	}
 
-	for _, name := range []string{"Coletivo Lume", "Frota Vale"} {
+	for _, name := range []string{"Lume Collective", "Vale Fleet"} {
 		if _, err := w.open(name); err != nil {
 			return err
 		}
@@ -94,6 +94,10 @@ func (w *world) open(name string) (*models.Workspace, error) {
 	}
 	general, err := workspaces.GeneralChannelID(w.ctx, ws.ID)
 	if err != nil {
+		return nil, err
+	}
+	// Pauta names this channel in the platform's language; the sample data is in English.
+	if _, err := model.Query[models.Conversation]().WhereEq("id", general).Update(w.ctx, db.Values{"name": "general"}); err != nil {
 		return nil, err
 	}
 	if err := model.Create(w.ctx, &models.ConversationMember{ConversationID: general, UserID: gabriel.ID, JoinedAt: date.Now(w.ctx)}); err != nil {
@@ -119,8 +123,8 @@ func (w *world) user(key, name, email string) error {
 
 func (w *world) members() error {
 	titles := map[string]string{
-		"gabriel": "Tech lead", "carla": "Engenheira de software", "tiago": "Engenheiro de software", "rafael": "Engenheiro mobile",
-		"juliana": "Gerente de produto", "pedro": "Designer", "marcos": "Coordenador de operações", "luana": "Atendimento",
+		"gabriel": "Tech lead", "carla": "Software engineer", "tiago": "Software engineer", "rafael": "Mobile engineer",
+		"juliana": "Product manager", "pedro": "Designer", "marcos": "Operations coordinator", "luana": "Customer support",
 	}
 	for key, u := range w.people {
 		if key != "gabriel" {
@@ -142,11 +146,11 @@ func (w *world) members() error {
 		}
 	}
 
-	return people.UpdateProfile(w.ctx, w.actors["gabriel"], "Gabriel Beltrame", "Tech lead", "Foco até 15h")
+	return people.UpdateProfile(w.ctx, w.actors["gabriel"], "Gabriel Beltrame", "Tech lead", "Focusing until 3 pm")
 }
 
 func (w *world) channels() error {
-	for _, name := range []string{"produto", "operacoes-sul", "suporte-clientes", "random"} {
+	for _, name := range []string{"product", "south-operations", "customer-support", "random"} {
 		if _, err := conversations.Create(w.ctx, w.actors["gabriel"], conversations.Channel{Name: name}); err != nil {
 			return err
 		}
@@ -159,18 +163,18 @@ func (w *world) channels() error {
 		w.conv[*all[i].Name] = &all[i]
 	}
 	board, err := conversations.Create(w.ctx, w.actors["gabriel"], conversations.Channel{
-		Name: "diretoria", Topic: "Assuntos da liderança", Private: true,
+		Name: "leadership-team", Topic: "Leadership matters", Private: true,
 	})
 	if err != nil {
 		return err
 	}
-	w.conv["diretoria"] = board
+	w.conv["leadership-team"] = board
 
 	topics := map[string][2]string{
-		"produto":          {"Roadmap do app de rastreio, decisões e releases semanais", "Decisões de produto, releases e revisão de PRs do app de rastreio."},
-		"geral":            {"Avisos para toda a Atlas", "Avisos gerais da empresa."},
-		"operacoes-sul":    {"Rotas, coletas e ocorrências da região Sul", "Operação das bases de Curitiba e Joinville."},
-		"suporte-clientes": {"Chamados de clientes que precisam do time", "Casos que o atendimento escala para o time."},
+		"product":          {"Tracking app roadmap, decisions and weekly releases", "Product decisions, releases and PR reviews for the tracking app."},
+		"general":          {"News for everyone at Atlas", "Company-wide announcements."},
+		"south-operations": {"Routes, pickups and incidents in the South", "Operations of the Curitiba and Joinville depots."},
+		"customer-support": {"Customer tickets that need the team", "Cases that support escalates to the team."},
 	}
 	for name, t := range topics {
 		if err := model.Update(w.ctx, w.conv[name], db.Values{"topic": t[0], "description": t[1]}); err != nil {
@@ -182,7 +186,7 @@ func (w *world) channels() error {
 	for _, u := range w.people {
 		everyone = append(everyone, u.ID)
 	}
-	for _, name := range []string{"geral", "produto", "operacoes-sul", "suporte-clientes", "random"} {
+	for _, name := range []string{"general", "product", "south-operations", "customer-support", "random"} {
 		if err := conversations.Enroll(w.ctx, w.conv[name], everyone...); err != nil {
 			return err
 		}
@@ -235,8 +239,8 @@ func (w *world) messages() error {
 		body      string
 	}
 	posts := []line{
-		{"juliana", "produto", -1, "09:10", "Checklist de release 3.8: testes no Moto G8 e iPhone 11, revisão de acessibilidade, notas da loja."},
-		{"juliana", "produto", -1, "09:12", "Calendário de congelamento de código: quarta 18h, release quinta 10h."},
+		{"juliana", "product", -1, "09:10", "Release 3.8 checklist: tests on the Moto G8 and iPhone 11, accessibility review, store notes."},
+		{"juliana", "product", -1, "09:12", "Code freeze schedule: Wednesday 6 pm, release Thursday 10 am."},
 	}
 	for _, p := range posts {
 		msg, err := w.say(p.who, p.conv, p.day, p.clock, p.body, nil)
@@ -248,17 +252,17 @@ func (w *world) messages() error {
 		}
 	}
 
-	build, err := w.say("rafael", "produto", -1, "16:42", "Subi o build 3.8.0-rc2 pra homologação. O mapa agora carrega as rotas em lote, caiu de 4,1 s pra 1,3 s no Moto G8.", nil)
+	build, err := w.say("rafael", "product", -1, "16:42", "Build 3.8.0-rc2 is on staging. The map now loads routes in batches: down from 4.1 s to 1.3 s on the Moto G8.", nil)
 	if err != nil {
 		return err
 	}
 	for _, r := range []line{
-		{"carla", "", -1, "16:50", "Testei no iPhone 11 também: 1,1 s. A lista de entregas ainda trava quando passa de 300 itens."},
-		{"tiago", "", -1, "17:05", "Isso é a virtualização desligada no modo offline. Abro um card."},
-		{"juliana", "", 0, "08:58", "Card PROD-1291 criado e puxado pra sprint."},
-		{"gabriel", "", 0, "09:40", "Fechado: rc2 segue pra loja na quinta se o PROD-1291 entrar até quarta."},
+		{"carla", "", -1, "16:50", "Tested on the iPhone 11 too: 1.1 s. The delivery list still freezes past 300 items."},
+		{"tiago", "", -1, "17:05", "That's virtualization being off in offline mode. I'll open a card."},
+		{"juliana", "", 0, "08:58", "Card PROD-1291 created and pulled into the sprint."},
+		{"gabriel", "", 0, "09:40", "Deal: rc2 goes to the store on Thursday if PROD-1291 lands by Wednesday."},
 	} {
-		if _, err := w.say(r.who, "produto", r.day, r.clock, r.body, build); err != nil {
+		if _, err := w.say(r.who, "product", r.day, r.clock, r.body, build); err != nil {
 			return err
 		}
 	}
@@ -273,13 +277,13 @@ func (w *world) messages() error {
 		}
 	}
 
-	if _, err := w.say("carla", "produto", 0, "09:14", "@Gabriel Beltrame revisa o cálculo de ETA antes da daily? Mudou isto:\n```\nconst eta = distanciaKm / Math.max(velocidadeMedia, 12);\nreturn addMinutes(agora, Math.ceil(eta * 60) + paradas * 4);\n```", nil); err != nil {
+	if _, err := w.say("carla", "product", 0, "09:14", "@Gabriel Beltrame can you review the ETA calculation before the daily? This changed:\n```\nconst eta = distanceKm / Math.max(averageSpeed, 12);\nreturn addMinutes(now, Math.ceil(eta * 60) + stops * 4);\n```", nil); err != nil {
 		return err
 	}
-	if _, err := w.say("tiago", "produto", 0, "09:21", "Ficou bom. Só confirmem que `paradas` conta a coleta inicial. Doc: wiki/eta-v2", nil); err != nil {
+	if _, err := w.say("tiago", "product", 0, "09:21", "Looks good. Just confirm that `stops` counts the first pickup. Doc: wiki/eta-v2", nil); err != nil {
 		return err
 	}
-	revised, err := w.say("gabriel", "produto", 0, "09:30", "Revisado. Aprovei o PR #482 com um comentário sobre o mínimo de 12 km/h em área urbana.", nil)
+	revised, err := w.say("gabriel", "product", 0, "09:30", "Reviewed. I approved PR #482 with a comment about the 12 km/h minimum in urban areas.", nil)
 	if err != nil {
 		return err
 	}
@@ -290,10 +294,10 @@ func (w *world) messages() error {
 	}
 
 	for _, p := range []line{
-		{"marcos", "geral", -1, "08:00", "Bom dia! A base de Joinville volta a operar no turno da noite a partir de segunda."},
-		{"marcos", "operacoes-sul", 0, "07:45", "Coleta da doca 3 atrasou 20 min por causa da chuva. Rotas da manhã seguem normais."},
-		{"luana", "suporte-clientes", 0, "08:31", "@Gabriel Beltrame cliente Mercado Ponto Azul diz que o rastreio mostra entrega concluída mas a nota não chegou. Pedido 88213."},
-		{"pedro", "random", -1, "12:30", "Alguém sabe se o café da copa do 2º andar voltou?"},
+		{"marcos", "general", -1, "08:00", "Good morning! The Joinville depot is back on the night shift from Monday."},
+		{"marcos", "south-operations", 0, "07:45", "The dock 3 pickup is 20 min late because of the rain. Morning routes are on schedule."},
+		{"luana", "customer-support", 0, "08:31", "@Gabriel Beltrame our customer Mercado Ponto Azul says tracking shows the delivery as done, but the invoice never arrived. Order 88213."},
+		{"pedro", "random", -1, "12:30", "Does anyone know if the 2nd floor coffee machine is back?"},
 	} {
 		if _, err := w.say(p.who, p.conv, p.day, p.clock, p.body, nil); err != nil {
 			return err
@@ -304,10 +308,10 @@ func (w *world) messages() error {
 		with  []string
 		lines []line
 	}{
-		{[]string{"carla"}, []line{{"carla", "", 0, "09:16", "Consegue revisar o ETA?"}}},
-		{[]string{"rafael"}, []line{{"gabriel", "", -1, "18:02", "Boa com o rc2!"}, {"rafael", "", -1, "18:10", "Valeu, subo o rc3 amanhã"}}},
-		{[]string{"juliana", "pedro", "tiago"}, []line{{"juliana", "", -1, "15:00", "Fechamos o escopo da 3.9 na sexta?"}, {"pedro", "", -1, "15:20", "fechado então"}}},
-		{[]string{"marcos"}, []line{{"marcos", "", -2, "10:00", "Te mandei a escala de dezembro."}}},
+		{[]string{"carla"}, []line{{"carla", "", 0, "09:16", "Can you review the ETA?"}}},
+		{[]string{"rafael"}, []line{{"gabriel", "", -1, "18:02", "Nice work on rc2!"}, {"rafael", "", -1, "18:10", "Thanks, I'll ship rc3 tomorrow"}}},
+		{[]string{"juliana", "pedro", "tiago"}, []line{{"juliana", "", -1, "15:00", "Shall we settle the 3.9 scope on Friday?"}, {"pedro", "", -1, "15:20", "deal"}}},
+		{[]string{"marcos"}, []line{{"marcos", "", -2, "10:00", "I sent you the December shifts."}}},
 	}
 	for _, d := range dms {
 		key, err := w.dm("gabriel", d.with...)
@@ -322,7 +326,7 @@ func (w *world) messages() error {
 	}
 
 	for key, conv := range w.conv {
-		if key == "suporte-clientes" || key == "dm:gabriel,carla" {
+		if key == "customer-support" || key == "dm:gabriel,carla" {
 			continue
 		}
 		if err := conversations.MarkRead(w.ctx, w.actors["gabriel"], conv.ID); err != nil && !db.IsNotFound(err) {
@@ -336,9 +340,9 @@ func (w *world) messages() error {
 func (w *world) employees() error {
 	owner := w.people["marcos"].ID
 	drivers, err := groups.Create(w.ctx, w.actors["gabriel"], groups.NewGroup{
-		Name: "Motoristas Curitiba", Handle: "motoristas-cwb", Unit: "Curitiba", OwnerID: &owner,
-		Description: "Rotas do dia, ocorrências na estrada e trocas de escala.",
-		Profile:     models.RoleMessagesOnly, ChannelIDs: []int64{w.conv["operacoes-sul"].ID}, OwnChannel: true,
+		Name: "Curitiba Drivers", Handle: "drivers-cwb", Unit: "Curitiba", OwnerID: &owner,
+		Description: "Daily routes, incidents on the road and shift swaps.",
+		Profile:     models.RoleMessagesOnly, ChannelIDs: []int64{w.conv["south-operations"].ID}, OwnChannel: true,
 	})
 	if err != nil {
 		return err
@@ -359,13 +363,13 @@ func (w *world) employees() error {
 	}
 
 	for _, g := range []groups.NewGroup{
-		{Name: "Atendimento N1", Handle: "atendimento", Profile: models.RoleMessagesOnly,
-			UserIDs: []int64{w.people["luana"].ID}, ChannelIDs: []int64{w.conv["suporte-clientes"].ID}},
-		{Name: "Produto e Engenharia", Handle: "produto-eng", Profile: models.RoleMember,
+		{Name: "Support L1", Handle: "support", Profile: models.RoleMessagesOnly,
+			UserIDs: []int64{w.people["luana"].ID}, ChannelIDs: []int64{w.conv["customer-support"].ID}},
+		{Name: "Product and Engineering", Handle: "product-eng", Profile: models.RoleMember,
 			UserIDs:    []int64{w.people["carla"].ID, w.people["tiago"].ID, w.people["rafael"].ID, w.people["juliana"].ID, w.people["pedro"].ID},
-			ChannelIDs: []int64{w.conv["produto"].ID}},
-		{Name: "Liderança", Handle: "lideranca", Profile: models.RoleAdmin,
-			UserIDs: []int64{w.people["juliana"].ID, w.people["marcos"].ID}, ChannelIDs: []int64{w.conv["diretoria"].ID, w.conv["geral"].ID}},
+			ChannelIDs: []int64{w.conv["product"].ID}},
+		{Name: "Leadership", Handle: "leadership", Profile: models.RoleAdmin,
+			UserIDs: []int64{w.people["juliana"].ID, w.people["marcos"].ID}, ChannelIDs: []int64{w.conv["leadership-team"].ID, w.conv["general"].ID}},
 	} {
 		if _, err := groups.Create(w.ctx, w.actors["gabriel"], g); err != nil {
 			return err
