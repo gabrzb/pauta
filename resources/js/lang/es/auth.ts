@@ -66,6 +66,11 @@ const messages: typeof en = {
     codeSentBefore: 'Enviamos un código de 6 dígitos a',
     codeSentAfter: '. Vale por 10 minutos.',
     appHelp: 'Abre la aplicación de autenticación en el celular y escribe los 6 dígitos que muestra para esta cuenta.',
+    enterRecovery: 'Escribe un código de recuperación',
+    useRecovery: 'Perdí el celular: usar un código de recuperación',
+    recoveryHelp:
+        'Es uno de los códigos que guardaste al activar la aplicación de autenticación. Escríbelo con el guion.',
+    recoveryCode: 'Código de recuperación',
     keyHelp: 'Es la clave que generaste en Seguridad y guardaste.',
     verificationCode: 'Código de verificación',
     digit: (n: number) => `Dígito ${n}`,

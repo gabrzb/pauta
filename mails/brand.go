@@ -1,6 +1,8 @@
 package mails
 
 import (
+	"context"
+
 	"go.laravel.com/mail"
 
 	"app/lang"
@@ -22,6 +24,6 @@ type Test struct {
 	To, From mail.Address
 }
 
-func (m Test) Build() mail.Message {
+func (m Test) Build(ctx context.Context) mail.Message {
 	return mail.Message{To: []mail.Address{m.To}, From: m.From, Subject: m.T("E-mail test"), View: "mails.test", Data: m}
 }

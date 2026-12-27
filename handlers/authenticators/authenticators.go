@@ -3,6 +3,7 @@ package authenticators
 import (
 	"errors"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
@@ -12,8 +13,6 @@ import (
 	"app/services/identity"
 	"app/services/platform"
 )
-
-const secretKey = "auth.totp"
 
 type Confirm struct {
 	Code string `json:"code"`
@@ -27,10 +26,19 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	secret := identity.NewTOTPSecret()
-	r.Session().Put(secretKey, secret)
+	if err := auth.EnableTwoFactor(r); err != nil {
+		return web.Fail(err)
+	}
+	setup, err := auth.PendingTwoFactorSetup(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if setup == nil {
+		return web.Back()
+	}
+	// Laravel's own address has APP_NAME, not the name the superadmin picked.
 	inertia.Flash(r, "authenticator", inertia.Props{
-		"secret": secret, "uri": identity.TOTPURI(platform.Name(r, settings), models.CurrentUser(r).Email, secret),
+		"secret": setup.Secret(), "uri": identity.TOTPURI(platform.Name(r, settings), models.CurrentUser(r).Email, setup.Secret()),
 	})
 
 	return web.Back()
@@ -41,18 +49,17 @@ func Update(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	secret, ok := r.Session().Value[string](secretKey)
-	if !ok {
-		return web.Invalid("code", "This setup expired. Start again.")
-	}
-	err = identity.EnableAuthenticator(r, models.CurrentUser(r), secret, form.Code)
-	if errors.Is(err, identity.ErrInvalidCode) {
-		return web.Invalid("code", "Wrong code. Check the current code in the app.")
-	}
+	setup, err := auth.PendingTwoFactorSetup(r)
 	if err != nil {
 		return web.Fail(err)
 	}
-	r.Session().Forget(secretKey)
+	if setup == nil {
+		return web.Invalid("code", "This setup expired. Start again.")
+	}
+	if err := auth.ConfirmTwoFactor(r, form.Code); err != nil {
+		return web.Fail(err)
+	}
+	inertia.Flash(r, "recoveryCodes", identity.RecoveryCodes(models.CurrentUser(r)))
 	inertia.Flash(r, "success", lang.T(r, "Authenticator turned on"))
 
 	return web.Back()

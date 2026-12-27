@@ -11,7 +11,7 @@ What you see depends on your access profile. If something here isn't on your scr
 | You got | What to do |
 | --- | --- |
 | An invite by e-mail or a link | Open the link and log in, or sign up with the same e-mail the invite was sent to |
-| An access code (`AT-` and 8 more characters) | On the login page, choose **Entrar com código** (enter with a code), type it and create your password |
+| An access code (`AT-` and 10 more characters) | On the login page, choose **Entrar com código** (enter with a code), type it and create your password |
 | Nothing yet | Ask whoever runs your company's workspace for an invite |
 
 When you log in on a new browser, Pauta asks for a confirmation, usually a 6-digit code sent to your e-mail. It is valid for 10 minutes. Whoever runs a workspace confirms every login.
@@ -93,7 +93,7 @@ Before logging in, the login page has the same choice. Messages, channel names a
 In **Preferências > Segurança** (security) you choose how to confirm a login:
 
 - a **code by e-mail**, which starts on;
-- an **authenticator app**, set up with a QR code;
+- an **authenticator app**, set up with a QR code. It comes with 8 recovery codes: if you lose your phone, each one logs you in once. Keep them somewhere else;
 - a **login key**, a long code to keep somewhere safe. It is shown only once.
 
 At least one has to stay on. Have two, so losing your phone doesn't lock you out.

@@ -41,7 +41,7 @@ func Store(r *web.Request) *web.Response {
 	if err := Refusal(err); err != nil {
 		return web.Fail(err)
 	}
-	if err := identity.ClearAccessCodeAttempts(r, r.IP()); err != nil {
+	if err := identity.ClearAccessCodeAttempts(r, r.IPNetwork()); err != nil {
 		return web.Fail(err)
 	}
 	user, err := model.Find[models.User](r, code.UserID)
@@ -63,7 +63,7 @@ func Store(r *web.Request) *web.Response {
 }
 
 func Attempt(r *web.Request) error {
-	err := identity.AttemptAccessCode(r, r.IP())
+	err := identity.AttemptAccessCode(r, r.IPNetwork())
 	if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
 		return tooMany.On("code", lang.T(r, tooManyMessage))
 	}

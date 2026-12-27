@@ -27,6 +27,7 @@ var (
 		identity.ByEmail:         "Wrong or expired code. Check the last e-mail.",
 		identity.ByAuthenticator: "Wrong or expired code. Check the current code in the app.",
 		identity.ByKey:           "Wrong key. Check it and try again.",
+		identity.ByRecovery:      "Wrong or already used code. Try another one from your list.",
 	}
 	sixDigits = regexp.MustCompile(`^[0-9]{6}$`)
 )
@@ -37,7 +38,7 @@ type Confirm struct {
 }
 
 func (f *Confirm) Rules() validation.Rules {
-	return validation.For(f, rule.Field(&f.Method, rule.In(identity.ByEmail, identity.ByAuthenticator, identity.ByKey)))
+	return validation.For(f, rule.Field(&f.Method, rule.In(identity.ByEmail, identity.ByAuthenticator, identity.ByKey, identity.ByRecovery)))
 }
 
 func Show(r *web.Request) *web.Response {
@@ -53,6 +54,9 @@ func Show(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 		methods = identity.Methods(&user)
+		if len(identity.RecoveryCodes(&user)) > 0 {
+			methods = append(methods, identity.ByRecovery)
+		}
 	}
 
 	return inertia.Render("Auth/Verify", inertia.Props{
@@ -72,7 +76,7 @@ func Store(r *web.Request) *web.Response {
 	}
 
 	method := cmp.Or(form.Method, identity.ByEmail)
-	if method != identity.ByKey && !sixDigits.MatchString(form.Code) {
+	if (method == identity.ByEmail || method == identity.ByAuthenticator) && !sixDigits.MatchString(form.Code) {
 		return web.Invalid("code", wrongCode[method])
 	}
 

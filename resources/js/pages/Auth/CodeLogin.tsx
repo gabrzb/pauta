@@ -9,7 +9,7 @@ import { usePlatform } from '@/lib/platform';
 import { AuthLayout } from '@/layouts/auth-layout';
 import { t } from '@/lang';
 
-const LENGTH = 8;
+const LENGTH = 10;
 
 interface Preview {
     workspace: string;
@@ -52,7 +52,7 @@ export default function CodeLogin() {
                         typed
                             .toUpperCase()
                             .replace(/[^A-Z0-9]/g, '')
-                            .replace(/^AT(?=.{8})/, '')
+                            .replace(/^AT(?=.{10})/, '')
                     }
                     onChange={(next) => {
                         setChars(next);

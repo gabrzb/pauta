@@ -30,23 +30,20 @@ func TestAccessCodesCantBeGuessedOverAndOver(t *testing.T) {
 		if i%2 == 0 {
 			path = "/login/code/preview"
 		}
-		guesser.PostJSON(path, map[string]string{"code": fmt.Sprintf("AT-ZZZZZZ%02d", i)}).AssertInvalidMessage("code", lang.In(lang.Portuguese, codelogins.InvalidMessage))
+		guesser.PostJSON(path, map[string]string{"code": fmt.Sprintf("AT-ZZZZZZZZ%02d", i)}).AssertInvalidMessage("code", lang.In(lang.Portuguese, codelogins.InvalidMessage))
 	}
 
 	guesser.PostJSON("/login/code", map[string]string{"code": code}).AssertInvalid("code").AssertGuest()
 	client.AssertDatabaseHas("access_codes", db.Values{"used_at": nil})
 }
 
-func TestAccessCodesCantBeGuessedFromManyAddresses(t *testing.T) {
+func TestManyAddressesCantBlockEverybodysCodes(t *testing.T) {
 	client := tests.New(t)
-	for i := range identity.AccessCodeTriesPerHour {
+	for i := range 3001 {
 		if err := identity.AttemptAccessCode(client.Context(), fmt.Sprintf("ip-%d", i)); err != nil {
 			t.Fatal(err)
 		}
 	}
-
-	client.From("/login/code").PostJSON("/login/code", map[string]string{"code": "AT-ZZZZZZZZ"}).
-		AssertInvalid("code").AssertSee("Muitas tentativas")
 }
 
 func TestAPreviewDoesntForgiveTheGuesses(t *testing.T) {
@@ -57,7 +54,7 @@ func TestAPreviewDoesntForgiveTheGuesses(t *testing.T) {
 	guesser := client.NewBrowser().From("/login/code")
 
 	for i := range 9 {
-		guesser.PostJSON("/login/code", map[string]string{"code": fmt.Sprintf("AT-ZZZZZZ%02d", i)}).AssertInvalid("code")
+		guesser.PostJSON("/login/code", map[string]string{"code": fmt.Sprintf("AT-ZZZZZZZZ%02d", i)}).AssertInvalid("code")
 	}
 	guesser.PostJSON("/login/code/preview", map[string]string{"code": code}).AssertValid()
 

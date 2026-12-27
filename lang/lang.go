@@ -8,8 +8,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"io/fs"
-	"strings"
 
+	"go.laravel.com/lang"
 	"go.laravel.com/validation"
 )
 
@@ -24,6 +24,11 @@ var All = []string{Portuguese, English, Spanish}
 //go:embed pt es
 var files embed.FS
 
+// Files has the framework's own messages, and the field names they mention.
+//
+//go:embed pt.json es.json
+var Files embed.FS
+
 var catalogs = map[string]map[string]string{Portuguese: load(Portuguese), Spanish: load(Spanish)}
 
 type choice struct{ own, general string }
@@ -37,7 +42,9 @@ func With(ctx context.Context, own *string, general string) context.Context {
 		c.own = *own
 	}
 
-	return context.WithValue(ctx, contextKey{}, c)
+	ctx = context.WithValue(ctx, contextKey{}, c)
+
+	return lang.WithLocale(ctx, Of(ctx))
 }
 
 // Of is the language to answer in: the person's own, or else the platform's.
@@ -92,16 +99,13 @@ func Tag(language string) string {
 }
 
 // Validation translates the messages of a form's errors, which its rules write without knowing who asks.
+// The framework's own messages arrive translated.
 func Validation(ctx context.Context, fields validation.Errors) validation.Errors {
 	translated := make(validation.Errors, len(fields))
 	for i, field := range fields {
 		messages := make([]string, len(field.Messages))
 		for j, message := range field.Messages {
 			messages[j] = T(ctx, message)
-			// The framework's own messages carry the field's name in the code, so no catalog has them.
-			if messages[j] == message && Of(ctx) != English && strings.HasPrefix(message, "The ") {
-				messages[j] = T(ctx, "Check this field.")
-			}
 		}
 		translated[i] = validation.FieldError{Field: field.Field, Messages: messages}
 	}

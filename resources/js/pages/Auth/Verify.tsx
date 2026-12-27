@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Link, router, usePage } from '@inertiajs/react';
-import { ArrowLeft, KeyRound, MailCheck, Smartphone } from 'lucide-react';
+import { ArrowLeft, KeyRound, LifeBuoy, MailCheck, Smartphone } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { AuthLayout } from '@/layouts/auth-layout';
 import { CodeInput, Field, emptyCode } from '@/components/field';
 import { t } from '@/lang';
 
-type Method = 'email' | 'authenticator' | 'key';
+type Method = 'email' | 'authenticator' | 'key' | 'recovery';
 
 interface Props {
     email: string;
@@ -25,6 +25,7 @@ const METHODS = {
         icon: Smartphone,
     },
     key: { title: t.auth.enterKey, choose: t.auth.useKey, icon: KeyRound },
+    recovery: { title: t.auth.enterRecovery, choose: t.auth.useRecovery, icon: LifeBuoy },
 };
 
 export default function Verify({ email, purpose, invite, methods, method: initial, emailed }: Props) {
@@ -67,14 +68,17 @@ export default function Verify({ email, purpose, invite, methods, method: initia
                     </>
                 ) : method === 'authenticator' ? (
                     t.auth.appHelp
+                ) : method === 'recovery' ? (
+                    t.auth.recoveryHelp
                 ) : (
                     t.auth.keyHelp
                 )
             }
         >
             <Icon className="size-8 text-muted-foreground" aria-hidden />
-            {method === 'key' ? (
+            {method === 'key' || method === 'recovery' ? (
                 <form
+                    key={method}
                     className="space-y-4"
                     noValidate
                     onSubmit={(e) => {
@@ -84,10 +88,10 @@ export default function Verify({ email, purpose, invite, methods, method: initia
                 >
                     <Field
                         id="key"
-                        label={t.common.key}
+                        label={method === 'key' ? t.common.key : t.auth.recoveryCode}
                         autoFocus
                         autoComplete="off"
-                        autoCapitalize="characters"
+                        autoCapitalize={method === 'key' ? 'characters' : 'none'}
                         spellCheck={false}
                         value={key}
                         onChange={(e) => {

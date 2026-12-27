@@ -313,7 +313,7 @@ func TestPromotingAnEmployeeTakesThemOffTheList(t *testing.T) {
 func TestTheCodeLoginPageTakesTheCode(t *testing.T) {
 	client := tests.New(t)
 	client.Get("/login/code").AssertOK()
-	client.From("/login/code").Post("/login/code", url.Values{"code": {"AT-ZZZZZZZZ"}}).AssertInvalidMessage("code", lang.In(lang.Portuguese, codelogins.InvalidMessage))
+	client.From("/login/code").Post("/login/code", url.Values{"code": {"AT-ZZZZZZZZZZ"}}).AssertInvalidMessage("code", lang.In(lang.Portuguese, codelogins.InvalidMessage))
 }
 
 func itoa(id int64) string { return strconv.FormatInt(id, 10) }

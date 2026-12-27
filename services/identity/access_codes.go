@@ -19,10 +19,9 @@ import (
 )
 
 const (
-	accessAlphabet   = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-	accessCodeLength = 8
-	// AccessCodeTriesPerHour is for everyone together: no number of IPs guesses faster than this.
-	AccessCodeTriesPerHour = 3000
+	accessAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+	// Long enough that guessing needs no limit for the whole server, which would let anyone block everybody's codes.
+	accessCodeLength = 10
 )
 
 var (
@@ -130,10 +129,7 @@ func findAccessCode(ctx context.Context, raw string, lock bool) (*models.AccessC
 }
 
 func AttemptAccessCode(ctx context.Context, ip string) error {
-	if _, err := rate.Attempt(ctx, "access-code:"+ip, rate.PerMinute(10), rate.PerHour(30)); err != nil {
-		return err
-	}
-	_, err := rate.Attempt(ctx, "access-codes", rate.PerHour(AccessCodeTriesPerHour))
+	_, err := rate.Attempt(ctx, "access-code:"+ip, rate.PerMinute(10), rate.PerHour(30))
 
 	return err
 }

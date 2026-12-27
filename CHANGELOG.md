@@ -6,6 +6,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- Recovery codes: turning on the authenticator app gives 8 codes, and each one logs in once if the phone is lost. Whoever already uses the app keeps it, and creates the codes in **Preferências > Segurança**.
+
+### Changed
+
+- Updating the server logs out whoever uses an authenticator app, once. Turning the app on or off also logs out the account's other devices.
+- Access codes now have 10 characters after `AT-`. Updating the server cancels the codes nobody used yet: send those people a new one in **Funcionários**.
+- The language picked on the login page is only for who isn't logged in. After the login, Pauta uses the one in **Preferências**, or else the platform's.
+
+### Fixed
+
+- Many addresses guessing access codes at once no longer block everybody's codes.
+- On a shared computer, a person no longer sees the language somebody else picked.
+- Search finds the variations of a word in English and Spanish too, not only in Portuguese.
+- Form errors say what is wrong in Portuguese and Spanish, instead of "Confira este campo".
+
 ## [0.3.0] - 2026-12-26
 
 ### Added
