@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-27
+
 ### Added
 
 - Recovery codes: turning on the authenticator app gives 8 codes, and each one logs in once if the phone is lost. Whoever already uses the app keeps it, and creates the codes in **Preferências > Segurança**.
@@ -64,5 +66,6 @@ The first version to install on your own server.
 - Login with e-mail, Google or an access code, and a second step by e-mail, authenticator app or generated key.
 - `./pauta` installs, updates, backs up and restores a server.
 
+[0.4.0]: https://github.com/gabrzb/pauta/releases/tag/v0.4.0
 [0.3.0]: https://github.com/gabrzb/pauta/releases/tag/v0.3.0
 [0.2.0]: https://github.com/gabrzb/pauta/releases/tag/v0.2.0
