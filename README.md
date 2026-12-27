@@ -1,10 +1,28 @@
-# Pauta
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.svg">
+    <img src="docs/images/logo-light.svg" alt="Pauta" width="360">
+  </picture>
+</h1>
 
-Workspace-based work chat: channels, direct messages, threads, search and files, with administration of people, groups and access profiles (RBAC). Field teams join with an access code sent to their e-mail, without a corporate account.
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/channel-dark.webp">
+    <img src="docs/images/channel-light.webp" alt="A channel with pinned messages, reactions, a code block and a thread open on the side" width="800">
+  </picture>
+</p>
 
-You run it on your own server. The same site is also a desktop and phone app.
+<p align="center"><strong>Your company's chat, on your own server.</strong></p>
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/channel-dark.webp"><img src="docs/images/channel-light.webp" alt="A channel with pinned messages, reactions, a code block and a thread open on the side" width="100%"></picture>
+<p align="center">
+  <a href="https://github.com/gabrzb/pauta/actions/workflows/server.yml"><img src="https://github.com/gabrzb/pauta/actions/workflows/server.yml/badge.svg" alt="Server tests"></a>
+  <a href="https://github.com/gabrzb/pauta/actions/workflows/apps.yml"><img src="https://github.com/gabrzb/pauta/actions/workflows/apps.yml/badge.svg" alt="App tests"></a>
+  <a href="https://github.com/gabrzb/pauta/releases/latest"><img src="https://img.shields.io/github/v/release/gabrzb/pauta" alt="Latest release"></a>
+  <a href="go.mod"><img src="https://img.shields.io/github/go-mod/go-version/gabrzb/pauta" alt="Go version"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/gabrzb/pauta" alt="License"></a>
+</p>
+
+Pauta gives each team a workspace with channels, direct messages, threads, search and files, and lets you manage people, groups and what each access profile can do. Field teams join with an access code sent to their e-mail, without a corporate account. The same site is also an app for Windows, macOS, Linux and Android.
 
 ## Screens
 
