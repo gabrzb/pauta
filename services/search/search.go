@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 	"time"
+	"unicode"
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
@@ -90,11 +91,61 @@ func wants(f Filters, kind string) bool {
 	return f.Type == "" || f.Type == kind
 }
 
-// A message can be in any language, so every language's rules apply to the text and to the term.
-const (
-	bodyWords = "(to_tsvector('portuguese', messages.body) || to_tsvector('english', messages.body) || to_tsvector('spanish', messages.body))"
-	termWords = "(websearch_to_tsquery('portuguese', ?) || websearch_to_tsquery('english', ?) || websearch_to_tsquery('spanish', ?))"
-)
+// A message can be in any language, so every language's rules apply to the term, as they do to body_words.
+const termWords = "(websearch_to_tsquery('portuguese', ?) || websearch_to_tsquery('english', ?) || websearch_to_tsquery('spanish', ?))"
+
+func matching(q *db.Query, term string) (matches *db.Query, wanted string) {
+	wanted, unwanted := splitTerm(term)
+	if unwanted != "" {
+		q = q.WhereRaw("not (messages.body_words @@ "+termWords+")", unwanted, unwanted, unwanted)
+	}
+	if wanted != "" || unwanted == "" {
+		q = q.WhereRaw("messages.body_words @@ "+termWords, wanted, wanted, wanted)
+	}
+
+	return q, wanted
+}
+
+// The exclusions leave the term because, inside it, each language would negate only its own variations.
+func splitTerm(term string) (wanted, unwanted string) {
+	var search, exclude []string
+	or := false
+	for term = strings.TrimLeftFunc(term, separates); term != ""; term = strings.TrimLeftFunc(term, separates) {
+		rest := strings.TrimLeft(term, "-")
+		excluded := rest != term
+		var word string
+		if quoted, ok := strings.CutPrefix(rest, `"`); ok {
+			word, term, _ = strings.Cut(quoted, `"`)
+			word = `"` + word + `"`
+		} else {
+			end := strings.IndexFunc(rest, func(r rune) bool { return r == '"' || separates(r) })
+			if end < 0 {
+				end = len(rest)
+			}
+			word, term = rest[:end], rest[end:]
+		}
+		switch {
+		case !strings.ContainsFunc(word, func(r rune) bool { return unicode.IsLetter(r) || unicode.IsNumber(r) }):
+		case excluded:
+			exclude = append(exclude, word)
+		case strings.EqualFold(word, "or"):
+			or = true
+		default:
+			if or && len(search) > 0 {
+				search = append(search, "or")
+			}
+			or = false
+			search = append(search, word)
+		}
+	}
+
+	return strings.Join(search, " "), strings.Join(exclude, " or ")
+}
+
+// websearch_to_tsquery skips these operators, so a hyphen right after one still excludes.
+func separates(r rune) bool {
+	return unicode.IsSpace(r) || strings.ContainsRune("!&|()<", r)
+}
 
 func messages(ctx context.Context, actor *models.Actor, f Filters) ([]Message, error) {
 	type row struct {
@@ -108,8 +159,10 @@ func messages(ctx context.Context, actor *models.Actor, f Filters) ([]Message, e
 	q := narrow(ctx, db.Table("messages").WhereNull("messages.deleted_at").
 		WhereIn("messages.conversation_id", conversations.ReadableBy(actor)), "messages", "messages.user_id", f)
 	if f.Q != "" {
-		q = q.WhereRaw(bodyWords+" @@ "+termWords, f.Q, f.Q, f.Q).
-			OrderByRaw("ts_rank("+bodyWords+", "+termWords+") desc", f.Q, f.Q, f.Q)
+		var wanted string
+		if q, wanted = matching(q, f.Q); wanted != "" {
+			q = q.OrderByRaw("ts_rank(messages.body_words, "+termWords+") desc", wanted, wanted, wanted)
+		}
 	}
 	rows, err := q.OrderByDesc("messages.id").Limit(20).
 		Select("messages.id", "messages.conversation_id", "messages.parent_id", "messages.user_id", "messages.body", "messages.created_at").
@@ -142,9 +195,8 @@ func DMs(ctx context.Context, userID int64, term string) ([]DMMatch, error) {
 		Join("conversations", "conversations.id", "=", "conversation_members.conversation_id").
 		WhereEq("conversation_members.user_id", userID).WhereNe("conversations.kind", models.KindChannel).
 		WhereIn("conversations.workspace_id", models.EnterableWorkspaces(userID))
-	rows, err := db.Table("messages").WhereNull("deleted_at").WhereIn("conversation_id", mine).
-		WhereRaw(bodyWords+" @@ "+termWords, term, term, term).
-		SelectRaw("distinct on (conversation_id) id, conversation_id, parent_id, body, created_at").
+	q, _ := matching(db.Table("messages").WhereNull("deleted_at").WhereIn("conversation_id", mine), term)
+	rows, err := q.SelectRaw("distinct on (conversation_id) id, conversation_id, parent_id, body, created_at").
 		OrderBy("conversation_id").OrderByDesc("id").
 		Get[struct {
 		ID             int64

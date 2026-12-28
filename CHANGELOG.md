@@ -6,9 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- Searching messages for a common word is faster. Updating the server prepares every message for it: with many messages, the update can take a while and the chat stops responding until it ends, so pick a quiet time. The database also takes more disk space from then on; check the free space first.
+
 ### Fixed
 
 - The bar of pinned messages follows the person's language, instead of always saying "fixadas".
+- Excluding a word from the search, as in `entrega -atrasou`, also leaves out the messages with its variations, such as "atrasaram", in the three languages.
 
 ## [0.4.0] - 2026-12-27
 
