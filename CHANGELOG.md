@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-28
+
 ### Changed
 
 - Searching messages for a common word is faster. Updating the server prepares every message for it: with many messages, the update can take a while and the chat stops responding until it ends, so pick a quiet time. The database also takes more disk space from then on; check the free space first.
@@ -76,6 +78,7 @@ The first version to install on your own server.
 - Login with e-mail, Google or an access code, and a second step by e-mail, authenticator app or generated key.
 - `./pauta` installs, updates, backs up and restores a server.
 
+[0.4.1]: https://github.com/gabrzb/pauta/releases/tag/v0.4.1
 [0.4.0]: https://github.com/gabrzb/pauta/releases/tag/v0.4.0
 [0.3.0]: https://github.com/gabrzb/pauta/releases/tag/v0.3.0
 [0.2.0]: https://github.com/gabrzb/pauta/releases/tag/v0.2.0
