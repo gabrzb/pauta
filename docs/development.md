@@ -66,7 +66,7 @@ npx playwright test e2e/chat.spec.ts          # one file
 
 They build the assets with their own Reverb key. If you serve the built assets, run `npm run build` afterwards.
 
-GitHub Actions runs all of these on every pull request to `develop` or `main` and before every release (`.github/workflows/server.yml`).
+GitHub Actions runs all of these on every pull request to `develop` or `main` (`.github/workflows/server.yml`).
 
 Behavior goes in a feature test under `tests/feature/<domain>`. Use end-to-end tests for whole journeys and for what only a browser shows.
 
@@ -106,28 +106,9 @@ The apps' few warnings are in `client/lang.go`.
 
 To add a language, copy the folder of another one in both places and `lang/<language>.json`, and add it to `lang.All`, `resources/js/lang/index.ts`, `vite.config.ts`, `client/src/main.tsx`, the `Language` type and `translations` in `client/lang.go`.
 
-## Release
+## Test the install script
 
-The server and the apps share one version.
-
-1. Set `version` in `client/mygo.config.ts`.
-2. In [`CHANGELOG.md`](../CHANGELOG.md), write what changed for people and put the date on the version's title.
-3. Merge to `main` and push the tag:
-
-```bash
-git tag v1.2.0 && git push origin v1.2.0
-```
-
-The tag must match the version and have its section in the changelog, or the release stops there. Then the server's tests, the browser tests and the apps' tests run. If all pass, both images go to the GitHub Container Registry, for x86-64 and ARM64, and the apps go to a **draft** in this repository's [releases](https://github.com/gabrzb/pauta/releases). Read the draft and publish it.
-
-A tag with a hyphen, such as `v1.2.0-rc.1`, rehearses everything and drafts no release. Its images are only installed by name: `./pauta update 1.2.0-rc.1`.
-
-Set up once:
-
-- The `pauta` and `pauta-reverb` packages must be public on GitHub, or no server can download them.
-- The Android key: see [Signing](apps.md#signing).
-
-To try the install script itself, with both images built locally:
+With both images built locally:
 
 ```bash
 docker build -f deploy/Dockerfile -t localhost/pauta:test .

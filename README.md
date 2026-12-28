@@ -21,7 +21,6 @@
 <p align="center">
   <a href="https://github.com/gabrzb/pauta/actions/workflows/server.yml"><img src="https://github.com/gabrzb/pauta/actions/workflows/server.yml/badge.svg" alt="Server tests"></a>
   <a href="https://github.com/gabrzb/pauta/actions/workflows/apps.yml"><img src="https://github.com/gabrzb/pauta/actions/workflows/apps.yml/badge.svg" alt="App tests"></a>
-  <a href="https://github.com/gabrzb/pauta/releases/latest"><img src="https://img.shields.io/github/v/release/gabrzb/pauta" alt="Latest release"></a>
   <a href="go.mod"><img src="https://img.shields.io/github/go-mod/go-version/gabrzb/pauta" alt="Go version"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/gabrzb/pauta" alt="License"></a>
 </p>
@@ -36,14 +35,10 @@ Pauta gives each team a workspace with channels, direct messages, threads, searc
 | [Administration](docs/administration.md) | Run a workspace, or the whole platform as a superadmin |
 | [Self-hosting](docs/self-hosting.md) | Install, back up, restore and update a server |
 | [Configuration](docs/configuration.md) | Set the environment variables, e-mail, Google login and AWS S3 |
-| [Development](docs/development.md) | Run it on your machine, test it and release it |
+| [Development](docs/development.md) | Run it on your machine, test it and change it |
 | [Architecture](docs/architecture.md) | Understand how the code is organized and why |
 | [Desktop and phone apps](docs/apps.md) | Build and run the app in `client/` |
 | [API](docs/api.md) | See what the server offers to the apps |
-
-## Get the apps
-
-Download Pauta for Windows, macOS, Linux and Android from the [latest release](https://github.com/gabrzb/pauta/releases/latest). [`CHANGELOG.md`](CHANGELOG.md) tells what each version brings.
 
 ## Install on a server
 

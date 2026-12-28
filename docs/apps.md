@@ -27,7 +27,7 @@ The packages go to `client/build`.
 | Built for | Needs |
 | --- | --- |
 | Linux, Windows | Any system. Running it on Linux takes WebKitGTK 6 (`sudo dnf install webkitgtk6.0` on Fedora) |
-| macOS | Any system for the app; a Mac to make the `.dmg`, sign and notarize |
+| macOS | Any system for the app; a Mac to make the `.dmg` |
 | Android | The SDK, the NDK and a JDK, on any system |
 | iOS | A Mac with Xcode, and an Apple developer account for devices and the App Store |
 
@@ -46,20 +46,7 @@ For a phone, build for `android/amd64` or `ios/simulator`, start the emulator or
 
 The `e2e` tag adds MyGo's automation, which lets another program control the app. Never ship a build that has it.
 
-GitHub Actions runs this on every pull request to `develop` or `main` and before every release (`.github/workflows/apps.yml`). It also installs the final package and checks that it opens, except on iOS, where an unsigned app can't be installed. The packages stay on the run's page for 14 days.
-
-## Signing
-
-| System | Today | What is missing |
-| --- | --- | --- |
-| Android | Signed with Pauta's own key | Nothing |
-| Windows | Not signed: SmartScreen warns | A code signing certificate |
-| macOS | Not signed: the first opening takes an extra step | An Apple developer account |
-| iOS | Tested, not released | An Apple developer account |
-
-The Android key is in the `ANDROID_KEYSTORE` (base64) and `ANDROID_KEYSTORE_PASSWORD` secrets. Only the `sign` job reads them, and only on a tag: every other build, on GitHub or on your machine, is signed with a debug key and can't update an installed release. **Keep a copy outside GitHub.** Without this key, nobody who installed the app can update it.
-
-For the Play Store, upload this same key when Play App Signing asks for one, instead of letting Google create another. Otherwise the store can't update an app installed from the APK. The identifier `app.pauta.client` can't change after the first release either.
+GitHub Actions runs this on every pull request to `develop` or `main` (`.github/workflows/apps.yml`). It also installs the final package and checks that it opens, except on iOS. The packages stay on the run's page for 14 days.
 
 ## How it works
 
