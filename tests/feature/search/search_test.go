@@ -3,6 +3,7 @@ package search_test
 import (
 	"fmt"
 	"net/url"
+	"slices"
 	"testing"
 	"time"
 
@@ -88,6 +89,86 @@ func TestMessagesAreFoundInEveryLanguage(t *testing.T) {
 		if got := texts(o.search(t, &o.carla, url.Values{"q": {term}})); len(got) != 1 || got[0] != body {
 			t.Errorf("%q found %q, want %q", term, got, body)
 		}
+	}
+}
+
+func TestExcludedTermsLeaveMessagesOutInEveryLanguage(t *testing.T) {
+	o := newOffice(t)
+	const (
+		late     = "As entregas atrasaram hoje"
+		leaving  = "As entregas saem às 6h"
+		arrived  = "As entregas chegaram"
+		delayed  = "The deliveries were delayed"
+		tomorrow = "The deliveries arrive tomorrow"
+		monday   = "Reunião na segunda-feira"
+		tuesday  = "Reunião na terça-feira"
+	)
+	for _, body := range []string{late, leaving, arrived, delayed, tomorrow, monday, tuesday} {
+		o.say(t, o.routes, &o.ana, body)
+	}
+
+	for _, c := range []struct {
+		term string
+		want []string
+	}{
+		{`entrega -atrasou`, []string{leaving, arrived}},
+		{`delivery -delay`, []string{tomorrow}},
+		{`entrega -atrasou -chegou`, []string{leaving}},
+		{`entrega -"saem às"`, []string{late, arrived}},
+		{`entrega (-atrasou)`, []string{leaving, arrived}},
+		{`entrega <-atrasou`, []string{leaving, arrived}},
+		{`-entrega -delivery`, []string{monday, tuesday}},
+		{`segunda-feira`, []string{monday}},
+		{`reunião -segunda-feira`, []string{tuesday}},
+		{`"entregas -atrasaram"`, []string{late}},
+		{`entrega - atrasou`, []string{late}},
+		{`atrasou or chegou`, []string{late, arrived}},
+		{`chegou or -atrasou`, []string{arrived}},
+		{`-atrasou or chegou`, []string{arrived}},
+		{`saem or -atrasou or chegou`, []string{leaving, arrived}},
+		{`-`, []string{}},
+		{`-"..."`, []string{}},
+	} {
+		got := texts(o.search(t, &o.carla, url.Values{"q": {c.term}, "type": {"messages"}}))
+		slices.Sort(got)
+		slices.Sort(c.want)
+		if !slices.Equal(got, c.want) {
+			t.Errorf("%s found %q, want %q", c.term, got, c.want)
+		}
+	}
+}
+
+func TestExcludedTermsLeaveDirectMessagesOut(t *testing.T) {
+	o := newOffice(t)
+	dm := tests.Channel(t, o.client, o.ws, "", true, &o.ana, &o.carla)
+	if err := model.Update(o.client.Context(), &dm, db.Values{"kind": models.KindDM}); err != nil {
+		t.Fatal(err)
+	}
+	o.say(t, dm, &o.ana, "As entregas saem às 6h")
+	o.say(t, dm, &o.ana, "As entregas atrasaram hoje")
+
+	for term, want := range map[string]string{
+		"entrega":          "As entregas atrasaram hoje",
+		"entrega -atrasou": "As entregas saem às 6h",
+		"-atrasou":         "As entregas saem às 6h",
+	} {
+		got := o.client.ActingAs(&o.carla).GetJSON("/w/atlas/dms/search?" + url.Values{"q": {term}}.Encode()).AssertOK().JSON[[]search.DMMatch]()
+		if len(got) != 1 || got[0].Text != want {
+			t.Errorf("%s found %+v, want %q", term, got, want)
+		}
+	}
+}
+
+func TestEditingAMessageUpdatesWhatTheSearchFinds(t *testing.T) {
+	o := newOffice(t)
+	msg := o.say(t, o.routes, &o.ana, "As entregas saem às 6h")
+	o.client.ActingAs(&o.ana).PatchJSON(fmt.Sprintf("/w/atlas/messages/%d", msg.ID), map[string]any{"body": "Os motoristas saem às 6h"}).AssertSuccessful()
+
+	if got := texts(o.search(t, &o.carla, url.Values{"q": {"entrega"}})); len(got) != 0 {
+		t.Errorf("the old text still finds %q", got)
+	}
+	if got := texts(o.search(t, &o.carla, url.Values{"q": {"motorista"}})); len(got) != 1 {
+		t.Errorf("the new text found %q, want the edited message", got)
 	}
 }
 

@@ -104,4 +104,8 @@ E-mails are queued too.
 
 ## Search
 
-Messages use Postgres full-text search with the rules of Portuguese, English and Spanish at once, so "entrega" also finds "entregas" and "delivery" finds "deliveries". Results only come from conversations the actor can read.
+Messages use Postgres full-text search with the rules of Portuguese, English and Spanish at once, so "entrega" also finds "entregas" and "delivery" finds "deliveries". Quotes search for a phrase and `or` accepts either term. Results only come from conversations the actor can read.
+
+`messages.body_words` holds each message's words under the three languages' rules. Postgres generates it from `body` and the `messages_body_fulltext` index covers it, so neither the filter nor the ranking processes the text again.
+
+A hyphen before a word or a phrase excludes it, as in `entrega -atrasou` or `entrega -"saem às"`. `services/search` separates the exclusions from the rest: a message must match the search in at least one language and no exclusion in any of them. With only exclusions, the newest messages come first.
