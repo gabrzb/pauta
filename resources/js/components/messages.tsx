@@ -26,7 +26,7 @@ import { Composer } from '@/components/composer';
 import { EmojiPicker, recent } from '@/components/emoji';
 import { IconAction } from '@/components/icon-action';
 import { Quote, setReplying } from '@/components/reply';
-import { RichText, mentionPattern, plain } from '@/components/rich-text';
+import { RichText, patterns, plain } from '@/components/rich-text';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -213,19 +213,7 @@ export function MessageRow({
     const { total: replies, users: repliers, last: lastReply } = threadOf(m, s.messages);
     const mine = m.userId === s.me.id;
     const me = `@${s.me.name}`;
-    const mentionsMe =
-        m.text.includes(me) &&
-        !!m.text
-            .match(
-                new RegExp(
-                    mentionPattern(
-                        s.members,
-                        s.groupHandles.map((g) => g.handle),
-                    ),
-                    'gu',
-                ),
-            )
-            ?.includes(me);
+    const mentionsMe = m.text.includes(me) && !!m.text.match(patterns(s).mention)?.includes(me);
     const saved = s.saved.includes(m.id);
     const linked = linkedIn(m);
     const held = () => act && !editing && isPhone();

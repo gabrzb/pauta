@@ -14,7 +14,7 @@ export const plain = (text: string) =>
 const escaped = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // Longest names first, as on the server: "@Ana Paula" doesn't call "Ana".
-export function mentionPattern(users: User[], handles: string[]) {
+function mentionPattern(users: User[], handles: string[]) {
     const names = users
         .map((u) => u.name)
         .filter(Boolean)
@@ -23,12 +23,29 @@ export function mentionPattern(users: User[], handles: string[]) {
     return `@(?:${[...names, `(?:${['canal', 'channel', ...handles].join('|')})(?![a-z0-9-])`].join('|')})`;
 }
 
-function inline(text: string, users: User[], meName: string, handles: string[]): ReactNode[] {
-    const re = new RegExp(
-        `(\\*\\*[^*]+\\*\\*|_[^_]+_|~[^~]+~|\`[^\`]+\`|${mentionPattern(users, handles)}|https?://\\S+)`,
-        'gu',
-    );
-    return text.split(re).map((p, i) => {
+type Workspace = Pick<ReturnType<typeof useWorkspace>, 'members' | 'groupHandles'>;
+
+let compiled: (Workspace & { mention: RegExp; markup: RegExp }) | undefined;
+
+/** Compiled once for each change of the people or the groups, not for each message. */
+export function patterns({ members, groupHandles }: Workspace) {
+    if (compiled?.members !== members || compiled.groupHandles !== groupHandles) {
+        const mention = mentionPattern(
+            members,
+            groupHandles.map((g) => g.handle),
+        );
+        compiled = {
+            members,
+            groupHandles,
+            mention: new RegExp(mention, 'gu'),
+            markup: new RegExp(`(\\*\\*[^*]+\\*\\*|_[^_]+_|~[^~]+~|\`[^\`]+\`|${mention}|https?://\\S+)`, 'gu'),
+        };
+    }
+    return compiled;
+}
+
+function inline(text: string, markup: RegExp, meName: string): ReactNode[] {
+    return text.split(markup).map((p, i) => {
         if (!p) return null;
         if (p.startsWith('**')) return <strong key={i}>{p.slice(2, -2)}</strong>;
         if (p.startsWith('_') && p.length > 2) return <em key={i}>{p.slice(1, -1)}</em>;
@@ -66,8 +83,8 @@ function inline(text: string, users: User[], meName: string, handles: string[]):
 }
 
 export function RichText({ text }: { text: string }) {
-    const { members, me, groupHandles } = useWorkspace();
-    const handles = groupHandles.map((g) => g.handle);
+    const s = useWorkspace();
+    const { markup } = patterns(s);
     return (
         <div className="text-[0.9375rem] leading-relaxed break-words whitespace-pre-wrap">
             {text.split(/```\n?([\s\S]*?)\n?```/).map((part, i) =>
@@ -79,7 +96,7 @@ export function RichText({ text }: { text: string }) {
                         {part}
                     </pre>
                 ) : (
-                    <Fragment key={i}>{inline(part, members, me.name, handles)}</Fragment>
+                    <Fragment key={i}>{inline(part, markup, s.me.name)}</Fragment>
                 ),
             )}
         </div>
