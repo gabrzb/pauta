@@ -64,7 +64,7 @@ function deliver() {
         preserveState: true,
         async: true,
         // A full answer comes without these and would empty the picker or the inbox if one is open.
-        except: ['findable', 'mentions'],
+        except: ['findable', 'mentions', 'members', 'otherChannels', 'groupHandles', 'saved', 'pinned'],
         // After a page change, Inertia calls a refusal a success: it stays in the outbox and goes again.
         onSuccess: () => location.pathname === pathname && discard(id),
         onError: (errors) => {
@@ -99,6 +99,9 @@ export function resend(id: string) {
 addEventListener('online', deliver);
 
 export const useOutbox = () => useSyncExternalStore(outbox.subscribe, outbox.get);
+
+/** What the server reads together for the list of messages. */
+export const MESSAGE_PROPS = ['messages', 'older', 'newer', 'olderReplies', 'newerReplies'];
 
 const stale = new Set<string>();
 let refreshing = false;

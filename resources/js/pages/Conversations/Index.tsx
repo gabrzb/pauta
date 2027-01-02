@@ -47,7 +47,7 @@ export default function Browse() {
                                     {joined && (
                                         <span className="font-semibold text-success">{t.channels.joined} · </span>
                                     )}
-                                    {t.common.memberCount(c.members.length)}
+                                    {t.common.memberCount(c.memberCount)}
                                     {c.topic && ` · ${c.topic}`}
                                 </p>
                             </div>

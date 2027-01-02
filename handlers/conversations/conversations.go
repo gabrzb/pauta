@@ -3,8 +3,10 @@ package conversations
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
+	"sync"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/inertia"
@@ -72,7 +74,14 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if access != conversations.AccessMember {
-		return inertia.Render("Conversations/Show", inertia.Props{"conversation": conv, "access": access, "messages": []any{}})
+		var shown *conversations.Summary
+		if conv != nil {
+			if shown, err = conversations.Describe(r, actor, conv); err != nil {
+				return web.Fail(err)
+			}
+		}
+
+		return inertia.Render("Conversations/Show", inertia.Props{"conversation": shown, "access": access, "messages": []any{}})
 	}
 	unread, err := conversations.FirstUnread(r, actor, id)
 	if err != nil {
@@ -81,32 +90,50 @@ func Show(r *web.Request) *web.Response {
 	if err := conversations.MarkRead(r, actor, id); err != nil {
 		return web.Fail(err)
 	}
-	replies := &messaging.Window{}
+	var parentID int64
 	if thread, ok := strings.CutPrefix(r.URL.Query().Get("panel"), "thread:"); ok {
-		if parentID, err := strconv.ParseInt(thread, 10, 64); err == nil {
-			if err := messaging.ReadThread(r, actor.UserID, id, parentID); err != nil {
-				return web.Fail(err)
-			}
-			from, _ := strconv.ParseInt(r.URL.Query().Get("reply"), 10, 64)
-			if replies, err = messaging.Replies(r, actor, id, parentID, from); err != nil {
-				return web.Fail(err)
-			}
+		parentID, _ = strconv.ParseInt(thread, 10, 64)
+	}
+	if parentID > 0 {
+		if err := messaging.ReadThread(r, actor.UserID, id, parentID); err != nil {
+			return web.Fail(err)
 		}
 	}
-	from, _ := strconv.ParseInt(r.URL.Query().Get("from"), 10, 64)
-	window, err := messaging.Page(r, actor, id, from)
-	if err != nil {
-		return web.Fail(err)
-	}
-	pinned, err := messaging.Pinned(r, actor, id)
-	if err != nil {
-		return web.Fail(err)
-	}
+	page := sync.OnceValues(func() (*messaging.Window, error) {
+		from, _ := strconv.ParseInt(r.URL.Query().Get("from"), 10, 64)
+
+		return messaging.Page(r, actor, id, from)
+	})
+	replies := sync.OnceValues(func() (*messaging.Window, error) {
+		if parentID <= 0 {
+			return &messaging.Window{}, nil
+		}
+		from, _ := strconv.ParseInt(r.URL.Query().Get("reply"), 10, 64)
+
+		return messaging.Replies(r, actor, id, parentID, from)
+	})
 
 	props := inertia.Props{
-		"conversation": conv, "access": access, "pinned": pinned, "unread": unread,
-		"messages": append(window.Messages, replies.Messages...), "older": window.Older, "newer": window.Newer,
-		"olderReplies": replies.Older, "newerReplies": replies.Newer,
+		"access": access, "unread": unread,
+		"conversation": func(ctx context.Context) (*conversations.Summary, error) {
+			return conversations.Describe(ctx, actor, conv)
+		},
+		"messages": func(context.Context) ([]messaging.Item, error) {
+			roots, err := page()
+			if err != nil {
+				return nil, err
+			}
+			thread, err := replies()
+			if err != nil {
+				return nil, err
+			}
+
+			return slices.Concat([]messaging.Item{}, roots.Messages, thread.Messages), nil
+		},
+		"older": older(page), "newer": newer(page), "olderReplies": older(replies), "newerReplies": newer(replies),
+		"pinned": func(ctx context.Context) ([]messaging.Item, error) {
+			return messaging.Pinned(ctx, actor, id)
+		},
 		"files": func(ctx context.Context) ([]files.Shared, error) {
 			return files.InConversation(ctx, actor, id)
 		},
@@ -123,6 +150,28 @@ func Show(r *web.Request) *web.Response {
 	}
 
 	return inertia.Render("Conversations/Show", props)
+}
+
+func older(window func() (*messaging.Window, error)) func(context.Context) (int64, error) {
+	return func(context.Context) (int64, error) {
+		w, err := window()
+		if err != nil {
+			return 0, err
+		}
+
+		return w.Older, nil
+	}
+}
+
+func newer(window func() (*messaging.Window, error)) func(context.Context) (bool, error) {
+	return func(context.Context) (bool, error) {
+		w, err := window()
+		if err != nil {
+			return false, err
+		}
+
+		return w.Newer, nil
+	}
 }
 
 func Store(r *web.Request) *web.Response {
@@ -145,7 +194,8 @@ func Edit(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	conv, access, err := conversations.Open(r, security.CurrentActor(r), id)
+	actor := security.CurrentActor(r)
+	conv, access, err := conversations.Open(r, actor, id)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -153,7 +203,12 @@ func Edit(r *web.Request) *web.Response {
 		return web.Fail(auth.DenyAsNotFound())
 	}
 
-	return inertia.Render("Conversations/Settings", inertia.Props{"conversation": conv})
+	shown, err := conversations.Describe(r, actor, conv)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.Render("Conversations/Settings", inertia.Props{"conversation": shown})
 }
 
 func Update(r *web.Request) *web.Response {

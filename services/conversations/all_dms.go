@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"slices"
+	"strconv"
 	"time"
 
 	"go.laravel.com/db"
@@ -64,13 +65,20 @@ func AllDMs(ctx context.Context, userID int64) ([]WorkspaceDMs, error) {
 
 	all := make([]WorkspaceDMs, len(open))
 	for i, ws := range open {
-		dms, people, err := summaries(ctx, &models.Actor{UserID: userID, WorkspaceID: ws.ID}, byWorkspace[ws.ID])
+		dms, err := summaries(ctx, &models.Actor{UserID: userID, WorkspaceID: ws.ID}, byWorkspace[ws.ID])
 		if err != nil {
 			return nil, err
 		}
 		slices.SortFunc(dms, func(a, b Summary) int {
 			return cmp.Or(lastAt(b).Compare(lastAt(a)), cmp.Compare(b.ID, a.ID))
 		})
+		var people []int64
+		for _, c := range dms {
+			for _, id := range c.Members {
+				person, _ := strconv.ParseInt(id, 10, 64)
+				people = append(people, person)
+			}
+		}
 		all[i] = WorkspaceDMs{Workspace: ws.Slug, Conversations: dms}
 		if all[i].People, err = peopleByID(ctx, ws.ID, people); err != nil {
 			return nil, err

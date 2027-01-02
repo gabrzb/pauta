@@ -4,7 +4,6 @@ import (
 	"context"
 	"net/http"
 	"slices"
-	"sync"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
@@ -89,30 +88,14 @@ func (ResolveWorkspace) Handle(r *web.Request, next web.Next) *web.Response {
 	}))
 	inertia.Share(r, "role", actor.Role)
 	inertia.Share(r, "can", can)
-	side := sync.OnceValues(func() (*conversations.Sidebar, error) { return conversations.ForSidebar(r, actor) })
-	inertia.Share(r, "conversations", inertia.Lazy(func(context.Context) ([]conversations.Summary, error) {
-		s, err := side()
-		if err != nil {
-			return nil, err
-		}
-
-		return s.Conversations, nil
+	inertia.Share(r, "conversations", inertia.Lazy(func(ctx context.Context) ([]conversations.Summary, error) {
+		return conversations.Mine(ctx, actor)
 	}))
-	inertia.Share(r, "otherChannels", inertia.Lazy(func(context.Context) ([]conversations.Summary, error) {
-		s, err := side()
-		if err != nil {
-			return nil, err
-		}
-
-		return s.OtherChannels, nil
+	inertia.Share(r, "otherChannels", inertia.Lazy(func(ctx context.Context) ([]conversations.Summary, error) {
+		return conversations.OtherChannels(ctx, actor)
 	}))
-	inertia.Share(r, "members", inertia.Lazy(func(context.Context) ([]conversations.Person, error) {
-		s, err := side()
-		if err != nil {
-			return nil, err
-		}
-
-		return s.People, nil
+	inertia.Share(r, "members", inertia.Lazy(func(ctx context.Context) ([]conversations.Person, error) {
+		return conversations.People(ctx, actor)
 	}))
 	inertia.Share(r, "drafts", inertia.Lazy(func(ctx context.Context) (map[string]string, error) {
 		return messaging.Drafts(ctx, actor)

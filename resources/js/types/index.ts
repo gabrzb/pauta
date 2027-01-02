@@ -46,7 +46,9 @@ export interface Conversation {
     topic?: string;
     description?: string;
     private?: boolean;
+    /** Empty for the channels of the lists: only the open conversation tells who is in them. */
     members: string[];
+    memberCount: number;
     createdBy?: string;
     createdAt?: string;
     muted?: boolean;

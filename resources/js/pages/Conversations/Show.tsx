@@ -10,7 +10,7 @@ import { Quote, setReplying, useReplying } from '@/components/reply';
 import { MentionsInbox } from '@/components/mentions';
 import { Monogram } from '@/components/monogram';
 import { convLabel, lastConversation, usePanel, useWorkspace, useWorkspaceActions } from '@/lib/workspace';
-import { useTypists } from '@/lib/realtime';
+import { MESSAGE_PROPS, useTypists } from '@/lib/realtime';
 import type { Conversation, Message } from '@/types';
 import { locale, t } from '@/lang';
 
@@ -180,14 +180,12 @@ function OpenConversation({ conversation: c, access, older = 0, newer = false, u
                         {c.muted && <BellOff className="size-3.5 text-muted-foreground" aria-label={t.chat.muted} />}
                     </h1>
                     {c.kind === 'channel' && (
-                        <p className="text-xs text-muted-foreground sm:hidden">
-                            {t.common.memberCount(c.members.length)}
-                        </p>
+                        <p className="text-xs text-muted-foreground sm:hidden">{t.common.memberCount(c.memberCount)}</p>
                     )}
                 </div>
                 {c.kind === 'channel' ? (
                     <p className="hidden min-w-0 flex-1 truncate text-muted-foreground sm:block">
-                        {c.topic || t.common.peopleCount(c.members.length)}
+                        {c.topic || t.common.peopleCount(c.memberCount)}
                     </p>
                 ) : (
                     !s.isRestricted && (
@@ -204,11 +202,11 @@ function OpenConversation({ conversation: c, access, older = 0, newer = false, u
                             size="sm"
                             className="max-sm:hidden"
                             onClick={() => openPanel(details)}
-                            aria-label={t.chat.detailsOf(t.common.memberCount(c.members.length))}
+                            aria-label={t.chat.detailsOf(t.common.memberCount(c.memberCount))}
                             title={t.chat.detailsHelp}
                         >
                             <Users />
-                            {c.members.length}
+                            {c.memberCount}
                         </Button>
                     )}
                     {c.kind === 'channel' && (
@@ -268,7 +266,7 @@ function OpenConversation({ conversation: c, access, older = 0, newer = false, u
                                 kept.current = el && { el, top: el.offsetTop };
                                 router.reload({
                                     data: { from: older },
-                                    only: ['messages', 'older', 'newer', 'olderReplies', 'newerReplies'],
+                                    only: MESSAGE_PROPS,
                                     onStart: () => setLoadingOlder(true),
                                     onFinish: () => setLoadingOlder(false),
                                 });

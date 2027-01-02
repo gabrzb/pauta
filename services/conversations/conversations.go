@@ -40,7 +40,7 @@ func Find(ctx context.Context, actor *models.Actor, id int64) (*models.Conversat
 	return &conv, err
 }
 
-func Open(ctx context.Context, actor *models.Actor, id int64) (*Summary, string, error) {
+func Open(ctx context.Context, actor *models.Actor, id int64) (*models.Conversation, string, error) {
 	conv, err := Find(ctx, actor, id)
 	if err != nil {
 		return nil, "", err
@@ -50,23 +50,32 @@ func Open(ctx context.Context, actor *models.Actor, id int64) (*Summary, string,
 		return nil, "", err
 	}
 
-	access := AccessMember
 	switch {
 	case member != nil:
+		return conv, AccessMember, nil
 	case conv.Kind != models.KindChannel || conv.Private:
 		return nil, "", &db.NotFoundError{}
 	case !Browses(actor):
 		return nil, AccessDenied, nil
 	default:
-		access = AccessOutside
+		return conv, AccessOutside, nil
 	}
+}
 
-	list, _, err := summaries(ctx, actor, []models.Conversation{*conv})
+func Describe(ctx context.Context, actor *models.Actor, conv *models.Conversation) (*Summary, error) {
+	list, err := summaries(ctx, actor, []models.Conversation{*conv})
 	if err != nil {
-		return nil, "", err
+		return nil, err
+	}
+	if conv.Kind != models.KindChannel {
+		return &list[0], nil
+	}
+	members, err := seated(actor.WorkspaceID, []int64{conv.ID}).OrderBy("cm.id").Pluck[int64](ctx, "cm.user_id")
+	for _, id := range members {
+		list[0].Members = append(list[0].Members, models.IDString(id))
 	}
 
-	return &list[0], access, nil
+	return &list[0], err
 }
 
 func Create(ctx context.Context, actor *models.Actor, ch Channel) (*models.Conversation, error) {

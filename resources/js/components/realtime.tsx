@@ -2,7 +2,7 @@ import { router } from '@inertiajs/react';
 import { useEcho, useEchoPresence } from '@laravel/echo-react';
 import { useEffect } from 'react';
 import { toast } from 'sonner';
-import { online, refresh, typing } from '@/lib/realtime';
+import { MESSAGE_PROPS, online, refresh, typing } from '@/lib/realtime';
 import { useWorkspace } from '@/lib/workspace';
 import { t } from '@/lang';
 
@@ -16,11 +16,19 @@ interface Inbox {
     workspace?: string;
 }
 
-const refreshConversation = () =>
-    refresh('messages', 'older', 'newer', 'olderReplies', 'newerReplies', 'pinned', 'dms', 'files', 'newMentions');
+const ALSO_CHANGED = {
+    sent: ['files', 'dms', 'newMentions'],
+    edited: ['pinned', 'dms', 'newMentions'],
+    deleted: ['pinned', 'files', 'dms', 'newMentions'],
+    reacted: [],
+    pinned: ['pinned'],
+};
 
-const refreshSidebar = () =>
-    refresh('conversations', 'otherChannels', 'members', 'workspaces', 'dms', 'newMentions', 'items');
+const refreshConversation = ({ what }: { what: keyof typeof ALSO_CHANGED }) =>
+    refresh(...MESSAGE_PROPS, ...ALSO_CHANGED[what]);
+
+const refreshSidebar = () => refresh('conversations', 'workspaces', 'dms', 'newMentions', 'items');
+const refreshPeople = () => refresh('members', 'otherChannels');
 
 function onReconnect(run: () => void) {
     let first = true;
@@ -32,7 +40,7 @@ function OpenConversation({ id, me }: { id: string; me: string }) {
 
     useEffect(() => {
         channel()
-            ?.subscribed(onReconnect(refreshConversation))
+            ?.subscribed(onReconnect(() => refreshConversation({ what: 'deleted' })))
             .listenForWhisper('typing', (e: { id: string; name: string }) => e.id !== me && typing(id, e.id, e.name));
     }, [channel, id, me]);
 
@@ -64,9 +72,10 @@ export function Realtime() {
         'InboxChanged',
         (e) => {
             if (e.conversationId !== openId) refreshSidebar();
+            const c = s.conv(e.conversationId);
+            if (e.joined || !c) refreshPeople();
             if (e.opened) return;
             if (e.joined) return void toast(t.chat.addedYou);
-            const c = s.conv(e.conversationId);
             const where = c
                 ? c.kind === 'channel'
                     ? `#${c.name}`
@@ -92,7 +101,16 @@ export function Realtime() {
         [s.me.id, s.ws, openId, s.conv, s.prefs, s.workspaces],
     );
     const { channel } = useEcho(`users.${s.me.id}`, 'AccessRevoked', () => location.reload(), [s.me.id]);
-    useEffect(() => void channel()?.subscribed(onReconnect(refreshSidebar)), [channel]);
+    useEffect(
+        () =>
+            void channel()?.subscribed(
+                onReconnect(() => {
+                    refreshSidebar();
+                    refreshPeople();
+                }),
+            ),
+        [channel],
+    );
 
     const presence = useEchoPresence(`workspaces.${s.ws}`, 'MemberChanged', () => refresh('members'), [s.ws]);
     useEffect(() => {

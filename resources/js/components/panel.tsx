@@ -1,6 +1,6 @@
 import { Link, router, usePage } from '@inertiajs/react';
 import { useState, type ReactNode } from 'react';
-import type { Attachment, Message } from '@/types';
+import type { Attachment, Conversation, Message } from '@/types';
 import {
     Check,
     Loader2,
@@ -24,6 +24,7 @@ import { hhmm, shortDay } from '@/lib/dates';
 import { Monogram } from '@/components/monogram';
 import { PeoplePicker } from '@/components/people-picker';
 import { CloseButton } from '@/components/shell';
+import { MESSAGE_PROPS } from '@/lib/realtime';
 import { Checkbox } from '@/components/ui/checkbox';
 import { newTab } from '@/lib/platform';
 import { formatSize } from '@/lib/uploads';
@@ -78,7 +79,7 @@ function Thread({ id, onClose }: { id: string; onClose: () => void }) {
                             onClick={() =>
                                 router.reload({
                                     data: { reply: olderReplies },
-                                    only: ['messages', 'older', 'newer', 'olderReplies', 'newerReplies'],
+                                    only: MESSAGE_PROPS,
                                     onStart: () => setLoadingOlder(true),
                                     onFinish: () => setLoadingOlder(false),
                                 })
@@ -284,8 +285,8 @@ function Pinned({ id }: { id: string }) {
 
 function Details({ id, onClose }: { id: string; onClose: () => void }) {
     const s = useWorkspace();
-    const c = s.conv(id);
-    if (!c)
+    const { conversation: c, files = [] } = usePage<{ conversation?: Conversation; files?: SharedFile[] }>().props;
+    if (c?.id !== id)
         return (
             <>
                 <Head title={t.chat.details} onClose={onClose} />
@@ -294,7 +295,6 @@ function Details({ id, onClose }: { id: string; onClose: () => void }) {
         );
     const canAdd =
         c.kind === 'channel' && !c.archived && c.members.includes(s.me.id) && s.me.role !== 'guest' && !s.isRestricted;
-    const { files = [] } = usePage<{ files?: SharedFile[] }>().props;
     return (
         <>
             <Head title={convLabel(c)} sub={t.chat.details} onClose={onClose} />
@@ -310,7 +310,7 @@ function Details({ id, onClose }: { id: string; onClose: () => void }) {
                 <section>
                     <div className="mb-2 flex items-center justify-between">
                         <h3 className="text-xs font-semibold text-muted-foreground">
-                            {t.chat.membersCount(c.members.length)}
+                            {t.chat.membersCount(c.memberCount)}
                         </h3>
                         {canAdd && (
                             <PeoplePicker
