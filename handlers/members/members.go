@@ -29,7 +29,15 @@ func (f *RoleChange) Rules() validation.Rules {
 
 func Index(r *web.Request) *web.Response {
 	actor := security.CurrentActor(r)
-	members, err := people.ListWithMessages(r, actor)
+	var filters people.Filters
+	if err := r.QueryInto(&filters); err != nil {
+		return web.Fail(err)
+	}
+	page, err := people.Members(r, actor, filters, r.Page(20))
+	if err != nil {
+		return web.Fail(err)
+	}
+	total, err := people.Count(r, actor)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -43,7 +51,9 @@ func Index(r *web.Request) *web.Response {
 	}
 
 	return inertia.Render("People/Members", inertia.Props{
-		"members":        members,
+		"people":         page.WithQueryString(),
+		"filters":        filters,
+		"total":          total,
 		"pendingInvites": pending,
 		"inviteLink":     urls.To(r, "/invite/"+code),
 	})

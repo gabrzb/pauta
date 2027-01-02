@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
+	"go.laravel.com/pagination"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
@@ -131,8 +132,13 @@ func Show(r *web.Request) *web.Response {
 			return slices.Concat([]messaging.Item{}, roots.Messages, thread.Messages), nil
 		},
 		"older": older(page), "newer": newer(page), "olderReplies": older(replies), "newerReplies": newer(replies),
-		"pinned": func(ctx context.Context) ([]messaging.Item, error) {
-			return messaging.Pinned(ctx, actor, id)
+		"pinned": func(ctx context.Context) (*pagination.Paginator[messaging.Item], error) {
+			list, err := messaging.Pinned(ctx, actor, id, r.Page(20))
+			if err != nil {
+				return nil, err
+			}
+
+			return list.WithQueryString(), nil
 		},
 		"files": func(ctx context.Context) ([]files.Shared, error) {
 			return files.InConversation(ctx, actor, id)

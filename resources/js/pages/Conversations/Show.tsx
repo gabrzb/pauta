@@ -11,6 +11,7 @@ import { MentionsInbox } from '@/components/mentions';
 import { Monogram } from '@/components/monogram';
 import { convLabel, lastConversation, usePanel, useWorkspace, useWorkspaceActions } from '@/lib/workspace';
 import { MESSAGE_PROPS, useTypists } from '@/lib/realtime';
+import type { Page } from '@/components/table-tools';
 import type { Conversation, Message } from '@/types';
 import { locale, t } from '@/lang';
 
@@ -20,7 +21,7 @@ interface Props {
     older?: number;
     newer?: boolean;
     unread?: number;
-    pinned?: Message[];
+    pinned?: Page<Message>;
 }
 
 const longDate = (day?: string) =>
@@ -67,7 +68,7 @@ export default function Show(props: Props) {
     return <OpenConversation key={props.conversation?.id} {...props} />;
 }
 
-function OpenConversation({ conversation: c, access, older = 0, newer = false, unread = 0, pinned = [] }: Props) {
+function OpenConversation({ conversation: c, access, older = 0, newer = false, unread = 0, pinned }: Props) {
     const s = useWorkspace();
     const act = useWorkspaceActions();
     const [, openPanel] = usePanel();
@@ -258,15 +259,18 @@ function OpenConversation({ conversation: c, access, older = 0, newer = false, u
                     </Button>
                 </div>
             </header>
-            {pinned.length > 0 && (
+            {!!pinned?.data.length && (
                 <button
                     onClick={() => openPanel(`pinned:${id}`)}
                     className="flex shrink-0 items-center gap-2 truncate border-b bg-muted px-4 max-sm:hidden py-1.5 text-left text-xs hover:bg-accent"
                 >
                     <Pin className="size-3" />
-                    <strong>{t.chat.pinnedBar(pinned.length)}</strong>
+                    <strong>{t.chat.pinnedBar(pinned.total)}</strong>
                     <span className="truncate text-muted-foreground">
-                        · {pinned.map((m) => m.text.split(/\n|: /)[0].replace(/\*\*/g, '').slice(0, 48)).join('  ·  ')}
+                        ·{' '}
+                        {pinned.data
+                            .map((m) => m.text.split(/\n|: /)[0].replace(/\*\*/g, '').slice(0, 48))
+                            .join('  ·  ')}
                     </span>
                 </button>
             )}

@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"go.laravel.com/inertia"
@@ -52,16 +53,23 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	ungrouped, err := groups.Ungrouped(r, actor)
+	ungrouped, err := people.Ungrouped(r, actor, r.Page(20))
 	if err != nil {
 		return web.Fail(err)
 	}
-	everyone, err := people.List(r, actor)
+	var shown []int64
+	for _, g := range all {
+		for _, id := range g.Members[:min(len(g.Members), 4)] {
+			userID, _ := strconv.ParseInt(id, 10, 64)
+			shown = append(shown, userID)
+		}
+	}
+	faces, err := people.ByIDs(r, actor, shown)
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	return inertia.Render("Groups/Index", inertia.Props{"groups": all, "ungrouped": ungrouped, "people": everyone})
+	return inertia.Render("Groups/Index", inertia.Props{"groups": all, "ungrouped": ungrouped, "people": faces})
 }
 
 func Create(r *web.Request) *web.Response {

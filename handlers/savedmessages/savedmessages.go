@@ -9,7 +9,7 @@ import (
 )
 
 func Index(r *web.Request) *web.Response {
-	items, err := messaging.SavedItems(r, security.CurrentActor(r))
+	items, err := messaging.SavedItems(r, security.CurrentActor(r), r.Page(20))
 	if err != nil {
 		return web.Fail(err)
 	}

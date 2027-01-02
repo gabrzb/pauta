@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/mail"
 	"go.laravel.com/mailtest"
+	"go.laravel.com/model"
 
 	"app/database/factories"
 	"app/mails"
@@ -35,18 +36,41 @@ func TestTheAdminListsTheMembers(t *testing.T) {
 	res := client.ActingAs(&owner).Get("/w/atlas/admin").AssertOK().
 		AssertInertia("People/Members").
 		AssertProp("pendingInvites", 1).
-		AssertProp("members.0.name", "Ana Prado").
-		AssertProp("members.0.role", models.RoleOwner).
-		AssertProp("members.1.email", bruno.Email).
-		AssertProp("members.0.messages", 0).
-		AssertProp("members.1.messages", 1)
+		AssertProp("people.data.0.name", "Ana Prado").
+		AssertProp("people.data.0.role", models.RoleOwner).
+		AssertProp("people.data.1.email", bruno.Email).
+		AssertProp("people.data.0.messages", 0).
+		AssertProp("people.data.1.messages", 1)
 
-	if seen := res.Prop[*string]("members.1.last_seen_at"); seen == nil {
+	if seen := res.Prop[*string]("people.data.1.last_seen_at"); seen == nil {
 		t.Error("the member's last access wasn't recorded")
 	}
 	if link := res.Prop[string]("inviteLink"); !strings.Contains(link, "/invite/"+tests.LinkCode(t, client, ws)) {
 		t.Errorf("invite link = %q", link)
 	}
+}
+
+func TestTheMembersComeInPagesAndTheSearchLooksAtAll(t *testing.T) {
+	client := tests.New(t)
+	owner := client.Create(factories.User, func(u *models.User) { u.Name = "Ana Prado" })
+	ws := tests.Workspace(t, client, &owner, "Atlas")
+	for i := range 21 {
+		user := client.Create(factories.User, func(u *models.User) {
+			u.Name, u.Email = "Pessoa", fmt.Sprintf("pessoa-%02d@atlas.com.br", i)
+		})
+		if err := model.Create(client.Context(), &models.WorkspaceMember{WorkspaceID: ws.ID, UserID: user.ID, Role: models.RoleMember}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	as := client.ActingAs(&owner)
+
+	first := as.Get("/w/atlas/admin").AssertProp("total", 22).AssertProp("people.total", 22)
+	if n := len(first.Prop[[]people.Member]("people.data")); n != 20 {
+		t.Errorf("the first page has %d people, want 20", n)
+	}
+	as.Get("/w/atlas/admin?page=2").AssertProp("people.data.1.email", "pessoa-20@atlas.com.br").AssertPropMissing("people.data.2")
+	as.Get("/w/atlas/admin?q=PESSOA-20").AssertProp("total", 22).AssertProp("people.total", 1).AssertProp("filters.q", "PESSOA-20")
+	as.Get("/w/atlas/admin?q=%25").AssertProp("people.total", 0).AssertProp("people.data", []any{})
 }
 
 func TestTheAdminAlwaysSeesAnInviteLinkThatWorks(t *testing.T) {
@@ -123,7 +147,7 @@ func TestTheAdminRemovesAMember(t *testing.T) {
 	res := client.ActingAs(&owner).From("/w/atlas/admin").Delete(memberPath(member)).
 		AssertOK().AssertFlash("toast", bruno.Name+" removido")
 
-	if listed := res.Prop[[]people.Member]("members"); len(listed) != 1 || listed[0].UserID != owner.ID {
+	if listed := res.Prop[[]people.Member]("people.data"); len(listed) != 1 || listed[0].UserID != owner.ID {
 		t.Errorf("members = %+v, want only the owner", listed)
 	}
 

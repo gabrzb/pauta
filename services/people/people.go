@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/event"
 	"go.laravel.com/model"
+	"go.laravel.com/pagination"
 
 	"app/events"
 	"app/models"
@@ -53,16 +54,43 @@ func List(ctx context.Context, actor *models.Actor) ([]Member, error) {
 	return members(actor).Get[Member](ctx)
 }
 
-func ListWithMessages(ctx context.Context, actor *models.Actor) ([]ActiveMember, error) {
+type Filters struct {
+	Q string `json:"q"`
+}
+
+func Members(ctx context.Context, actor *models.Actor, filters Filters, page pagination.Page) (*pagination.Paginator[ActiveMember], error) {
 	if err := auth.AuthorizeFor(ctx, actor, policies.Administer()); err != nil {
 		return nil, err
 	}
 
-	return members(actor).
+	return members(actor).WhereRaw("strpos(lower(users.name || ' ' || users.email), lower(?)) > 0", filters.Q).
 		SelectRaw(`(select count(*) from messages join conversations on conversations.id = messages.conversation_id
 			where messages.user_id = workspace_members.user_id and messages.deleted_at is null
 			and conversations.workspace_id = workspace_members.workspace_id) as messages`).
-		Get[ActiveMember](ctx)
+		Paginate[ActiveMember](ctx, page)
+}
+
+func Count(ctx context.Context, actor *models.Actor) (int, error) {
+	return models.ActiveMembers().WhereEq("workspace_id", actor.WorkspaceID).Count(ctx)
+}
+
+func ByIDs(ctx context.Context, actor *models.Actor, userIDs []int64) ([]Member, error) {
+	if err := auth.AuthorizeFor(ctx, actor, policies.Administer()); err != nil {
+		return nil, err
+	}
+
+	return members(actor).WhereIn("workspace_members.user_id", userIDs).Get[Member](ctx)
+}
+
+func Ungrouped(ctx context.Context, actor *models.Actor, page pagination.Page) (*pagination.Paginator[Member], error) {
+	if err := auth.AuthorizeFor(ctx, actor, policies.Administer()); err != nil {
+		return nil, err
+	}
+	grouped := db.Table("group_members").Join("groups", "groups.id", "=", "group_members.group_id").
+		WhereEq("groups.workspace_id", actor.WorkspaceID).Select("group_members.user_id")
+
+	return members(actor).WhereNe("workspace_members.role", models.RoleOwner).
+		WhereNotIn("workspace_members.user_id", grouped).Paginate[Member](ctx, page)
 }
 
 func members(actor *models.Actor) *db.Query {
@@ -72,7 +100,7 @@ func members(actor *models.Actor) *db.Query {
 		WhereNull("workspace_members.removed_at").
 		Select("workspace_members.id", "workspace_members.user_id", "users.name", "users.email",
 			"workspace_members.role", "workspace_members.title", "workspace_members.last_seen_at").
-		OrderBy("users.name")
+		OrderBy("users.name").OrderBy("workspace_members.id")
 }
 
 func RoleCounts(ctx context.Context, actor *models.Actor) (map[models.Role]int, error) {

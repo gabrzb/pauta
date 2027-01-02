@@ -44,7 +44,7 @@ import {
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { asUser, seenAgo, useWorkspace } from '@/lib/workspace';
 import { cn } from '@/lib/utils';
-import { SearchInput } from '@/components/search-input';
+import { Pager, SearchFilter, SelectFilter, useFilters, type Page } from '@/components/table-tools';
 import { locale, t } from '@/lang';
 
 type Access = 'active' | 'waiting' | 'expired' | 'blocked';
@@ -60,7 +60,6 @@ interface Employee {
     group_id: number | null;
     group_name: string | null;
     code_sent_at: string | null;
-    code_expires_at: string | null;
 }
 
 interface LineError {
@@ -310,22 +309,22 @@ function AddEmployees({
     );
 }
 
-export default function Employees({ employees, groups }: { employees: Employee[]; groups: Group[] }) {
+interface Props {
+    employees: Page<Employee>;
+    filters: { q: string; status: '' | Access; group: number };
+    counts: Partial<Record<Access, number>>;
+    groups: Group[];
+}
+
+export default function Employees({ employees, filters, counts, groups }: Props) {
     const { ws } = useWorkspace();
     const [open, setOpen] = useState(false);
     const [sheet, setSheet] = useState(false);
-    const [q, setQ] = useState('');
-    const [status, setStatus] = useState<'all' | Access>('all');
-    const [group, setGroup] = useState('all');
+    const filter = useFilters(`/w/${ws}/admin/employees`, filters);
     const [blocking, setBlocking] = useState<Employee | null>(null);
 
-    const list = employees.filter(
-        (u) =>
-            `${u.name} ${u.employee_number ?? ''}`.toLowerCase().includes(q.toLowerCase()) &&
-            (status === 'all' || u.access_state === status) &&
-            (group === 'all' || String(u.group_id) === group),
-    );
-    const count = (k: Access) => employees.filter((u) => u.access_state === k).length;
+    const { status } = filters;
+    const filtered = !!(filters.q || status || filters.group);
     const path = (u: Employee) => `/w/${ws}/admin/employees/${u.id}`;
     const newCode = (u: Employee) => router.post(`${path(u)}/codes`, {}, { preserveScroll: true });
     const add = (sheet: boolean) => (setSheet(sheet), setOpen(true));
@@ -358,52 +357,35 @@ export default function Employees({ employees, groups }: { employees: Employee[]
                 ).map(([k, l, d]) => (
                     <button
                         key={k}
-                        onClick={() => setStatus(status === k ? 'all' : k)}
+                        onClick={() => filter({ status: status === k ? '' : k })}
                         aria-pressed={status === k}
                         className={cn(
                             'flex flex-col rounded-lg border bg-card px-4 py-3 text-left max-sm:px-3 outline-none focus-visible:ring-2 focus-visible:ring-ring',
                             status === k && 'border-primary bg-sidebar-accent',
                         )}
                     >
-                        <span className="block text-2xl font-bold">{count(k)}</span>
+                        <span className="block text-2xl font-bold">{counts[k] ?? 0}</span>
                         <span className="block font-semibold max-sm:text-xs">{l}</span>
                         <span className="text-xs text-muted-foreground max-sm:hidden">{d}</span>
                     </button>
                 ))}
             </div>
             <div className="flex flex-wrap gap-2">
-                <SearchInput
-                    label={t.people.nameOrNumber}
-                    className="w-full max-w-xs max-md:max-w-none"
-                    value={q}
-                    onChange={setQ}
+                <SearchFilter label={t.people.nameOrNumber} value={filters.q} onChange={(q) => filter({ q })} />
+                <SelectFilter
+                    label={t.common.group}
+                    all={t.people.allGroups}
+                    options={groups.map((g) => ({ value: g.id, label: g.name }))}
+                    value={String(filters.group || '')}
+                    onChange={(group) => filter({ group: Number(group) })}
                 />
-                <select
-                    aria-label={t.common.group}
-                    value={group}
-                    onChange={(e) => setGroup(e.target.value)}
-                    className="h-8 rounded-md border bg-card px-2 max-md:min-w-0 max-md:flex-1"
-                >
-                    <option value="all">{t.people.allGroups}</option>
-                    {groups.map((g) => (
-                        <option key={g.id} value={g.id}>
-                            {g.name}
-                        </option>
-                    ))}
-                </select>
-                <select
-                    aria-label={t.common.status}
+                <SelectFilter
+                    label={t.common.status}
+                    all={t.people.allStatuses}
+                    options={Object.entries(ACCESS).map(([value, { label }]) => ({ value, label }))}
                     value={status}
-                    onChange={(e) => setStatus(e.target.value as typeof status)}
-                    className="h-8 rounded-md border bg-card px-2 max-md:min-w-0 max-md:flex-1"
-                >
-                    <option value="all">{t.people.allStatuses}</option>
-                    {Object.entries(ACCESS).map(([k, v]) => (
-                        <option key={k} value={k}>
-                            {v.label}
-                        </option>
-                    ))}
-                </select>
+                    onChange={(status) => filter({ status: status as Access })}
+                />
             </div>
             <div className="relative overflow-x-auto rounded-lg border bg-card">
                 <table className="stack-table w-full text-left md:min-w-[720px]">
@@ -418,7 +400,7 @@ export default function Employees({ employees, groups }: { employees: Employee[]
                         </tr>
                     </thead>
                     <tbody>
-                        {list.map((u) => {
+                        {employees.data.map((u) => {
                             const a = ACCESS[u.access_state];
                             return (
                                 <tr key={u.id} className="border-t">
@@ -507,12 +489,13 @@ export default function Employees({ employees, groups }: { employees: Employee[]
                         })}
                     </tbody>
                 </table>
-                {!list.length && (
-                    <EmptyState icon={HardHat} title={employees.length ? t.people.noneFiltered : t.people.noEmployees}>
-                        {employees.length ? t.people.noneFilteredHelp : t.people.noEmployeesHelp}
+                {!employees.total && (
+                    <EmptyState icon={HardHat} title={filtered ? t.people.noneFiltered : t.people.noEmployees}>
+                        {filtered ? t.people.noneFilteredHelp : t.people.noEmployeesHelp}
                     </EmptyState>
                 )}
             </div>
+            <Pager page={employees} />
             <AddEmployees open={open} onOpenChange={setOpen} sheet={sheet} groups={groups} />
 
             <AlertDialog open={!!blocking} onOpenChange={(o) => !o && setBlocking(null)}>

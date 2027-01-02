@@ -15,6 +15,7 @@ import (
 	"go.laravel.com/event"
 	"go.laravel.com/mail"
 	"go.laravel.com/model"
+	"go.laravel.com/pagination"
 	"go.laravel.com/urls"
 
 	"app/events"
@@ -39,7 +40,6 @@ type Employee struct {
 	GroupID        *int64             `json:"group_id"`
 	GroupName      *string            `json:"group_name"`
 	CodeSentAt     *time.Time         `json:"code_sent_at"`
-	CodeExpiresAt  *time.Time         `json:"code_expires_at"`
 }
 
 type NewEmployee struct {
@@ -59,39 +59,65 @@ var (
 	emailForm          = regexp.MustCompile(`^[^@\s]+@[^@\s]+\.[^@\s]+$`)
 )
 
-func Employees(ctx context.Context, actor *models.Actor) ([]Employee, error) {
+type EmployeeFilters struct {
+	Q      string             `json:"q"`
+	Status models.AccessState `json:"status"`
+	Group  int64              `json:"group"`
+}
+
+// accessState tells who is waiting with no code left that works. It takes the time of now.
+const accessState = `case when workspace_members.access_state = 'waiting' and not exists (select 1 from access_codes
+	where access_codes.workspace_id = workspace_members.workspace_id and access_codes.user_id = workspace_members.user_id
+	and used_at is null and expires_at > ?) then 'expired' else workspace_members.access_state end`
+
+func employees(actor *models.Actor) *db.Query {
+	return db.Table("workspace_members").
+		WhereEq("workspace_members.workspace_id", actor.WorkspaceID).
+		WhereNull("workspace_members.removed_at").
+		WhereEq("workspace_members.role", models.RoleMessagesOnly)
+}
+
+func EmployeeCounts(ctx context.Context, actor *models.Actor) (map[models.AccessState]int, error) {
+	if err := auth.AuthorizeFor(ctx, actor, policies.Administer()); err != nil {
+		return nil, err
+	}
+	states, err := employees(actor).SelectRaw(accessState+" as access_state", date.Now(ctx)).
+		Get[struct{ AccessState models.AccessState }](ctx)
+	counts := map[models.AccessState]int{}
+	for _, s := range states {
+		counts[s.AccessState]++
+	}
+
+	return counts, err
+}
+
+func Employees(ctx context.Context, actor *models.Actor, filters EmployeeFilters, page pagination.Page) (*pagination.Paginator[Employee], error) {
 	if err := auth.AuthorizeFor(ctx, actor, policies.Administer()); err != nil {
 		return nil, err
 	}
 	firstGroup := `(select %s from groups join group_members on group_members.group_id = groups.id
 		where group_members.user_id = workspace_members.user_id and groups.workspace_id = workspace_members.workspace_id
 		order by groups.name limit 1) as %s`
-	codes := `(select %s(%s) from access_codes where access_codes.workspace_id = workspace_members.workspace_id
-		and access_codes.user_id = workspace_members.user_id %s) as %s`
-	list, err := db.Table("workspace_members").
+	now := date.Now(ctx)
+	query := employees(actor).
 		Join("users", "users.id", "=", "workspace_members.user_id").
-		WhereEq("workspace_members.workspace_id", actor.WorkspaceID).
-		WhereNull("workspace_members.removed_at").
-		WhereEq("workspace_members.role", models.RoleMessagesOnly).
+		WhereRaw("strpos(lower(users.name || ' ' || coalesce(workspace_members.employee_number, '')), lower(?)) > 0", filters.Q).
 		Select("workspace_members.id", "workspace_members.user_id", "users.name", "workspace_members.employee_number",
-			"users.email", "workspace_members.access_state", "workspace_members.blocked_at").
+			"users.email", "workspace_members.blocked_at").
+		SelectRaw(accessState+" as access_state", now).
 		SelectRaw(fmt.Sprintf(firstGroup, "groups.id", "group_id")).
 		SelectRaw(fmt.Sprintf(firstGroup, "groups.name", "group_name")).
-		SelectRaw(fmt.Sprintf(codes, "max", "created_at", "", "code_sent_at")).
-		SelectRaw(fmt.Sprintf(codes, "max", "expires_at", "and used_at is null", "code_expires_at")).
-		OrderBy("users.name").
-		Get[Employee](ctx)
-	if err != nil {
-		return nil, err
+		SelectRaw(`(select max(created_at) from access_codes where access_codes.workspace_id = workspace_members.workspace_id
+			and access_codes.user_id = workspace_members.user_id) as code_sent_at`).
+		OrderBy("users.name").OrderBy("workspace_members.id")
+	if filters.Status != "" {
+		query = query.WhereRaw("("+accessState+") = ?", now, filters.Status)
 	}
-	now := date.Now(ctx)
-	for i, e := range list {
-		if e.AccessState == models.AccessWaiting && (e.CodeExpiresAt == nil || !now.Before(*e.CodeExpiresAt)) {
-			list[i].AccessState = models.AccessExpired
-		}
+	if filters.Group != 0 {
+		query = query.WhereIn("workspace_members.user_id", db.Table("group_members").Select("user_id").WhereEq("group_id", filters.Group))
 	}
 
-	return list, nil
+	return query.Paginate[Employee](ctx, page)
 }
 
 func AddEmployees(ctx context.Context, actor *models.Actor, groupID int64, lines []NewEmployee) ([]string, []LineError, error) {

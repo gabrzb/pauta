@@ -33,10 +33,12 @@ const control =
 
 export function SearchFilter({
     label,
+    placeholder,
     value,
     onChange,
 }: {
     label: string;
+    placeholder?: string;
     value: string;
     onChange: (value: string) => void;
 }) {
@@ -54,6 +56,7 @@ export function SearchFilter({
     return (
         <SearchInput
             label={label}
+            placeholder={placeholder}
             className="w-full max-w-sm max-md:max-w-none"
             maxLength={200}
             value={text}
@@ -123,11 +126,16 @@ export function ExportButton({ path, filters }: { path: string; filters: Filters
     );
 }
 
-export function Pager({ page }: { page: Page<unknown> }) {
+export function Pager({ page, preserveState }: { page: Page<unknown>; preserveState?: boolean }) {
     if (page.total === 0) return null;
     const step = (label: string, url: string | null) =>
         url ? (
-            <Link href={url} className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+            <Link
+                href={url}
+                preserveState={preserveState}
+                preserveScroll={preserveState}
+                className={buttonVariants({ variant: 'outline', size: 'sm' })}
+            >
                 {label}
             </Link>
         ) : (
