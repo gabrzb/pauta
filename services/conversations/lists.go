@@ -21,6 +21,7 @@ type Summary struct {
 	Private     bool                    `json:"private"`
 	Archived    bool                    `json:"archived"`
 	Members     []string                `json:"members"`
+	MemberCount int                     `json:"memberCount"`
 	CreatedBy   int64                   `json:"createdBy,string"`
 	CreatedAt   string                  `json:"createdAt"`
 	Muted       bool                    `json:"muted"`
@@ -44,12 +45,6 @@ type Person struct {
 	Avatar     string      `json:"avatar"`
 }
 
-type Sidebar struct {
-	Conversations []Summary
-	OtherChannels []Summary
-	People        []Person
-}
-
 // ReadableBy selects the IDs of the conversations the actor is in.
 func ReadableBy(actor *models.Actor) *db.Query {
 	return db.Table("conversation_members").Select("conversation_members.conversation_id").
@@ -58,101 +53,114 @@ func ReadableBy(actor *models.Actor) *db.Query {
 		WhereEq("conversation_members.user_id", actor.UserID)
 }
 
-func ForSidebar(ctx context.Context, actor *models.Actor) (*Sidebar, error) {
-	mine, err := model.Query[models.Conversation]().
-		WhereEq("workspace_id", actor.WorkspaceID).WhereNull("archived_at").
-		WhereIn("id", db.Table("conversation_members").Select("conversation_id").WhereEq("user_id", actor.UserID)).
-		OrderBy("id").Get(ctx)
-	if err != nil {
-		return nil, err
-	}
-	conversations, people, err := summaries(ctx, actor, mine)
+func open(actor *models.Actor) *model.Builder[models.Conversation] {
+	return model.Query[models.Conversation]().WhereEq("workspace_id", actor.WorkspaceID).WhereNull("archived_at")
+}
+
+func Mine(ctx context.Context, actor *models.Actor) ([]Summary, error) {
+	mine, err := open(actor).WhereIn("id", ReadableBy(actor)).OrderBy("id").Get(ctx)
 	if err != nil {
 		return nil, err
 	}
 
-	side := &Sidebar{Conversations: conversations, OtherChannels: []Summary{}}
-	if Browses(actor) {
-		others, err := model.Query[models.Conversation]().
-			WhereEq("workspace_id", actor.WorkspaceID).WhereEq("kind", models.KindChannel).
-			WhereEq("private", false).WhereNull("archived_at").
-			WhereNotIn("id", db.Table("conversation_members").Select("conversation_id").WhereEq("user_id", actor.UserID)).
-			OrderBy("name").Get(ctx)
+	return summaries(ctx, actor, mine)
+}
+
+func OtherChannels(ctx context.Context, actor *models.Actor) ([]Summary, error) {
+	if !Browses(actor) {
+		return []Summary{}, nil
+	}
+	others, err := open(actor).WhereEq("kind", models.KindChannel).WhereEq("private", false).
+		WhereNotIn("id", ReadableBy(actor)).OrderBy("name").Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	return summaries(ctx, actor, others)
+}
+
+// People are the actor and everyone in the same open conversations.
+func People(ctx context.Context, actor *models.Actor) ([]Person, error) {
+	ids, err := db.Table("conversation_members").Distinct().
+		WhereIn("conversation_id", ReadableBy(actor).WhereNull("conversations.archived_at")).
+		Pluck[int64](ctx, "user_id")
+	if err != nil {
+		return nil, err
+	}
+
+	return peopleByID(ctx, actor.WorkspaceID, append(ids, actor.UserID))
+}
+
+// seated are the seats of the active workspace members: a removed member keeps theirs.
+func seated(workspaceID int64, convIDs []int64) *db.Query {
+	return db.Table("conversation_members as cm").
+		JoinOn("workspace_members as wm", func(q *db.Query) *db.Query {
+			return q.WhereColumn("wm.user_id", "=", "cm.user_id").WhereEq("wm.workspace_id", workspaceID).WhereNull("wm.removed_at")
+		}).
+		WhereIn("cm.conversation_id", convIDs)
+}
+
+// summaries leaves Members empty for channels, which may have the whole workspace.
+func summaries(ctx context.Context, actor *models.Actor, convs []models.Conversation) ([]Summary, error) {
+	list := make([]Summary, len(convs))
+	if len(convs) == 0 {
+		return list, nil
+	}
+	var ids, dms []int64
+	for _, c := range convs {
+		ids = append(ids, c.ID)
+		if c.Kind != models.KindChannel {
+			dms = append(dms, c.ID)
+		}
+	}
+
+	type total struct {
+		ConversationID int64
+		Members        int
+		Muted          bool
+	}
+	totals, err := seated(actor.WorkspaceID, ids).
+		SelectRaw("cm.conversation_id, count(*) as members, coalesce(bool_or(cm.muted) filter (where cm.user_id = ?), false) as muted", actor.UserID).
+		GroupBy("cm.conversation_id").Get[total](ctx)
+	if err != nil {
+		return nil, err
+	}
+	of := map[int64]total{}
+	for _, t := range totals {
+		of[t.ConversationID] = t
+	}
+	members := map[int64][]int64{}
+	nameOf := map[int64]string{}
+	if len(dms) > 0 {
+		seats, err := seated(actor.WorkspaceID, dms).Join("users", "users.id", "=", "cm.user_id").
+			Select("cm.conversation_id", "cm.user_id", "users.name").OrderBy("cm.id").
+			Get[struct {
+			ConversationID int64
+			UserID         int64
+			Name           string
+		}](ctx)
 		if err != nil {
 			return nil, err
 		}
-		if side.OtherChannels, _, err = summaries(ctx, actor, others); err != nil {
-			return nil, err
+		for _, s := range seats {
+			members[s.ConversationID] = append(members[s.ConversationID], s.UserID)
+			nameOf[s.UserID] = s.Name
 		}
-	}
-	side.People, err = peopleByID(ctx, actor.WorkspaceID, append(people, actor.UserID))
-
-	return side, err
-}
-
-func summaries(ctx context.Context, actor *models.Actor, convs []models.Conversation) ([]Summary, []int64, error) {
-	list := make([]Summary, len(convs))
-	if len(convs) == 0 {
-		return list, nil, nil
-	}
-	ids := make([]int64, len(convs))
-	for i, c := range convs {
-		ids[i] = c.ID
-	}
-
-	type seat struct {
-		ConversationID int64
-		UserID         int64
-		Muted          bool
-	}
-	// Only active workspace members: a removed member keeps their seats.
-	seats, err := db.Table("conversation_members as cm").
-		JoinOn("workspace_members as wm", func(q *db.Query) *db.Query {
-			return q.WhereColumn("wm.user_id", "=", "cm.user_id").WhereEq("wm.workspace_id", actor.WorkspaceID).WhereNull("wm.removed_at")
-		}).
-		WhereIn("cm.conversation_id", ids).
-		Select("cm.conversation_id", "cm.user_id", "cm.muted").OrderBy("cm.id").
-		Get[seat](ctx)
-	if err != nil {
-		return nil, nil, err
 	}
 	unread, err := unreadCounts(ctx, actor.UserID, ids)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-
-	last, err := lastMessages(ctx, convs)
+	last, err := lastMessages(ctx, dms)
 	if err != nil {
-		return nil, nil, err
-	}
-
-	members := map[int64][]int64{}
-	muted := map[int64]bool{}
-	var everyone []int64
-	for _, s := range seats {
-		members[s.ConversationID] = append(members[s.ConversationID], s.UserID)
-		everyone = append(everyone, s.UserID)
-		if s.UserID == actor.UserID {
-			muted[s.ConversationID] = s.Muted
-		}
-	}
-	names, err := db.Table("users").WhereIn("id", uniqueIDs(everyone)).Select("id", "name").Get[struct {
-		ID   int64
-		Name string
-	}](ctx)
-	if err != nil {
-		return nil, nil, err
-	}
-	nameOf := map[int64]string{}
-	for _, n := range names {
-		nameOf[n.ID] = n.Name
+		return nil, err
 	}
 
 	for i, c := range convs {
 		s := Summary{
 			ID: c.ID, Kind: c.Kind, Topic: c.Topic, Description: c.Description, Private: c.Private,
-			Archived: c.ArchivedAt != nil, Members: []string{}, CreatedBy: c.CreatedBy,
-			CreatedAt: c.CreatedAt.Format("2006-01-02"), Muted: muted[c.ID], Unread: unread[c.ID].Count,
+			Archived: c.ArchivedAt != nil, Members: []string{}, MemberCount: of[c.ID].Members, CreatedBy: c.CreatedBy,
+			CreatedAt: c.CreatedAt.Format("2006-01-02"), Muted: of[c.ID].Muted, Unread: unread[c.ID].Count,
 			Mentions: unread[c.ID].Mentions,
 		}
 		var others []string
@@ -186,7 +194,7 @@ func summaries(ctx context.Context, actor *models.Actor, convs []models.Conversa
 		list[i] = s
 	}
 
-	return list, everyone, nil
+	return list, nil
 }
 
 type lastMessage struct {
@@ -196,13 +204,7 @@ type lastMessage struct {
 	CreatedAt      time.Time
 }
 
-func lastMessages(ctx context.Context, convs []models.Conversation) (map[int64]lastMessage, error) {
-	var dms []int64
-	for _, c := range convs {
-		if c.Kind != models.KindChannel {
-			dms = append(dms, c.ID)
-		}
-	}
+func lastMessages(ctx context.Context, dms []int64) (map[int64]lastMessage, error) {
 	last := map[int64]lastMessage{}
 	if len(dms) == 0 {
 		return last, nil
@@ -272,10 +274,7 @@ func Directory(ctx context.Context, actor *models.Actor) ([]Person, error) {
 	if actor.Can(models.PermDirectory) {
 		ids, err = models.AdmittedMembers().WhereEq("workspace_id", actor.WorkspaceID).Pluck[int64](ctx, "user_id")
 	} else {
-		ids, err = db.Table("conversation_members").
-			WhereIn("conversation_id", db.Table("conversation_members").Select("conversation_members.conversation_id").
-				Join("conversations", "conversations.id", "=", "conversation_members.conversation_id").
-				WhereEq("conversations.workspace_id", actor.WorkspaceID).WhereEq("conversation_members.user_id", actor.UserID)).
+		ids, err = db.Table("conversation_members").Distinct().WhereIn("conversation_id", ReadableBy(actor)).
 			Pluck[int64](ctx, "user_id")
 	}
 	if err != nil {

@@ -1,6 +1,6 @@
 import { router, usePage } from '@inertiajs/react';
 import { createContext, useContext } from 'react';
-import { discard, enqueue, refused, resend, useOnlineIds, useOutbox } from '@/lib/realtime';
+import { discard, enqueue, MESSAGE_PROPS, refused, resend, useOnlineIds, useOutbox } from '@/lib/realtime';
 import type {
     Attachment,
     AuthUser,
@@ -213,6 +213,8 @@ export const WorkspaceActionsContext = createContext<WorkspaceActions | null>(nu
 export const useWorkspaceActions = () => useContext(WorkspaceActionsContext);
 
 const quiet = { preserveScroll: true, preserveState: true } as const;
+const only = (...props: string[]) => ({ ...quiet, async: true, only: [...props, 'items'] });
+const PIN_PROPS = [...MESSAGE_PROPS, 'pinned'];
 const draftTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
 export function serverActions(ws: string, me: string, messages: Message[], saved: string[]): WorkspaceActions {
@@ -248,20 +250,25 @@ export function serverActions(ws: string, me: string, messages: Message[], saved
         },
         retry: resend,
         discard,
-        edit: (id, text, onSuccess) => router.patch(message(id), { body: text }, { ...quiet, ...refused, onSuccess }),
+        edit: (id, text, onSuccess) =>
+            router.patch(
+                message(id),
+                { body: text },
+                { ...only(...PIN_PROPS, 'conversations', 'dms'), ...refused, onSuccess },
+            ),
         remove: (id) => router.delete(message(id), quiet),
         togglePin: (id) =>
             messages.find((m) => m.id === id)?.pinned
-                ? router.delete(`${message(id)}/pin`, quiet)
-                : router.post(`${message(id)}/pin`, {}, quiet),
+                ? router.delete(`${message(id)}/pin`, only(...PIN_PROPS))
+                : router.post(`${message(id)}/pin`, {}, only(...PIN_PROPS)),
         toggleSave: (id) =>
             saved.includes(id)
-                ? router.delete(`${message(id)}/save`, quiet)
-                : router.post(`${message(id)}/save`, {}, quiet),
+                ? router.delete(`${message(id)}/save`, only('saved'))
+                : router.post(`${message(id)}/save`, {}, only('saved')),
         react: (id, emoji) =>
             messages.find((m) => m.id === id)?.reactions.some((r) => r.emoji === emoji && r.users.includes(me))
-                ? router.delete(`${message(id)}/reactions`, { ...quiet, data: { emoji } })
-                : router.post(`${message(id)}/reactions`, { emoji }, quiet),
+                ? router.delete(`${message(id)}/reactions`, { ...only(...MESSAGE_PROPS), data: { emoji } })
+                : router.post(`${message(id)}/reactions`, { emoji }, only(...MESSAGE_PROPS)),
         setDraft: (key, text) => {
             const parent = key.startsWith('thread:') ? key.slice('thread:'.length) : null;
             const convId = parent ? messages.find((m) => m.id === parent)?.convId : key;
