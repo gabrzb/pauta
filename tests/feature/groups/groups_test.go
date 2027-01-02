@@ -132,6 +132,42 @@ func TestAnIndividualAdminIsNeverDemotedByAGroup(t *testing.T) {
 	tm.assertRole(ana, models.RoleAdmin)
 }
 
+func TestTheHistoryTellsWhoAdministersThroughAGroup(t *testing.T) {
+	tm := newTeam(t)
+	ana, anaMember := tests.Member(t, tm.client, tm.ws, models.RoleMember)
+	rafa, rafaMember := tests.Member(t, tm.client, tm.ws, models.RoleMember)
+	lead := tm.create(t, "Chefia", models.RoleAdmin, []int64{ana.ID})
+	drivers := tm.create(t, "Motoristas", models.RoleMember, []int64{rafa.ID})
+	as := tm.client.ActingAs(&tm.owner).From(tm.path(lead, ""))
+	logged := func(action string, member models.WorkspaceMember) int {
+		n, err := db.Table("audit_log").WhereEq("action", action).WhereEq("target_id", member.ID).Count(tm.client.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		return n
+	}
+
+	for range 2 {
+		as.PostJSON(tm.path(lead, "/members"), map[string]any{"user_ids": []int64{ana.ID, rafa.ID}}).AssertOK()
+	}
+	as.PostJSON(tm.path(lead, "/moves"), map[string]any{"user_ids": []int64{rafa.ID}, "to": drivers.ID}).AssertOK()
+	as.DeleteJSON(tm.path(lead, "/members"), map[string]any{"user_ids": []int64{ana.ID}}).AssertOK()
+
+	for _, member := range []models.WorkspaceMember{anaMember, rafaMember} {
+		if in, out := logged("admin_group.joined", member), logged("admin_group.left", member); in != 1 || out != 1 {
+			t.Errorf("logged %d joins and %d leaves, want 1 of each", in, out)
+		}
+	}
+	root := tm.client.Create(factories.User)
+	tm.client.Command("superadmin " + root.Email).AssertSuccessful()
+	if err := model.Refresh(tm.client.Context(), &root); err != nil {
+		t.Fatal(err)
+	}
+	tm.client.ActingAs(&root).Get("/superadmin/history?action=admin_group.joined").
+		AssertProp("lines.data.1.description", fmt.Sprintf("Tornou %s administrador pelo grupo @chefia", ana.Name))
+}
+
 func TestMovingPeopleBetweenGroups(t *testing.T) {
 	tm := newTeam(t)
 	rafa, _ := tests.Member(t, tm.client, tm.ws, models.RoleMessagesOnly)

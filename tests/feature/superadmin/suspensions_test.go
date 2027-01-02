@@ -21,10 +21,7 @@ func TestASuspendedWorkspaceIsClosedToEveryoneUntilReactivated(t *testing.T) {
 	owner := client.Create(factories.User)
 	ws := tests.Workspace(t, client, &owner, "Atlas")
 	stranger := client.Create(factories.User)
-	link, err := workspaces.LinkCode(client.Context(), ws.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	link := tests.LinkCode(t, client, ws)
 	employee, membership := tests.Member(t, client, ws, models.RoleMessagesOnly)
 	if err := model.Update(client.Context(), &membership, db.Values{"access_state": models.AccessWaiting}); err != nil {
 		t.Fatal(err)

@@ -15,6 +15,7 @@
     "%d invites sent": "%d invitaciones enviadas",
     "Link for %s to create a new password sent by e-mail": "Enlace para que %s cree una nueva contraseña enviado por correo",
     "%s is now %s": "%s ahora es %s",
+    "This person can't enter the workspace yet: they need to use the access code or be unblocked.": "Esta persona todavía no entra en el workspace: debe usar el código de acceso o ser desbloqueada.",
     "Owner": "Propietaria",
     "Administrator": "Administrador",
     "Member": "Miembro",

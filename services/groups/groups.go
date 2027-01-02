@@ -80,7 +80,7 @@ func Create(ctx context.Context, actor *models.Actor, g NewGroup) (*models.Group
 				return nil, err
 			}
 		}
-		if err := join(ctx, &group, g.UserIDs); err != nil {
+		if err := join(ctx, actor, &group, g.UserIDs); err != nil {
 			return nil, err
 		}
 
@@ -98,7 +98,7 @@ func AddMembers(ctx context.Context, actor *models.Actor, id int64, userIDs []in
 	}
 
 	return group, db.Transaction(ctx, func(ctx context.Context) error {
-		return join(ctx, group, userIDs)
+		return join(ctx, actor, group, userIDs)
 	})
 }
 
@@ -109,7 +109,7 @@ func RemoveMembers(ctx context.Context, actor *models.Actor, id int64, userIDs [
 	}
 
 	return group, db.Transaction(ctx, func(ctx context.Context) error {
-		return leave(ctx, group, userIDs)
+		return leave(ctx, actor, group, userIDs)
 	})
 }
 
@@ -128,11 +128,11 @@ func Move(ctx context.Context, actor *models.Actor, id, to int64, userIDs []int6
 	}
 
 	return dest, db.Transaction(ctx, func(ctx context.Context) error {
-		if err := join(ctx, dest, inFrom); err != nil {
+		if err := join(ctx, actor, dest, inFrom); err != nil {
 			return err
 		}
 
-		return leave(ctx, from, inFrom)
+		return leave(ctx, actor, from, inFrom)
 	})
 }
 
@@ -191,7 +191,7 @@ func MemberIDs(ctx context.Context, ids []int64) ([]int64, error) {
 	return db.Table("group_members").WhereIn("group_id", ids).Distinct().Pluck[int64](ctx, "user_id")
 }
 
-func join(ctx context.Context, group *models.Group, userIDs []int64) error {
+func join(ctx context.Context, actor *models.Actor, group *models.Group, userIDs []int64) error {
 	if group.Profile.Administers() {
 		if err := access.MayAdminister(ctx, group.WorkspaceID, userIDs); err != nil {
 			return err
@@ -199,6 +199,10 @@ func join(ctx context.Context, group *models.Group, userIDs []int64) error {
 	}
 	if len(userIDs) == 0 {
 		return nil
+	}
+	already, err := db.Table("group_members").WhereEq("group_id", group.ID).WhereIn("user_id", userIDs).Pluck[int64](ctx, "user_id")
+	if err != nil {
+		return err
 	}
 	rows := make([]db.Values, len(userIDs))
 	for i, id := range userIDs {
@@ -218,15 +222,40 @@ func join(ctx context.Context, group *models.Group, userIDs []int64) error {
 		}
 	}
 
+	return auditAdmins(ctx, actor, group, "admin_group.joined", userIDs, already)
+}
+
+func auditAdmins(ctx context.Context, actor *models.Actor, group *models.Group, action string, userIDs, except []int64) error {
+	if !group.Profile.Administers() {
+		return nil
+	}
+	members, err := models.ActiveMembers().WhereEq("workspace_id", group.WorkspaceID).
+		WhereIn("user_id", userIDs).WhereNotIn("user_id", except).OrderBy("id").Pluck[int64](ctx, "id")
+	if err != nil {
+		return err
+	}
+	for _, id := range members {
+		if err := access.Audit(ctx, actor, action, "workspace_member", id, map[string]any{"handle": group.Handle}); err != nil {
+			return err
+		}
+	}
+
 	return nil
 }
 
-func leave(ctx context.Context, group *models.Group, userIDs []int64) error {
+func leave(ctx context.Context, actor *models.Actor, group *models.Group, userIDs []int64) error {
+	inGroup, err := db.Table("group_members").WhereEq("group_id", group.ID).WhereIn("user_id", userIDs).Pluck[int64](ctx, "user_id")
+	if err != nil {
+		return err
+	}
+	if err := auditAdmins(ctx, actor, group, "admin_group.left", inGroup, nil); err != nil {
+		return err
+	}
 	if _, err := db.Table("group_members").WhereEq("group_id", group.ID).WhereIn("user_id", userIDs).Delete(ctx); err != nil {
 		return err
 	}
 	// Another group of theirs may keep them in the channel.
-	_, err := db.Table("conversation_members").WhereIn("user_id", userIDs).
+	_, err = db.Table("conversation_members").WhereIn("user_id", userIDs).
 		WhereIn("conversation_id", db.Table("group_channels").Select("conversation_id").WhereEq("group_id", group.ID)).
 		WhereNotExists(db.Table("group_channels").Join("group_members", "group_members.group_id", "=", "group_channels.group_id").
 			WhereColumn("group_channels.conversation_id", "=", "conversation_members.conversation_id").
