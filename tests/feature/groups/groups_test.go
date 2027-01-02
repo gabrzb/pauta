@@ -241,7 +241,8 @@ func TestDeletingAGroupKeepsItsPeopleWithoutItsProfile(t *testing.T) {
 		t.Error("rafa should stay in #rotas")
 	}
 	tm.assertRole(rafa, models.RoleMessagesOnly)
-	tm.client.ActingAs(&tm.owner).Get("/w/atlas/admin/groups").AssertProp("ungrouped", []any{fmt.Sprint(rafa.ID)})
+	tm.client.ActingAs(&tm.owner).Get("/w/atlas/admin/groups").
+		AssertProp("ungrouped.total", 1).AssertProp("ungrouped.data.0.user_id", rafa.ID)
 }
 
 func TestMentioningAGroupNotifiesItsCurrentMembers(t *testing.T) {

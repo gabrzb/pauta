@@ -15,11 +15,12 @@ import {
 import { copy } from '@/lib/clipboard';
 import { asUser, ROLE_LABELS, seenAgo, useWorkspace } from '@/lib/workspace';
 import { SearchInput } from '@/components/search-input';
+import { Pager, type Page } from '@/components/table-tools';
 import { t } from '@/lang';
 
 interface Props {
     groups: Group[];
-    ungrouped: string[];
+    ungrouped: Page<Person>;
     people: Person[];
 }
 
@@ -33,7 +34,7 @@ export default function Groups({ groups, ungrouped, people }: Props) {
     const list = groups.filter(
         (g) => g.name.toLowerCase().includes(q.toLowerCase()) && (!profile || g.profile === profile),
     );
-    const loose = ungrouped.flatMap((id) => byId.get(id) ?? []);
+    const loose = ungrouped.data;
     const add = () =>
         router.post(
             `/w/${ws}/admin/groups/${target}/members`,
@@ -183,9 +184,9 @@ export default function Groups({ groups, ungrouped, people }: Props) {
                     {t.groups.summary(
                         t.common.peopleCount(new Set(groups.flatMap((g) => g.members)).size),
                         groups.length,
-                        loose.length,
+                        ungrouped.total,
                     )}
-                    {loose.length > 0 && (
+                    {ungrouped.total > 0 && (
                         <a href="#ungrouped" className="font-semibold text-primary hover:underline">
                             {t.groups.seeUngrouped}
                         </a>
@@ -197,7 +198,7 @@ export default function Groups({ groups, ungrouped, people }: Props) {
                 <header className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
                     <div>
                         <h2 id="ungrouped" className="font-bold">
-                            {t.groups.ungrouped(loose.length)}
+                            {t.groups.ungrouped(ungrouped.total)}
                         </h2>
                         <p className="text-xs text-muted-foreground">{t.groups.ungroupedHelp}</p>
                     </div>
@@ -223,7 +224,7 @@ export default function Groups({ groups, ungrouped, people }: Props) {
                         </div>
                     )}
                 </header>
-                {loose.length ? (
+                {ungrouped.total ? (
                     <ul>
                         {loose.map((p) => {
                             const id = String(p.user_id);
@@ -250,6 +251,11 @@ export default function Groups({ groups, ungrouped, people }: Props) {
                     </ul>
                 ) : (
                     <p className="p-4 text-muted-foreground">{t.groups.allGrouped}</p>
+                )}
+                {(ungrouped.prev_page_url || ungrouped.next_page_url) && (
+                    <div className="border-t px-4 py-2.5">
+                        <Pager page={ungrouped} preserveState />
+                    </div>
                 )}
             </section>
         </div>

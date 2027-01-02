@@ -16,6 +16,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Workspaces with many messages open faster, and so do the pages of groups. Updating the server creates two indexes on the messages.
 - A new message, a reaction, a pin or a draft reloads only what it changes, instead of the whole page.
 - Conversations with many people and messages respond faster, also while someone is typing.
+- **Membros**, **Funcionários**, the people without a group, **Itens salvos** and the pinned messages come in pages of 20, and the search looks at everyone. The filters of **Membros** and **Funcionários** stay in the address.
 
 ### Fixed
 

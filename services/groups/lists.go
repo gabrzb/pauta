@@ -58,18 +58,6 @@ func Show(ctx context.Context, actor *models.Actor, id int64) (*Summary, error) 
 	return &list[0], nil
 }
 
-func Ungrouped(ctx context.Context, actor *models.Actor) ([]string, error) {
-	if err := auth.AuthorizeFor(ctx, actor, policies.Administer()); err != nil {
-		return nil, err
-	}
-	grouped := db.Table("group_members").Join("groups", "groups.id", "=", "group_members.group_id").
-		WhereEq("groups.workspace_id", actor.WorkspaceID).Select("group_members.user_id")
-	ids, err := models.ActiveMembers().WhereEq("workspace_id", actor.WorkspaceID).WhereNe("role", models.RoleOwner).
-		WhereNotIn("user_id", grouped).Pluck[int64](ctx, "user_id")
-
-	return idStrings(ids), err
-}
-
 func summarize(ctx context.Context, list []models.Group) ([]Summary, error) {
 	ids := make([]int64, len(list))
 	for i, g := range list {

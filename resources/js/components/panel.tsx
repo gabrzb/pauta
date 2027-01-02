@@ -23,6 +23,7 @@ import { RichText } from '@/components/rich-text';
 import { hhmm, shortDay } from '@/lib/dates';
 import { Monogram } from '@/components/monogram';
 import { PeoplePicker } from '@/components/people-picker';
+import { Pager, type Page } from '@/components/table-tools';
 import { CloseButton } from '@/components/shell';
 import { MESSAGE_PROPS } from '@/lib/realtime';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -253,18 +254,17 @@ function InThisDm({ person }: { person: string }) {
     );
 }
 
-function Pinned({ id }: { id: string }) {
+function Pinned() {
     const s = useWorkspace();
-    const sent = usePage<{ pinned?: Message[] }>().props.pinned;
-    const pinned = sent ?? s.messages.filter((m) => m.convId === id && m.pinned);
+    const { pinned } = usePage<{ pinned?: Page<Message> }>().props;
     return (
         <section>
             <h3 className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
                 <Pin className="size-3" />
-                {t.chat.pinnedCount(pinned.length)}
+                {t.chat.pinnedCount(pinned?.total ?? 0)}
             </h3>
-            {pinned.length ? (
-                pinned.map((m) => (
+            {pinned?.total ? (
+                pinned.data.map((m) => (
                     <div key={m.id} className="mb-2 rounded-lg border bg-card p-2.5">
                         <p className="mb-1 text-xs text-muted-foreground">
                             <strong className="text-foreground">{s.user(m.userId).name}</strong> · {hhmm(m.ts)}
@@ -279,6 +279,7 @@ function Pinned({ id }: { id: string }) {
                     {s.can('pin_and_channel_mention') ? t.chat.nothingPinnedHelp : t.chat.nothingPinned}
                 </p>
             )}
+            {(pinned?.prev_page_url || pinned?.next_page_url) && <Pager page={pinned} preserveState />}
         </section>
     );
 }
@@ -306,7 +307,7 @@ function Details({ id, onClose }: { id: string; onClose: () => void }) {
                     </section>
                 )}
                 {s.isRestricted && <AccessCard />}
-                <Pinned id={id} />
+                <Pinned />
                 <section>
                     <div className="mb-2 flex items-center justify-between">
                         <h3 className="text-xs font-semibold text-muted-foreground">
@@ -410,7 +411,7 @@ export function RightPanel({ spec, onClose }: { spec: string; onClose: () => voi
             <>
                 <Head title={t.chat.pinnedMessages} onClose={onClose} />
                 <div className="flex-1 overflow-y-auto p-4">
-                    <Pinned id={id} />
+                    <Pinned />
                 </div>
             </>
         );

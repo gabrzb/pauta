@@ -161,7 +161,7 @@ export function usePanel() {
     const { url } = usePage();
     const { pathname, searchParams } = new URL(url, 'http://localhost');
     const open = (spec: string | null, onSuccess?: () => void) => {
-        const { panel: _, reply: __, ...rest } = Object.fromEntries(searchParams);
+        const { panel: _, reply: __, page: ___, ...rest } = Object.fromEntries(searchParams);
         router.get(pathname, spec ? { ...rest, panel: spec } : rest, {
             preserveState: true,
             preserveScroll: true,

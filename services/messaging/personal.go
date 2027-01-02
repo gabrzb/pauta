@@ -5,6 +5,7 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
+	"go.laravel.com/pagination"
 
 	"app/models"
 	"app/services/conversations"
@@ -64,28 +65,23 @@ func Threads(ctx context.Context, actor *models.Actor) ([]ThreadItem, error) {
 	return list, err
 }
 
-func SavedItems(ctx context.Context, actor *models.Actor) ([]Item, error) {
-	order, err := db.Table("saved_messages").WhereEq("user_id", actor.UserID).
-		OrderByDesc("created_at").Pluck[int64](ctx, "message_id")
+func SavedItems(ctx context.Context, actor *models.Actor, page pagination.Page) (*pagination.Paginator[Item], error) {
+	return paged(ctx, visible(actor).Join("saved_messages", "saved_messages.message_id", "=", "messages.id").
+		WhereEq("saved_messages.user_id", actor.UserID).
+		OrderByDesc("saved_messages.created_at").OrderByDesc("messages.id"), page)
+}
+
+func paged(ctx context.Context, query *model.Builder[models.Message], page pagination.Page) (*pagination.Paginator[Item], error) {
+	list, err := query.Paginate(ctx, page)
 	if err != nil {
 		return nil, err
 	}
-	rows, err := visible(actor).WhereIn("messages.id", order).Get(ctx)
+	items, err := describe(ctx, list.Items())
 	if err != nil {
 		return nil, err
-	}
-	byID := make(map[int64]models.Message, len(rows))
-	for _, m := range rows {
-		byID[m.ID] = m
-	}
-	sorted := make([]models.Message, 0, len(rows))
-	for _, id := range order {
-		if m, ok := byID[id]; ok {
-			sorted = append(sorted, m)
-		}
 	}
 
-	return describe(ctx, sorted)
+	return pagination.New(items, list.Total(), page), nil
 }
 
 func DraftList(ctx context.Context, actor *models.Actor) ([]DraftItem, error) {
@@ -103,17 +99,13 @@ func DraftList(ctx context.Context, actor *models.Actor) ([]DraftItem, error) {
 	return list, err
 }
 
-func Pinned(ctx context.Context, actor *models.Actor, convID int64) ([]Item, error) {
+func Pinned(ctx context.Context, actor *models.Actor, convID int64, page pagination.Page) (*pagination.Paginator[Item], error) {
 	if _, err := conversations.Member(ctx, actor, convID); err != nil {
 		return nil, err
 	}
-	rows, err := visible(actor).WhereEq("messages.conversation_id", convID).WhereNotNull("messages.pinned_at").
-		OrderByDesc("messages.pinned_at").Get(ctx)
-	if err != nil {
-		return nil, err
-	}
 
-	return describe(ctx, rows)
+	return paged(ctx, visible(actor).WhereEq("messages.conversation_id", convID).WhereNotNull("messages.pinned_at").
+		OrderByDesc("messages.pinned_at").OrderByDesc("messages.id"), page)
 }
 
 func ids(messages []models.Message) []int64 {

@@ -109,10 +109,10 @@ func TestAddingEmployeesEmailsEachTheirCode(t *testing.T) {
 	}).AssertFlash("success", "Código de acesso enviado para Sandro Reis").AssertFlashMissing("codes")
 
 	d.client.ActingAs(&d.owner).Get("/w/atlas/admin/employees").AssertOK().
-		AssertProp("employees.0.name", "Aline Costa").
-		AssertProp("employees.0.access_state", "waiting").
-		AssertProp("employees.0.group_name", "Motoristas Curitiba").
-		AssertProp("employees.1.email", "roberto@gmail.com")
+		AssertProp("employees.data.0.name", "Aline Costa").
+		AssertProp("employees.data.0.access_state", "waiting").
+		AssertProp("employees.data.0.group_name", "Motoristas Curitiba").
+		AssertProp("employees.data.1.email", "roberto@gmail.com")
 }
 
 func TestInvalidLinesAreReportedWithoutStoppingTheRest(t *testing.T) {
@@ -238,7 +238,7 @@ func TestACodeExpiresAfterSevenDays(t *testing.T) {
 
 	d.client.NewBrowser().From("/login/code").PostJSON("/login/code", map[string]string{"code": code}).
 		AssertInvalidMessage("code", lang.In(lang.Portuguese, codelogins.ExpiredMessage)).AssertGuest()
-	d.client.ActingAs(&d.owner).Get("/w/atlas/admin/employees").AssertProp("employees.0.access_state", "expired")
+	d.client.ActingAs(&d.owner).Get("/w/atlas/admin/employees").AssertProp("employees.data.0.access_state", "expired")
 }
 
 func TestANewCodeReplacesTheOldOne(t *testing.T) {
@@ -268,7 +268,7 @@ func TestBlockingEndsTheSessionAtOnceAndUnblockingLetsTheEmployeeBack(t *testing
 	phone.WithoutRedirects().Get("/w/atlas").AssertRedirect("/login")
 	phone.Post("/login", url.Values{"email": {"diego@gmail.com"}, "password": {"senha-forte-1"}})
 	phone.Get("/w/atlas").AssertNotFound()
-	d.client.ActingAs(&d.owner).Get("/w/atlas/admin/employees").AssertProp("employees.0.access_state", "blocked")
+	d.client.ActingAs(&d.owner).Get("/w/atlas/admin/employees").AssertProp("employees.data.0.access_state", "blocked")
 	d.client.AssertDatabaseHas("audit_log", db.Values{"action": "member.blocked", "target_id": diego.ID})
 	d.client.ActingAs(&d.owner).From("/w/atlas/admin/employees").Post(d.path(diego, "/codes"), nil).AssertForbidden()
 
@@ -309,7 +309,39 @@ func TestPromotingAnEmployeeTakesThemOffTheList(t *testing.T) {
 
 	d.client.ActingAs(&d.owner).From("/w/atlas/admin/employees").PatchJSON("/w/atlas/admin/members/"+itoa(jessica.ID), map[string]string{"role": "member"}).
 		AssertFlash("toast", "Jéssica Lopes agora é membro")
-	d.client.ActingAs(&d.owner).Get("/w/atlas/admin/employees").AssertProp("employees", []any{})
+	d.client.ActingAs(&d.owner).Get("/w/atlas/admin/employees").AssertProp("employees.data", []any{})
+}
+
+func TestTheEmployeesAreFilteredOnTheServer(t *testing.T) {
+	d := newDepot(t)
+	d.add(t, people.NewEmployee{Name: "Aline Costa", EmployeeNumber: "20311", Email: "aline@gmail.com"})
+	d.client.Travel(8 * 24 * time.Hour)
+	codes := d.add(t,
+		people.NewEmployee{Name: "Diego Martins", EmployeeNumber: "19554", Email: "diego@gmail.com"},
+		people.NewEmployee{Name: "Roberto Nunes", EmployeeNumber: "20431", Email: "roberto@gmail.com"},
+	)
+	tests.Employees(t, d.client, d.emails, &d.owner, "atlas", 0, people.NewEmployee{Name: "Sandro Reis", EmployeeNumber: "20120", Email: "sandro@gmail.com"})
+	firstAccess(t, d.client, codes[0])
+	d.client.ActingAs(&d.owner).Post(d.path(d.member(t, "20431"), "/block"), nil).AssertOK()
+
+	for query, names := range map[string][]string{
+		"":                                {"Aline Costa", "Diego Martins", "Roberto Nunes", "Sandro Reis"},
+		"?status=expired":                 {"Aline Costa"},
+		"?status=active":                  {"Diego Martins"},
+		"?status=blocked":                 {"Roberto Nunes"},
+		"?status=waiting":                 {"Sandro Reis"},
+		"?q=MARTINS":                      {"Diego Martins"},
+		"?q=204":                          {"Roberto Nunes"},
+		"?group=" + itoa(d.group.ID):      {"Aline Costa", "Diego Martins", "Roberto Nunes"},
+		"?q=a&status=waiting&group=99999": {},
+	} {
+		page := d.client.ActingAs(&d.owner).Get("/w/atlas/admin/employees"+query).AssertOK().
+			AssertProp("employees.total", len(names)).
+			AssertProp("counts", map[string]int{"active": 1, "waiting": 1, "expired": 1, "blocked": 1})
+		for i, name := range names {
+			page.AssertProp(fmt.Sprintf("employees.data.%d.name", i), name)
+		}
+	}
 }
 
 func TestOnlyAnEmployeeWhoCanEnterIsPromoted(t *testing.T) {

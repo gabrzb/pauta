@@ -35,7 +35,7 @@ import { copy } from '@/lib/clipboard';
 import { asUser, ROLE_LABELS, seenAgo, useWorkspace } from '@/lib/workspace';
 import { cn, emailOk } from '@/lib/utils';
 import type { Role } from '@/types';
-import { SearchInput } from '@/components/search-input';
+import { Pager, SearchFilter, useFilters, type Page } from '@/components/table-tools';
 import { t } from '@/lang';
 
 interface Member {
@@ -50,7 +50,9 @@ interface Member {
 }
 
 interface Props {
-    members: Member[];
+    people: Page<Member>;
+    filters: { q: string };
+    total: number;
     pendingInvites: number;
     inviteLink: string;
 }
@@ -119,12 +121,11 @@ function Invite({ link }: { link: string }) {
     );
 }
 
-export default function Members({ members, pendingInvites, inviteLink }: Props) {
+export default function Members({ people, filters, total, pendingInvites, inviteLink }: Props) {
     const s = useWorkspace();
-    const [q, setQ] = useState('');
+    const filter = useFilters(`/w/${s.ws}/admin`, filters);
     const [removing, setRemoving] = useState<Member | null>(null);
     const [typed, setTyped] = useState('');
-    const list = members.filter((u) => `${u.name} ${u.email}`.toLowerCase().includes(q.toLowerCase()));
     const path = (m: Member) => `/w/${s.ws}/admin/members/${m.id}`;
 
     return (
@@ -135,17 +136,16 @@ export default function Members({ members, pendingInvites, inviteLink }: Props) 
                         <div>
                             <h2 className="text-xl font-bold">{t.common.members}</h2>
                             <p className="text-muted-foreground">
-                                {t.common.peopleCount(members.length)} · {t.people.pendingInvites(pendingInvites)}
+                                {t.common.peopleCount(total)} · {t.people.pendingInvites(pendingInvites)}
                             </p>
                         </div>
                         <Invite link={inviteLink} />
                     </div>
-                    <SearchInput
+                    <SearchFilter
                         label={t.people.filterMembers}
                         placeholder={t.people.filterMembersBy}
-                        className="max-w-xs max-md:max-w-none"
-                        value={q}
-                        onChange={setQ}
+                        value={filters.q}
+                        onChange={(q) => filter({ q })}
                     />
                     <div className="relative overflow-x-auto rounded-lg border bg-card">
                         <table className="stack-table w-full text-left md:min-w-[640px]">
@@ -161,7 +161,7 @@ export default function Members({ members, pendingInvites, inviteLink }: Props) 
                                 </tr>
                             </thead>
                             <tbody>
-                                {list.map((u) => {
+                                {people.data.map((u) => {
                                     const locked = u.role === 'owner' || String(u.user_id) === s.me.id || !s.isAdmin;
                                     const stale =
                                         !!u.last_seen_at && Date.now() - new Date(u.last_seen_at).getTime() > 30 * DAY;
@@ -256,6 +256,7 @@ export default function Members({ members, pendingInvites, inviteLink }: Props) 
                             </tbody>
                         </table>
                     </div>
+                    <Pager page={people} />
                 </div>
             </div>
 

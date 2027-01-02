@@ -3,8 +3,10 @@ package messaging_test
 import (
 	"fmt"
 	"testing"
+	"time"
 
 	"go.laravel.com/db"
+	"go.laravel.com/model"
 
 	"app/models"
 	"app/tests"
@@ -66,7 +68,7 @@ func TestSavedAndDraftsShowOnlyWhatIStillRead(t *testing.T) {
 	r.client.ActingAs(&r.carla).From(fmt.Sprintf("/w/atlas/c/%d", other.ID)).Delete(fmt.Sprintf("/w/atlas/c/%d/members", other.ID))
 
 	r.client.ActingAs(&r.carla).Get("/w/atlas/saved").AssertOK().
-		AssertProp("items.0.id", fmt.Sprint(msg.ID)).AssertPropMissing("items.1")
+		AssertProp("items.data.0.id", fmt.Sprint(msg.ID)).AssertProp("items.total", 1)
 	r.client.ActingAs(&r.carla).Get("/w/atlas/drafts").AssertOK().
 		AssertProp("items.0.convId", fmt.Sprint(r.conv.ID)).AssertProp("items.0.text", "pela metade").AssertPropMissing("items.1")
 
@@ -79,8 +81,8 @@ func TestSavedAndDraftsShowOnlyWhatIStillRead(t *testing.T) {
 
 func TestTheEmptyListsAreEmpty(t *testing.T) {
 	r := newRoom(t)
-	for _, page := range []string{"activity", "threads", "saved", "drafts"} {
-		r.client.ActingAs(&r.carla).Get("/w/atlas/"+page).AssertOK().AssertProp("items", []any{})
+	for page, prop := range map[string]string{"activity": "items", "threads": "items", "saved": "items.data", "drafts": "items"} {
+		r.client.ActingAs(&r.carla).Get("/w/atlas/"+page).AssertOK().AssertProp(prop, []any{})
 	}
 }
 
@@ -116,5 +118,28 @@ func TestTheConversationPageSendsItsPinnedMessages(t *testing.T) {
 	msg := tests.Message(t, r.client, r.conv, &r.owner, nil)
 	r.client.ActingAs(&r.owner).From(r.convPath()).Post(msgPath(msg, "/pin"), nil)
 
-	r.client.ActingAs(&r.carla).Get(r.convPath()).AssertOK().AssertProp("pinned.0.id", fmt.Sprint(msg.ID))
+	r.client.ActingAs(&r.carla).Get(r.convPath()).AssertOK().AssertProp("pinned.data.0.id", fmt.Sprint(msg.ID))
+}
+
+func TestPinnedAndSavedMessagesComeInPages(t *testing.T) {
+	r := newRoom(t)
+	var first models.Message
+	for i := range 21 {
+		msg := tests.Message(t, r.client, r.conv, &r.owner, nil)
+		if i == 0 {
+			first = msg
+		}
+		at := time.Date(2027, 1, 1, 0, 0, i, 0, time.UTC)
+		if err := model.Update(r.client.Context(), &msg, db.Values{"pinned_at": at}); err != nil {
+			t.Fatal(err)
+		}
+		if err := db.Table("saved_messages").Insert(r.client.Context(), db.Values{"message_id": msg.ID, "user_id": r.carla.ID, "created_at": at}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	r.client.ActingAs(&r.carla).Get(r.convPath()+"?page=2").
+		AssertProp("pinned.total", 21).AssertProp("pinned.data.0.id", fmt.Sprint(first.ID)).AssertPropMissing("pinned.data.1")
+	r.client.ActingAs(&r.carla).Get("/w/atlas/saved?page=2").
+		AssertProp("items.total", 21).AssertProp("items.data.0.id", fmt.Sprint(first.ID)).AssertPropMissing("items.data.1")
 }

@@ -26,7 +26,15 @@ func (f *NewEmployees) Rules() validation.Rules {
 
 func Index(r *web.Request) *web.Response {
 	actor := security.CurrentActor(r)
-	list, err := people.Employees(r, actor)
+	var filters people.EmployeeFilters
+	if err := r.QueryInto(&filters); err != nil {
+		return web.Fail(err)
+	}
+	page, err := people.Employees(r, actor, filters, r.Page(20))
+	if err != nil {
+		return web.Fail(err)
+	}
+	counts, err := people.EmployeeCounts(r, actor)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -35,7 +43,9 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return inertia.Render("People/Employees", inertia.Props{"employees": list, "groups": all})
+	return inertia.Render("People/Employees", inertia.Props{
+		"employees": page.WithQueryString(), "filters": filters, "counts": counts, "groups": all,
+	})
 }
 
 func Store(r *web.Request) *web.Response {
