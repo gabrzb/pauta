@@ -162,6 +162,7 @@ const messages: typeof en = {
     noThreads: 'Nenhuma thread',
     threadsTouch: 'Segure uma mensagem e toque em Responder na thread.',
     threadsMouse: 'Responda uma mensagem com R para começar uma thread.',
+    items: (n: number) => (n === 1 ? '1 item' : `${n} itens`),
     count: (n: number) => (n === 1 ? '1 nova' : `${n} novas`),
 };
 

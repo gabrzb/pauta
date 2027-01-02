@@ -97,6 +97,7 @@ const messages: typeof en = {
     peopleTab: (n: number) => `Pessoas · ${n}`,
     channelsTab: (n: number) => `Canais · ${n}`,
     bulk: 'Ações em lote',
+    picked: (n: number) => (n === 1 ? '1 selecionado' : `${n} selecionados`),
     move: 'Mover para outro grupo',
     moveTo: (n: number) => `Mover ${n} para…`,
     sendMessage: 'Enviar mensagem',

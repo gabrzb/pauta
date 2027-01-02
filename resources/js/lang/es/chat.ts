@@ -162,6 +162,7 @@ const messages: typeof en = {
     noThreads: 'Ningún hilo',
     threadsTouch: 'Mantén presionado un mensaje y toca Responder en el hilo.',
     threadsMouse: 'Responde un mensaje con R para empezar un hilo.',
+    items: (n: number) => (n === 1 ? '1 elemento' : `${n} elementos`),
     count: (n: number) => (n === 1 ? '1 nueva' : `${n} nuevas`),
 };
 

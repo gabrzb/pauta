@@ -44,6 +44,8 @@ const messages: typeof en = {
     createDesc: (days: string) =>
         `O administrador recebe um convite por e-mail, válido por ${days}, e monta os canais e a equipe.`,
     inviteAdmin: 'Convidar administrador',
+    createAndInvite: 'Criar e enviar convite',
+    sendInvite: 'Enviar convite',
     inviteAdminDesc: (days: string, name: string) =>
         `A pessoa recebe um convite por e-mail, válido por ${days}, para administrar ${name}.`,
     situations: {

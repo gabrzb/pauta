@@ -51,7 +51,7 @@ function CreateWorkspace({ onClose }: { onClose: () => void }) {
         <FormDialog
             title={t.platform.createWorkspace}
             description={t.platform.createDesc(t.common.days(inviteDays))}
-            action="Criar e enviar convite"
+            action={t.platform.createAndInvite}
             processing={form.processing}
             onSubmit={() => form.post('/superadmin/workspaces', { preserveScroll: true, onSuccess: onClose })}
             onClose={onClose}
@@ -84,7 +84,7 @@ function InviteAdmin({ workspace, onClose }: { workspace: Row; onClose: () => vo
         <FormDialog
             title={t.platform.inviteAdmin}
             description={t.platform.inviteAdminDesc(t.common.days(inviteDays), workspace.name)}
-            action="Enviar convite"
+            action={t.platform.sendInvite}
             processing={form.processing}
             onSubmit={() =>
                 form.post(`/superadmin/workspaces/${workspace.id}/admins`, { preserveScroll: true, onSuccess: onClose })
