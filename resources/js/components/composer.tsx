@@ -25,7 +25,8 @@ import { usePlatform } from '@/lib/platform';
 import { whisperTyping } from '@/lib/realtime';
 import { formatSize, upload } from '@/lib/uploads';
 import { cn } from '@/lib/utils';
-import { useWorkspace, useWorkspaceActions } from '@/lib/workspace';
+import { useWorkspace } from '@/lib/workspace';
+import { useWorkspaceActions } from '@/lib/workspace-actions';
 import type { Attachment } from '@/types';
 import { t } from '@/lang';
 

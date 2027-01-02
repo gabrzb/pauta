@@ -12,13 +12,7 @@ import (
 )
 
 type Form struct {
-	Name       string `json:"name"`
-	Language   string `json:"language"`
-	InviteOnly bool   `json:"invite_only"`
-	MaxFileMB  int    `json:"max_file_mb"`
-	InviteDays int    `json:"invite_days"`
-	CodeDays   int    `json:"code_days"`
-	StorageGB  *int   `json:"storage_gb"`
+	platform.General
 }
 
 func (f *Form) Rules() validation.Rules {
@@ -49,7 +43,7 @@ func Update(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := platform.SaveGeneral(r, models.CurrentUser(r), platform.General(form)); err != nil {
+	if err := platform.SaveGeneral(r, models.CurrentUser(r), form.General); err != nil {
 		return web.Fail(err)
 	}
 	inertia.Flash(r, "success", lang.T(r, "Changes saved"))

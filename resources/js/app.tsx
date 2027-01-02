@@ -14,17 +14,11 @@ import type { Language, Prefs } from '@/types';
 
 const standalone = (name: string) =>
     name.startsWith('Auth/') ||
-    name === 'Workspaces/Join' ||
-    name === 'Workspaces/None' ||
-    name === 'Workspaces/Invite' ||
+    (name.startsWith('Workspaces/') && name !== 'Workspaces/Home') ||
     name === 'Setup' ||
     name === 'Error';
 
-const admin = (name: string) =>
-    name === 'People/Members' ||
-    name === 'People/Employees' ||
-    name === 'Access/Profiles' ||
-    name.startsWith('Groups/');
+const admin = (url: string) => /^\/w\/[^/]+\/admin(?![^/?])/.test(url);
 
 router.on('flash', (event) => {
     const { success, toast: notice } = event.detail.flash;
@@ -68,10 +62,10 @@ void createInertiaApp({
     progress: {
         color: '#BE123C',
     },
-    layout: (name) => {
+    layout: (name, page) => {
         if (standalone(name)) return undefined;
         if (name.startsWith('Superadmin/')) return SuperadminLayout;
-        return admin(name) ? AdminLayout : Shell;
+        return admin(page.url) ? AdminLayout : Shell;
     },
     withApp: (app) => (
         <MotionConfig reducedMotion="user" transition={{ duration: 0.2 }}>

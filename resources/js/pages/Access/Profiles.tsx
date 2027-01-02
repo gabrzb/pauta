@@ -7,7 +7,7 @@ import { Switch } from '@/components/ui/switch';
 import { usePlatform } from '@/lib/platform';
 import { ROLE_LABELS, useWorkspace } from '@/lib/workspace';
 import { cn } from '@/lib/utils';
-import type { PermKey, Role } from '@/types';
+import { ROLES, type PermKey, type Role } from '@/types';
 import { t } from '@/lang';
 
 type Editable = 'messages_only' | 'member' | 'guest';
@@ -19,7 +19,6 @@ interface Props {
     groups: Group[];
 }
 
-const ORDER: Role[] = ['messages_only', 'member', 'guest', 'admin', 'owner'];
 const ICON = { messages_only: MessageSquareLock, member: User, guest: User, admin: ShieldCheck, owner: Crown };
 const DESC: Record<Role, string> = {
     messages_only: t.groups.about.messages_only,
@@ -94,7 +93,7 @@ export default function Profiles({ profiles, counts, groups }: Props) {
             </div>
             <div className="grid gap-5 lg:grid-cols-[280px_1fr]">
                 <div className="space-y-2">
-                    {ORDER.map((role) => {
+                    {[...ROLES].reverse().map((role) => {
                         const Icon = ICON[role];
                         const n = counts[role] ?? 0;
                         const on = sel === role;

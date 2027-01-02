@@ -13,7 +13,8 @@ import {
     UserPlus,
     Users,
 } from 'lucide-react';
-import { convLabel, openDm, ROLE_LABELS, usePanel, useWorkspace, useWorkspaceActions } from '@/lib/workspace';
+import { convLabel, openDm, ROLE_LABELS, usePanel, useWorkspace } from '@/lib/workspace';
+import { useWorkspaceActions } from '@/lib/workspace-actions';
 import { Button } from '@/components/ui/button';
 import { AttachmentCard, ImageViewer, fileIcon } from '@/components/attachments';
 import { Avatar, PresenceDot } from '@/components/avatar';
@@ -24,7 +25,7 @@ import { hhmm, shortDay } from '@/lib/dates';
 import { Monogram } from '@/components/monogram';
 import { PeoplePicker } from '@/components/people-picker';
 import { Pager, type Page } from '@/components/table-tools';
-import { CloseButton } from '@/components/shell';
+import { CloseButton } from '@/components/icon-action';
 import { MESSAGE_PROPS } from '@/lib/realtime';
 import { Checkbox } from '@/components/ui/checkbox';
 import { newTab } from '@/lib/platform';

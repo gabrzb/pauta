@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import type { Message } from '@/types';
 import { t } from '@/lang';
 
-function store<T>(initial: T) {
+export function store<T>(initial: T) {
     let value = initial;
     const listeners = new Set<() => void>();
     return {

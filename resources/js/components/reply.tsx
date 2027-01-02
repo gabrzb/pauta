@@ -2,23 +2,18 @@ import { useSyncExternalStore } from 'react';
 import { X } from 'lucide-react';
 import { Avatar } from '@/components/avatar';
 import { plain } from '@/components/rich-text';
+import { store } from '@/lib/realtime';
 import { cn } from '@/lib/utils';
 import { useWorkspace } from '@/lib/workspace';
 import type { Message } from '@/types';
 import { t } from '@/lang';
 
-let replying: Message | null = null;
-const replyListeners = new Set<() => void>();
+const replying = store<Message | null>(null);
 export function setReplying(m: Message | null) {
-    replying = m;
-    replyListeners.forEach((l) => l());
+    replying.set(m);
     if (m) requestAnimationFrame(() => document.getElementById(`c-${m.convId}`)?.focus());
 }
-export const useReplying = () =>
-    useSyncExternalStore(
-        (l) => (replyListeners.add(l), () => replyListeners.delete(l)),
-        () => replying,
-    );
+export const useReplying = () => useSyncExternalStore(replying.subscribe, replying.get);
 
 export function Quote({ q, onClose }: { q: NonNullable<Message['replyTo']>; onClose?: () => void }) {
     const s = useWorkspace();

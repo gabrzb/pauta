@@ -12,6 +12,7 @@ import { useOnlineIds } from '@/lib/realtime';
 import { initials, messagePath, seenAgo, useWorkspace } from '@/lib/workspace';
 import { cn } from '@/lib/utils';
 import type { Conversation, User, WorkspaceProps } from '@/types';
+import { UnreadBadge } from '@/components/unread-badge';
 import { t } from '@/lang';
 
 type Match = { id: string; convId: string; parentId?: string; text: string; ts: string };
@@ -199,12 +200,9 @@ export function DmList() {
                                                             {plain(hit?.text ?? c.last ?? t.channels.noMessages)}
                                                         </span>
                                                         {!!c.unread && (
-                                                            <span
-                                                                aria-label={t.common.unread(c.unread)}
-                                                                className="rounded-full bg-primary px-1.5 text-[11px] leading-[18px] font-bold text-primary-foreground"
-                                                            >
+                                                            <UnreadBadge aria-label={t.common.unread(c.unread)}>
                                                                 {c.unread}
-                                                            </span>
+                                                            </UnreadBadge>
                                                         )}
                                                     </span>
                                                 </span>

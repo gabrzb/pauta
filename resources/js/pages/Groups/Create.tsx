@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Link, useForm } from '@inertiajs/react';
 import { Check, Hash, X } from 'lucide-react';
-import { Avatar } from '@/components/avatar';
 import { PROFILES, ProfileIcon, Trail, type Group, type GroupChannel, type Person } from '@/components/groups';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -13,6 +12,8 @@ import { asUser, ROLE_LABELS, useWorkspace } from '@/lib/workspace';
 import { cn } from '@/lib/utils';
 import type { Role } from '@/types';
 import { SearchInput } from '@/components/search-input';
+import { NativeSelect } from '@/components/native-select';
+import { PersonOption } from '@/components/person-option';
 import { t } from '@/lang';
 
 interface Props {
@@ -142,23 +143,16 @@ export default function NewGroup({ groups, people, channels }: Props) {
                                 </div>
                                 <div className="space-y-1.5">
                                     <Label htmlFor="g-owner">{t.groups.owner}</Label>
-                                    <select
+                                    <NativeSelect
                                         id="g-owner"
                                         value={d.owner_id ?? ''}
-                                        onChange={(e) =>
-                                            form.setData('owner_id', e.target.value ? Number(e.target.value) : null)
-                                        }
-                                        className="h-8 w-full rounded-md border bg-background px-2"
-                                    >
-                                        <option value="">{t.groups.nobody}</option>
-                                        {people
+                                        onChange={(id) => form.setData('owner_id', id ? Number(id) : null)}
+                                        className="w-full"
+                                        empty={t.groups.nobody}
+                                        options={people
                                             .filter((p) => p.role !== 'messages_only')
-                                            .map((p) => (
-                                                <option key={p.user_id} value={p.user_id}>
-                                                    {p.name}
-                                                </option>
-                                            ))}
-                                    </select>
+                                            .map((p) => ({ value: p.user_id, label: p.name }))}
+                                    />
                                 </div>
                             </div>
                         </fieldset>
@@ -235,22 +229,13 @@ export default function NewGroup({ groups, people, channels }: Props) {
                                     {candidates.map((p) => {
                                         const g = groupOf(p.user_id);
                                         return (
-                                            <li key={p.user_id}>
-                                                <label className="flex cursor-pointer items-center gap-2.5 border-b px-3 py-2 last:border-0 hover:bg-accent/50">
-                                                    <Checkbox
-                                                        checked={d.user_ids.includes(p.user_id)}
-                                                        onCheckedChange={(v) => togglePerson(p.user_id, !!v)}
-                                                    />
-                                                    <Avatar user={asUser(p)} size={26} />
-                                                    <span className="min-w-0 flex-1">
-                                                        <span className="block font-semibold">{p.name}</span>
-                                                        <span className="block truncate text-[11px] text-muted-foreground">
-                                                            {p.title || p.email}
-                                                            {g ? t.groups.alreadyIn(g.name) : ''}
-                                                        </span>
-                                                    </span>
-                                                </label>
-                                            </li>
+                                            <PersonOption
+                                                key={p.user_id}
+                                                user={asUser(p)}
+                                                sub={`${p.title || p.email}${g ? t.groups.alreadyIn(g.name) : ''}`}
+                                                checked={d.user_ids.includes(p.user_id)}
+                                                onCheckedChange={(v) => togglePerson(p.user_id, !!v)}
+                                            />
                                         );
                                     })}
                                 </ul>
@@ -288,24 +273,16 @@ export default function NewGroup({ groups, people, channels }: Props) {
                                             </button>
                                         </span>
                                     ))}
-                                <select
+                                <NativeSelect
                                     aria-label={t.groups.addChannel}
                                     value=""
-                                    onChange={(e) =>
-                                        e.target.value &&
-                                        form.setData('channel_ids', [...d.channel_ids, Number(e.target.value)])
-                                    }
-                                    className="h-6.5 rounded-md border border-dashed bg-transparent px-2 text-xs max-md:text-base"
-                                >
-                                    <option value="">{t.groups.plusChannel}</option>
-                                    {channels
+                                    onChange={(id) => id && form.setData('channel_ids', [...d.channel_ids, Number(id)])}
+                                    className="h-6.5 border-dashed bg-transparent text-xs max-md:text-base"
+                                    empty={t.groups.plusChannel}
+                                    options={channels
                                         .filter((c) => !d.channel_ids.includes(Number(c.id)))
-                                        .map((c) => (
-                                            <option key={c.id} value={c.id}>
-                                                #{c.name}
-                                            </option>
-                                        ))}
-                                </select>
+                                        .map((c) => ({ value: c.id, label: `#${c.name}` }))}
+                                />
                             </div>
                             <label className="flex items-center gap-2 text-sm">
                                 <Switch

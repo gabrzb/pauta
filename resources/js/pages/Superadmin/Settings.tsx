@@ -5,7 +5,9 @@ import { Switch } from '@/components/ui/switch';
 import { Field } from '@/components/field';
 import { Section } from '@/components/setting-row';
 import { Label } from '@/components/ui/label';
-import { LANGUAGES, t } from '@/lang';
+import { NativeSelect } from '@/components/native-select';
+import { languageOptions } from '@/components/language-picker';
+import { t } from '@/lang';
 
 interface Props {
     settings: {
@@ -19,19 +21,13 @@ interface Props {
     };
 }
 
-interface Form {
-    name: string;
-    language: string;
-    invite_only: boolean;
-    max_file_mb: number | '';
-    invite_days: number | '';
-    code_days: number | '';
-    storage_gb: number | '';
-}
+type Saved = Props['settings'];
+type NumberKey = { [K in keyof Saved]: number extends Saved[K] ? K : never }[keyof Saved];
+type Form = Omit<Saved, NumberKey> & Record<NumberKey, number | ''>;
 
 export default function Settings({ settings }: Props) {
     const form = useForm<Form>({ ...settings, storage_gb: settings.storage_gb ?? '' });
-    const number = (key: 'max_file_mb' | 'invite_days' | 'code_days' | 'storage_gb') => ({
+    const number = (key: NumberKey) => ({
         id: key,
         type: 'number',
         min: 1,
@@ -62,18 +58,13 @@ export default function Settings({ settings }: Props) {
                 />
                 <div className="space-y-1.5">
                     <Label htmlFor="language">{t.common.language}</Label>
-                    <select
+                    <NativeSelect
                         id="language"
                         value={form.data.language}
-                        onChange={(e) => form.setData('language', e.target.value)}
-                        className="h-9 w-full rounded-md border bg-background px-2"
-                    >
-                        {Object.entries(LANGUAGES).map(([code, name]) => (
-                            <option key={code} value={code}>
-                                {name}
-                            </option>
-                        ))}
-                    </select>
+                        onChange={(language) => form.setData('language', language)}
+                        className="h-9 w-full"
+                        options={languageOptions}
+                    />
                     <p className="text-xs text-muted-foreground">{t.platform.languageHelp}</p>
                 </div>
                 <LogoPicker />
