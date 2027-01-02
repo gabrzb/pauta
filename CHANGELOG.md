@@ -15,6 +15,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - New messages reach everyone's screen without waiting behind the e-mails. Whoever runs the processes without the `compose.yml` sets `BROADCAST_QUEUE` and the new options of `queue:work`: see [Processes](docs/configuration.md#processes).
 - Workspaces with many messages open faster, and so do the pages of groups. Updating the server creates two indexes on the messages.
 - A new message, a reaction, a pin or a draft reloads only what it changes, instead of the whole page.
+- Conversations with many people and messages respond faster, also while someone is typing.
 
 ### Fixed
 

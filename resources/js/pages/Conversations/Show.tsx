@@ -36,6 +36,32 @@ function Kbd({ children, className }: { children: string; className?: string }) 
     );
 }
 
+/** On its own, so someone typing doesn't draw the messages again. */
+function Typing({ convId }: { convId: string }) {
+    const typists = useTypists(convId);
+    return (
+        <p className="flex h-5 items-center gap-1.5 px-1 text-[11px] text-muted-foreground" aria-live="polite">
+            {typists.length > 0 && (
+                <>
+                    <span className="flex gap-0.5" aria-hidden>
+                        {[0, 200, 400].map((delay) => (
+                            <span
+                                key={delay}
+                                className="size-1 rounded-full bg-muted-foreground motion-safe:animate-typing"
+                                style={{ animationDelay: `${delay}ms` }}
+                            />
+                        ))}
+                    </span>
+                    <span>
+                        <strong className="font-semibold text-foreground">{typists.join(', ')}</strong>{' '}
+                        {t.chat.typing(typists.length)}
+                    </span>
+                </>
+            )}
+        </p>
+    );
+}
+
 // Opening a DM keeps the page's state, and none of it belongs to the next conversation.
 export default function Show(props: Props) {
     return <OpenConversation key={props.conversation?.id} {...props} />;
@@ -58,7 +84,6 @@ function OpenConversation({ conversation: c, access, older = 0, newer = false, u
     const log = useRef<HTMLDivElement>(null);
     const id = c?.id ?? '';
     const list = s.messages.filter((m) => m.convId === id && !m.parentId);
-    const typists = useTypists(id);
     const replying = useReplying();
     const quote = replying?.convId === id ? replying : null;
 
@@ -335,28 +360,7 @@ function OpenConversation({ conversation: c, access, older = 0, newer = false, u
                     </div>
                 ) : (
                     <>
-                        <p
-                            className="flex h-5 items-center gap-1.5 px-1 text-[11px] text-muted-foreground"
-                            aria-live="polite"
-                        >
-                            {typists.length > 0 && (
-                                <>
-                                    <span className="flex gap-0.5" aria-hidden>
-                                        {[0, 200, 400].map((delay) => (
-                                            <span
-                                                key={delay}
-                                                className="size-1 rounded-full bg-muted-foreground motion-safe:animate-typing"
-                                                style={{ animationDelay: `${delay}ms` }}
-                                            />
-                                        ))}
-                                    </span>
-                                    <span>
-                                        <strong className="font-semibold text-foreground">{typists.join(', ')}</strong>{' '}
-                                        {t.chat.typing(typists.length)}
-                                    </span>
-                                </>
-                            )}
-                        </p>
+                        <Typing convId={id} />
                         {quote && (
                             <Quote
                                 q={{ id: quote.id, userId: quote.userId, text: quote.text }}

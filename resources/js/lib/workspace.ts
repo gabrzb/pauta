@@ -78,10 +78,13 @@ export const asUser = (p: { user_id: number; name: string; email: string; title?
     lastSeen: '',
 });
 
-export function useWorkspace() {
-    const { props, url } = usePage<WorkspaceProps>();
+function build(
+    props: ReturnType<typeof usePage<WorkspaceProps>>['props'],
+    url: string,
+    onlineIds: ReturnType<typeof useOnlineIds>,
+    outbox: ReturnType<typeof useOutbox>,
+) {
     const ws = url.match(/^\/w\/([^/?#]+)/)?.[1] ?? '';
-    const onlineIds = useOnlineIds();
     const members = (props.members ?? []).map((u) => ({
         ...u,
         presence: onlineIds?.has(u.id) ? ('online' as const) : u.presence,
@@ -89,13 +92,12 @@ export function useWorkspace() {
     }));
     // The answer brings the sent message a moment before the outbox lets go of it.
     const arrived = new Set((props.messages ?? []).map((m) => `local:${m.clientId}`));
-    const outgoing = useOutbox()
-        .filter((o) => o.ws === ws && !arrived.has(o.msg.id))
-        .map((o) => o.msg);
+    const outgoing = outbox.filter((o) => o.ws === ws && !arrived.has(o.msg.id)).map((o) => o.msg);
+    const byId = new Map(members.map((u) => [u.id, u]));
     const self = fromAuthUser(props.auth.user);
     const me = props.me ?? {
         ...self,
-        ...members.find((u) => u.id === self.id),
+        ...byId.get(self.id),
         presence: 'online' as const,
         role: props.role,
     };
@@ -126,12 +128,22 @@ export function useWorkspace() {
         isAdmin: me.role === 'owner' || me.role === 'admin',
         isRestricted: me.role === 'messages_only',
         can: (k: PermKey) => props.can?.[k] ?? false,
-        user: (id: string) => members.find((u) => u.id === id) ?? removedUser(id),
+        user: (id: string) => byId.get(id) ?? removedUser(id),
         conv: (id: string): Conversation | undefined => all.find((c) => c.id === id),
         openId: conversationIn(url),
         unreadDms: (props.workspaces ?? []).reduce((n, w) => n + (w.unreadDms ?? 0), 0),
         unread: (convId: string) => all.find((c) => c.id === convId)?.unread ?? 0,
     };
+}
+
+let built: { from: Parameters<typeof build>; workspace: ReturnType<typeof build> } | undefined;
+
+/** Built once for each change, and shared by every row on the screen. */
+export function useWorkspace() {
+    const { props, url } = usePage<WorkspaceProps>();
+    const from: Parameters<typeof build> = [props, url, useOnlineIds(), useOutbox()];
+    if (!built || from.some((part, i) => part !== built!.from[i])) built = { from, workspace: build(...from) };
+    return built.workspace;
 }
 
 const DAY = 86_400_000;
