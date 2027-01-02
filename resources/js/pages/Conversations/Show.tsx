@@ -11,7 +11,7 @@ import { MentionsInbox } from '@/components/mentions';
 import { Monogram } from '@/components/monogram';
 import { convLabel, lastConversation, usePanel, useWorkspace, useWorkspaceActions } from '@/lib/workspace';
 import { useTypists } from '@/lib/realtime';
-import type { Conversation } from '@/types';
+import type { Conversation, Message } from '@/types';
 import { locale, t } from '@/lang';
 
 interface Props {
@@ -20,6 +20,7 @@ interface Props {
     older?: number;
     newer?: boolean;
     unread?: number;
+    pinned?: Message[];
 }
 
 const longDate = (day?: string) =>
@@ -35,7 +36,12 @@ function Kbd({ children, className }: { children: string; className?: string }) 
     );
 }
 
-export default function Show({ conversation: c, access, older = 0, newer = false, unread = 0 }: Props) {
+// Opening a DM keeps the page's state, and none of it belongs to the next conversation.
+export default function Show(props: Props) {
+    return <OpenConversation key={props.conversation?.id} {...props} />;
+}
+
+function OpenConversation({ conversation: c, access, older = 0, newer = false, unread = 0, pinned = [] }: Props) {
     const s = useWorkspace();
     const act = useWorkspaceActions();
     const [, openPanel] = usePanel();
@@ -52,7 +58,6 @@ export default function Show({ conversation: c, access, older = 0, newer = false
     const log = useRef<HTMLDivElement>(null);
     const id = c?.id ?? '';
     const list = s.messages.filter((m) => m.convId === id && !m.parentId);
-    const pinned = list.filter((m) => m.pinned);
     const typists = useTypists(id);
     const replying = useReplying();
     const quote = replying?.convId === id ? replying : null;

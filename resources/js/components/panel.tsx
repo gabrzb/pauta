@@ -108,7 +108,7 @@ function Thread({ id, onClose }: { id: string; onClose: () => void }) {
                         onSubmit={(t, f) => {
                             const send = () => {
                                 act.send(root.convId, t, id, f);
-                                if (alsoSend && t) act.send(root.convId, t, undefined);
+                                if (alsoSend && t) act.send(root.convId, t, undefined, undefined, undefined, true);
                             };
                             if (newerReplies) openPanel(`thread:${id}`, send);
                             else send();
@@ -139,7 +139,7 @@ function Profile({ id, onClose }: { id: string; onClose: () => void }) {
                     <p>{[u.title, s.workspace.name].filter(Boolean).join(' · ')}</p>
                     <p className="mt-1 flex items-center gap-1.5">
                         <PresenceDot presence={u.presence} />
-                        {u.presence === 'online' ? 'Ativo' : t.chat.seen(u.lastSeen)}
+                        {u.presence === 'online' ? t.workspace.active : t.chat.seen(u.lastSeen)}
                     </p>
                     {u.status && <p className="mt-1">{u.status}</p>}
                 </div>
@@ -403,7 +403,7 @@ function AccessCard() {
 
 export function RightPanel({ spec, onClose }: { spec: string; onClose: () => void }) {
     const [kind, id] = spec.split(':');
-    if (kind === 'thread') return <Thread id={id} onClose={onClose} />;
+    if (kind === 'thread') return <Thread key={id} id={id} onClose={onClose} />;
     if (kind === 'profile') return <Profile id={id} onClose={onClose} />;
     if (kind === 'pinned')
         return (

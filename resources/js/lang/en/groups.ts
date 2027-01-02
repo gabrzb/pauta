@@ -94,6 +94,7 @@ export default {
     peopleTab: (n: number): string => `People · ${n}`,
     channelsTab: (n: number): string => `Channels · ${n}`,
     bulk: 'Bulk actions',
+    picked: (n: number): string => `${n} selected`,
     move: 'Move to another group',
     moveTo: (n: number): string => `Move ${n} to…`,
     sendMessage: 'Send message',

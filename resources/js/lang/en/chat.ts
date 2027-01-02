@@ -160,5 +160,6 @@ export default {
     noThreads: 'No threads',
     threadsTouch: 'Hold a message and tap Reply in thread.',
     threadsMouse: 'Reply to a message with R to start a thread.',
+    items: (n: number): string => (n === 1 ? '1 item' : `${n} items`),
     count: (n: number): string => `${n} new`,
 };

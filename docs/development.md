@@ -104,7 +104,7 @@ On the server, write the text in English and add its translations to `lang/pt/<a
 
 The apps' few warnings are in `client/lang.go`.
 
-To add a language, copy the folder of another one in both places and `lang/<language>.json`, and add it to `lang.All`, `resources/js/lang/index.ts`, `vite.config.ts`, `client/src/main.tsx`, the `Language` type and `translations` in `client/lang.go`.
+To add a language, copy the folder of another one in both places and `lang/<language>.json`, and add it to `lang.All`, `lang/lang_test.go`, `resources/js/lang/index.ts`, the emoji names in `resources/js/components/emoji.tsx`, `vite.config.ts`, `client/index.html`, `client/src/main.tsx`, the `Language` type and `translations` in `client/lang.go`.
 
 ## Test the install script
 

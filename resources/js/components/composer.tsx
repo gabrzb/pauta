@@ -138,6 +138,8 @@ export function Composer({
             text.trim(),
             files.length ? files.map(({ id, name, size, kind }) => ({ id, name, size, kind })) : undefined,
         );
+        // An edit keeps its text until the server accepts it.
+        if (onCancel) return;
         setText('');
         setFiles([]);
     };
@@ -239,9 +241,9 @@ export function Composer({
                             if (e.key === 'ArrowUp')
                                 return (e.preventDefault(), setHi((h) => (h - 1 + matches.length) % matches.length));
                             if (e.key === 'Enter' || e.key === 'Tab') return (e.preventDefault(), pick(matches[hi]));
-                            if (e.key === 'Escape') return setMention(null);
+                            if (e.key === 'Escape') return (e.stopPropagation(), setMention(null));
                         }
-                        if (e.key === 'Escape' && onCancel) return onCancel();
+                        if (e.key === 'Escape' && onCancel) return (e.stopPropagation(), onCancel());
                         if (e.key === 'Enter' && (e.ctrlKey || e.metaKey || (!e.shiftKey && s.prefs.enterSends))) {
                             e.preventDefault();
                             submit();
@@ -354,13 +356,13 @@ export function Composer({
                         ) : (
                             <Button
                                 size="sm"
-                                className={cn(submitLabel === 'Enviar' && 'max-md:size-11 max-md:rounded-full')}
+                                className={cn(!onCancel && 'max-md:size-11 max-md:rounded-full')}
                                 aria-label={submitLabel}
                                 onClick={submit}
                                 disabled={(!text.trim() && !files.length) || uploading}
                             >
-                                {submitLabel === 'Enviar' && <SendHorizontal />}
-                                <span className={cn(submitLabel === 'Enviar' && 'max-md:sr-only')}>{submitLabel}</span>
+                                {!onCancel && <SendHorizontal />}
+                                <span className={cn(!onCancel && 'max-md:sr-only')}>{submitLabel}</span>
                             </Button>
                         )}
                     </div>

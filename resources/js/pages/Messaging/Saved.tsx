@@ -7,7 +7,7 @@ import { t } from '@/lang';
 export default function Saved({ items }: { items: Message[] }) {
     return (
         <>
-            <PageHeader title={t.common.savedItems} sub={`${items.length} ${items.length === 1 ? 'item' : 'itens'}`} />
+            <PageHeader title={t.common.savedItems} sub={t.chat.items(items.length)} />
             {items.length ? (
                 <ul className="flex-1 overflow-y-auto">
                     {items.map((m) => (

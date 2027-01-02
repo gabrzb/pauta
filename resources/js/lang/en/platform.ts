@@ -42,6 +42,8 @@ export default {
     createDesc: (days: string): string =>
         `The administrator gets an invite by e-mail, valid for ${days}, and sets up the channels and the team.`,
     inviteAdmin: 'Invite administrator',
+    createAndInvite: 'Create and send invite',
+    sendInvite: 'Send invite',
     inviteAdminDesc: (days: string, name: string): string =>
         `The person gets an invite by e-mail, valid for ${days}, to administer ${name}.`,
     situations: {

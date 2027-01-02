@@ -6,6 +6,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- Each thread keeps its own text: switching threads carried the text over to the other one.
+- "Também enviar para" in a thread no longer deletes the channel's draft.
+- A message or an edit the server refuses says why and keeps its text. A message that can't go out can be discarded.
+- Messages sent in a row arrive in the order they were written.
+- The mark of new messages no longer shows in the wrong conversation, and the bar of pinned messages counts the old ones too.
+- Escape closes one thing at a time, and Ctrl+S and Ctrl+R on a message no longer save it or open its thread.
+- Some buttons and labels were always in Portuguese.
+
 ## [0.4.1] - 2026-12-28
 
 ### Changed

@@ -354,6 +354,8 @@ func TestDraftsLiveOnTheServer(t *testing.T) {
 	r.client.ActingAs(&r.carla).From(r.convPath()).PostJSON("/w/atlas/drafts", map[string]any{"conversation_id": r.conv.ID, "parent_id": root.ID, "body": "Na thread"}).
 		AssertOK().AssertProp("drafts", map[string]any{key: "Rascunho 2", thread: "Na thread"})
 
+	r.send(&r.carla, map[string]any{"body": "Também no canal", "keep_draft": true})
+	r.client.ActingAs(&r.carla).Get(r.convPath()).AssertProp("drafts", map[string]any{key: "Rascunho 2", thread: "Na thread"})
 	r.send(&r.carla, map[string]any{"body": "Rascunho 2"})
 	r.client.ActingAs(&r.carla).From(r.convPath()).PostJSON("/w/atlas/drafts", map[string]any{"conversation_id": r.conv.ID, "parent_id": root.ID, "body": ""}).
 		AssertOK().AssertProp("drafts", map[string]any{})

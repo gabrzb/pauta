@@ -128,9 +128,7 @@ export default function GroupDetail({ group: g, groups, people }: Props) {
                             role="toolbar"
                             aria-label={t.groups.bulk}
                         >
-                            <strong className="flex-1">
-                                {picked.length} {picked.length === 1 ? 'selecionado' : 'selecionados'}
-                            </strong>
+                            <strong className="flex-1">{t.groups.picked(picked.length)}</strong>
                             {groups.length > 1 && (
                                 <DropdownMenu>
                                     <DropdownMenuTrigger render={<button className={toolbarButton} />}>
