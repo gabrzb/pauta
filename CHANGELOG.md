@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.5.0] - 2027-01-02
+
 ### Added
 
 - The history tells who became an administrator through a group, who stopped being one, and which password links were sent.
@@ -109,6 +111,7 @@ The first version to install on your own server.
 - Login with e-mail, Google or an access code, and a second step by e-mail, authenticator app or generated key.
 - `./pauta` installs, updates, backs up and restores a server.
 
+[0.5.0]: https://github.com/gabrzb/pauta/releases/tag/v0.5.0
 [0.4.1]: https://github.com/gabrzb/pauta/releases/tag/v0.4.1
 [0.4.0]: https://github.com/gabrzb/pauta/releases/tag/v0.4.0
 [0.3.0]: https://github.com/gabrzb/pauta/releases/tag/v0.3.0
