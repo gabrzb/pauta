@@ -48,6 +48,8 @@ The `e2e` tag adds MyGo's automation, which lets another program control the app
 
 GitHub Actions runs this on every pull request to `develop` or `main` (`.github/workflows/apps.yml`). It also installs the final package and checks that it opens, except on iOS. The packages stay on the run's page for 14 days.
 
+The phones take the longest, so a pull request runs them only when it changes the app; `main` and the releases always do. To run them on any other branch, start the workflow by hand.
+
 ## How it works
 
 | File | What it does |
