@@ -10,6 +10,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - The history tells who became an administrator through a group, who stopped being one, and which password links were sent.
 
+### Changed
+
+- New messages reach everyone's screen without waiting behind the e-mails. Whoever runs the processes without the `compose.yml` sets `BROADCAST_QUEUE` and the new options of `queue:work`: see [Processes](docs/configuration.md#processes).
+- Workspaces with many messages open faster, and so do the pages of groups. Updating the server creates two indexes on the messages.
+
 ### Fixed
 
 - Each thread keeps its own text: switching threads carried the text over to the other one.
@@ -26,6 +31,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Membros** always shows an invite link that works. It kept showing the old one after it expired.
 - An employee who is blocked, or who hasn't used the access code yet, no longer gets stuck when their profile changes: the change is refused until they can enter.
 - A permission that came with an update is saved in the workspaces that already existed.
+- **Threads** starts with the ones that got the latest replies, so an old thread with a new reply no longer falls off the list.
 - Inviting several people sends every invite or none.
 
 ## [0.4.1] - 2026-12-28

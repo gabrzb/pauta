@@ -29,7 +29,11 @@ type Member struct {
 	Role       models.Role `json:"role"`
 	Title      string      `json:"title"`
 	LastSeenAt *time.Time  `json:"last_seen_at"`
-	Messages   int         `json:"messages"`
+}
+
+type ActiveMember struct {
+	Member
+	Messages int `json:"messages"`
 }
 
 type Profile struct {
@@ -46,17 +50,29 @@ func List(ctx context.Context, actor *models.Actor) ([]Member, error) {
 		return nil, err
 	}
 
+	return members(actor).Get[Member](ctx)
+}
+
+func ListWithMessages(ctx context.Context, actor *models.Actor) ([]ActiveMember, error) {
+	if err := auth.AuthorizeFor(ctx, actor, policies.Administer()); err != nil {
+		return nil, err
+	}
+
+	return members(actor).
+		SelectRaw(`(select count(*) from messages join conversations on conversations.id = messages.conversation_id
+			where messages.user_id = workspace_members.user_id and messages.deleted_at is null
+			and conversations.workspace_id = workspace_members.workspace_id) as messages`).
+		Get[ActiveMember](ctx)
+}
+
+func members(actor *models.Actor) *db.Query {
 	return db.Table("workspace_members").
 		Join("users", "users.id", "=", "workspace_members.user_id").
 		WhereEq("workspace_members.workspace_id", actor.WorkspaceID).
 		WhereNull("workspace_members.removed_at").
 		Select("workspace_members.id", "workspace_members.user_id", "users.name", "users.email",
 			"workspace_members.role", "workspace_members.title", "workspace_members.last_seen_at").
-		SelectRaw(`(select count(*) from messages join conversations on conversations.id = messages.conversation_id
-			where messages.user_id = workspace_members.user_id and messages.deleted_at is null
-			and conversations.workspace_id = workspace_members.workspace_id) as messages`).
-		OrderBy("users.name").
-		Get[Member](ctx)
+		OrderBy("users.name")
 }
 
 func RoleCounts(ctx context.Context, actor *models.Actor) (map[models.Role]int, error) {

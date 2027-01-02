@@ -18,18 +18,15 @@ type WorkspaceUnread struct {
 }
 
 func UnreadByWorkspace(ctx context.Context, userID int64) (map[int64]WorkspaceUnread, error) {
-	rows, err := db.Table("conversation_members as cm").
-		Join("conversations as c", "c.id", "=", "cm.conversation_id").
-		JoinOn("messages as m", unreadBy).
-		WhereEq("cm.user_id", userID).WhereEq("cm.muted", false).WhereNull("c.archived_at").
-		Select("c.workspace_id").SelectRaw("count(*) as unread").
-		SelectRaw("count(*) filter (where c.kind <> ?) as unread_dms", models.KindChannel).
-		GroupBy("c.workspace_id").
-		Get[struct {
+	rows, err := db.Select[struct {
 		WorkspaceID int64
 		Unread      int
 		UnreadDMs   int `db:"unread_dms"`
-	}](ctx)
+	}](ctx, `select c.workspace_id, sum(u.count) as unread, coalesce(sum(u.count) filter (where c.kind <> ?), 0) as unread_dms
+		from conversation_members cm join conversations c on c.id = cm.conversation_id
+		cross join lateral (select count(*) as count `+unread+`) u
+		where cm.user_id = ? and not cm.muted and c.archived_at is null
+		group by c.workspace_id`, models.KindChannel, userID)
 	counts := make(map[int64]WorkspaceUnread, len(rows))
 	for _, r := range rows {
 		counts[r.WorkspaceID] = WorkspaceUnread{Unread: r.Unread, UnreadDMs: r.UnreadDMs}
