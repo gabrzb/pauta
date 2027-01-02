@@ -100,6 +100,27 @@ addEventListener('online', deliver);
 
 export const useOutbox = () => useSyncExternalStore(outbox.subscribe, outbox.get);
 
+const stale = new Set<string>();
+let refreshing = false;
+
+/** One reload at a time, and none while the tab is hidden: a reload reads the open conversation. */
+export function refresh(...props: string[]) {
+    props.forEach((prop) => stale.add(prop));
+    if (refreshing || document.hidden || !stale.size) return;
+    const only = [...stale];
+    stale.clear();
+    refreshing = true;
+    router.reload({
+        only,
+        onFinish: () => {
+            refreshing = false;
+            refresh();
+        },
+    });
+}
+
+document.addEventListener('visibilitychange', () => refresh());
+
 export const online = store<Set<string> | null>(null);
 export const useOnlineIds = () => useSyncExternalStore(online.subscribe, online.get);
 

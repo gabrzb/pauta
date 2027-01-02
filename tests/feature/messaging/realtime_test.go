@@ -3,11 +3,14 @@ package messaging_test
 import (
 	"fmt"
 	"net/url"
+	"slices"
 	"testing"
+	"time"
 
 	"go.laravel.com/broadcast"
 	"go.laravel.com/broadcasttest"
 	"go.laravel.com/mailtest"
+	"go.laravel.com/model"
 
 	"app/database/factories"
 	"app/events"
@@ -33,6 +36,36 @@ func TestSendingAMessageReachesTheConversationAndTheOtherMembers(t *testing.T) {
 		return len(b.Channels) == 1 && b.Channels[0] == broadcast.Private(fmt.Sprintf("users.%d", r.owner.ID)) &&
 			len(e.Mentioned) == 1 && e.Mentioned[0] == fmt.Sprint(r.owner.ID)
 	})
+}
+
+func TestTheInboxTellsDirectMessagesAndMutedConversationsApart(t *testing.T) {
+	r := newRoom(t)
+	r.client.ActingAs(&r.owner).From(r.convPath()).Post(r.convPath()+"/mute", nil).AssertOK()
+	rafael, _ := tests.Member(t, r.client, r.ws, models.RoleMember)
+	if err := model.Create(r.client.Context(), &models.ConversationMember{ConversationID: r.conv.ID, UserID: rafael.ID, JoinedAt: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	broadcasts := broadcasttest.New(r.client)
+
+	r.send(&r.carla, map[string]any{"body": "Bom dia"})
+	for userID, muted := range map[int64]bool{r.owner.ID: true, rafael.ID: false} {
+		broadcasts.AssertBroadcasted(func(e events.InboxChanged, _ broadcasttest.Broadcast) bool {
+			return slices.Equal(e.UserIDs, []int64{userID}) && e.Muted == muted && !e.Direct && !e.Opened
+		})
+	}
+
+	r.client.ActingAs(&r.carla).WithoutRedirects().PostJSON("/w/atlas/dms", map[string]any{"user_ids": []int64{r.owner.ID}})
+	dm, err := model.Query[models.Conversation]().Latest("id").First(r.client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := fmt.Sprintf("/w/atlas/c/%d", dm.ID)
+	r.client.ActingAs(&r.carla).From(path).PostJSON(path+"/messages", map[string]any{"body": "Oi"}).AssertOK()
+	for _, opened := range []bool{true, false} {
+		broadcasts.AssertBroadcasted(func(e events.InboxChanged, _ broadcasttest.Broadcast) bool {
+			return e.ConversationID == dm.ID && e.Opened == opened && e.Direct == !opened
+		})
+	}
 }
 
 func TestARetriedSendBroadcastsOnce(t *testing.T) {

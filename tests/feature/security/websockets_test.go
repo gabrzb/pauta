@@ -58,7 +58,7 @@ func TestWorkspacePresenceAdmitsOnlyActiveMembers(t *testing.T) {
 	tests.Workspace(t, client, &ana, "Atlas")
 	stranger := client.Create(factories.User)
 
-	subscribe(client, &ana, "presence-workspaces.atlas").AssertOK()
+	subscribe(client, &ana, "presence-workspaces.atlas").AssertOK().AssertDontSee(ana.Name)
 	subscribe(client, &stranger, "presence-workspaces.atlas").AssertForbidden()
 }
 

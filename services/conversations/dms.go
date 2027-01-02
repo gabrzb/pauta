@@ -65,7 +65,7 @@ func OpenDM(ctx context.Context, actor *models.Actor, userIDs []int64) (int64, e
 			return 0, err
 		}
 
-		return conv.ID, event.Dispatch(ctx, events.InboxChanged{UserIDs: others, ConversationID: conv.ID, Mentioned: []string{}})
+		return conv.ID, event.Dispatch(ctx, events.InboxChanged{UserIDs: others, ConversationID: conv.ID, Mentioned: []string{}, Opened: true})
 	})
 }
 

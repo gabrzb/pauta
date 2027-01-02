@@ -2,44 +2,38 @@ import { router } from '@inertiajs/react';
 import { useEcho, useEchoPresence } from '@laravel/echo-react';
 import { useEffect } from 'react';
 import { toast } from 'sonner';
-import { online, typing } from '@/lib/realtime';
+import { online, refresh, typing } from '@/lib/realtime';
 import { useWorkspace } from '@/lib/workspace';
 import { t } from '@/lang';
 
 interface Inbox {
     conversationId: string;
     mentioned: string[];
+    direct?: boolean;
+    muted?: boolean;
     joined?: boolean;
+    opened?: boolean;
     workspace?: string;
 }
 
-interface Member {
-    id: string;
-    name: string;
+const refreshConversation = () =>
+    refresh('messages', 'older', 'newer', 'olderReplies', 'newerReplies', 'pinned', 'dms', 'files', 'newMentions');
+
+const refreshSidebar = () =>
+    refresh('conversations', 'otherChannels', 'members', 'workspaces', 'dms', 'newMentions', 'items');
+
+function onReconnect(run: () => void) {
+    let first = true;
+    return () => (first ? void (first = false) : run());
 }
 
 function OpenConversation({ id, me }: { id: string; me: string }) {
-    const reload = () =>
-        router.reload({
-            only: [
-                'messages',
-                'older',
-                'newer',
-                'olderReplies',
-                'newerReplies',
-                'pinned',
-                'dms',
-                'files',
-                'newMentions',
-            ],
-        });
-    const { channel } = useEcho(`conversations.${id}`, 'ConversationChanged', reload);
+    const { channel } = useEcho(`conversations.${id}`, 'ConversationChanged', refreshConversation);
 
     useEffect(() => {
-        let first = true;
         channel()
-            ?.subscribed(() => (first ? (first = false) : reload()))
-            .listenForWhisper('typing', (e: Member) => e.id !== me && typing(id, e.id, e.name));
+            ?.subscribed(onReconnect(refreshConversation))
+            .listenForWhisper('typing', (e: { id: string; name: string }) => e.id !== me && typing(id, e.id, e.name));
     }, [channel, id, me]);
 
     return null;
@@ -69,10 +63,8 @@ export function Realtime() {
         `users.${s.me.id}`,
         'InboxChanged',
         (e) => {
-            if (e.conversationId !== openId)
-                router.reload({
-                    only: ['conversations', 'otherChannels', 'members', 'workspaces', 'dms', 'newMentions', 'items'],
-                });
+            if (e.conversationId !== openId) refreshSidebar();
+            if (e.opened) return;
             if (e.joined) return void toast(t.chat.addedYou);
             const c = s.conv(e.conversationId);
             const where = c
@@ -85,8 +77,8 @@ export function Realtime() {
 
             const p = s.prefs;
             const clock = new Date().toTimeString().slice(0, 5);
-            const wanted = p.notify === 'all' || (p.notify === 'mentions' && (mentioned || c?.kind !== 'channel'));
-            if (!wanted || c?.muted || quiet(clock, p.quietFrom, p.quietTo)) return;
+            const wanted = p.notify === 'all' || (p.notify === 'mentions' && (mentioned || e.direct));
+            if (!wanted || e.muted || quiet(clock, p.quietFrom, p.quietTo)) return;
             if (mentioned && p.sound) beep();
             if (!document.hidden || !('Notification' in window) || Notification.permission !== 'granted') return;
             const n = new Notification(mentioned ? t.chat.newMention(where) : t.chat.newMessage(where), {
@@ -99,21 +91,17 @@ export function Realtime() {
         },
         [s.me.id, s.ws, openId, s.conv, s.prefs, s.workspaces],
     );
-    useEcho(`users.${s.me.id}`, 'AccessRevoked', () => location.reload(), [s.me.id]);
+    const { channel } = useEcho(`users.${s.me.id}`, 'AccessRevoked', () => location.reload(), [s.me.id]);
+    useEffect(() => void channel()?.subscribed(onReconnect(refreshSidebar)), [channel]);
 
-    const presence = useEchoPresence(
-        `workspaces.${s.ws}`,
-        'MemberChanged',
-        () => router.reload({ only: ['members'] }),
-        [s.ws],
-    );
+    const presence = useEchoPresence(`workspaces.${s.ws}`, 'MemberChanged', () => refresh('members'), [s.ws]);
     useEffect(() => {
         const ids = () => online.get() ?? new Set<string>();
         presence
             .channel()
-            ?.here((all: Member[]) => online.set(new Set(all.map((m) => m.id))))
-            .joining((m: Member) => online.set(new Set(ids()).add(m.id)))
-            .leaving((m: Member) => {
+            ?.here((all: { id: string }[]) => online.set(new Set(all.map((m) => m.id))))
+            .joining((m: { id: string }) => online.set(new Set(ids()).add(m.id)))
+            .leaving((m: { id: string }) => {
                 const next = new Set(ids());
                 next.delete(m.id);
                 online.set(next);

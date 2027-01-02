@@ -15,6 +15,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The mark of new messages no longer shows in the wrong conversation, and the bar of pinned messages counts the old ones too.
 - Escape closes one thing at a time, and Ctrl+S and Ctrl+R on a message no longer save it or open its thread.
 - Some buttons and labels were always in Portuguese.
+- A tab in the background no longer marks messages as read, so their mentions keep the badge and go in the digest.
+- Desktop notifications follow the preferences in every workspace, respect the muted conversations and no longer announce a direct conversation that was only opened.
+- The sidebar catches up by itself when the connection comes back.
+- The names of everyone in the workspace no longer reach the browser of people whose profile doesn't allow the directory.
 
 ## [0.4.1] - 2026-12-28
 

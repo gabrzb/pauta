@@ -33,7 +33,10 @@ type InboxChanged struct {
 	UserIDs        []int64  `json:"-"`
 	ConversationID int64    `json:"conversationId,string"`
 	Mentioned      []string `json:"mentioned"`
+	Direct         bool     `json:"direct,omitempty"`
+	Muted          bool     `json:"muted,omitempty"`
 	Joined         bool     `json:"joined,omitempty"`
+	Opened         bool     `json:"opened,omitempty"`
 	Workspace      string   `json:"workspace,omitempty"`
 }
 
