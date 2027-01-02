@@ -19,6 +19,7 @@ type NewMessage struct {
 	ReplyToID     *int64  `json:"reply_to_id"`
 	ClientID      *string `json:"client_id"`
 	AttachmentIDs []int64 `json:"attachment_ids"`
+	KeepDraft     bool    `json:"keep_draft"`
 }
 
 func (f *NewMessage) Rules() validation.Rules {
@@ -47,7 +48,8 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	_, err = messaging.Send(r, security.CurrentActor(r), id, messaging.Post{
-		Body: strings.TrimSpace(form.Body), ParentID: form.ParentID, ReplyToID: form.ReplyToID, ClientID: form.ClientID, AttachmentIDs: form.AttachmentIDs,
+		Body: strings.TrimSpace(form.Body), ParentID: form.ParentID, ReplyToID: form.ReplyToID, ClientID: form.ClientID,
+		AttachmentIDs: form.AttachmentIDs, KeepDraft: form.KeepDraft,
 	})
 	switch {
 	case errors.Is(err, files.ErrForbidden), errors.Is(err, files.ErrRejected):

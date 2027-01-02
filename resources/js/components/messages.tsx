@@ -197,7 +197,10 @@ export function MessageRow({
     arriving?: boolean;
 }) {
     const s = useWorkspace();
-    const act = useWorkspaceActions();
+    const actions = useWorkspaceActions();
+    // Nothing but the send itself works until the server knows the message.
+    const local = m.id.startsWith('local:');
+    const act = local ? null : actions;
     const author = s.user(m.userId);
     const [, setPanel] = usePanel();
     const [editing, setEditing] = useState(false);
@@ -237,7 +240,7 @@ export function MessageRow({
             id={`m-${m.id}`}
             aria-label={`${author.name}, ${hhmm(m.ts)}`}
             className={cn(
-                !editing && 'max-md:select-none max-md:[-webkit-touch-callout:none]',
+                !editing && !local && 'max-md:select-none max-md:[-webkit-touch-callout:none]',
                 'group relative flex shrink-0 gap-2.5 px-4 outline-none hover:bg-accent/60 focus-visible:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset',
                 compact ? 'py-0.5 comfortable:py-1.5' : 'pt-2 pb-1 comfortable:pt-3.5 comfortable:pb-2',
                 mentionsMe && 'bg-mention/70 shadow-[inset_3px_0_0_var(--primary)] hover:bg-mention',
@@ -268,7 +271,7 @@ export function MessageRow({
                 setSheet(true);
             }}
             onKeyDown={(e) => {
-                if (e.target !== e.currentTarget) return;
+                if (e.target !== e.currentTarget || local || e.ctrlKey || e.metaKey || e.altKey) return;
                 if (e.key === 'e' && act && mine && s.can('edit_own')) {
                     e.preventDefault();
                     setEditing(true);
@@ -321,7 +324,7 @@ export function MessageRow({
                         autoFocus
                         submitLabel={t.common.save}
                         onCancel={() => setEditing(false)}
-                        onSubmit={(t) => (act?.edit(m.id, t), setEditing(false))}
+                        onSubmit={(t) => act?.edit(m.id, t, () => setEditing(false))}
                         placeholder={t.chat.editMessage}
                     />
                 ) : (
@@ -347,13 +350,22 @@ export function MessageRow({
                     </>
                 )}
                 {m.attachments?.map((a) => (
-                    <AttachmentCard key={a.id} a={a} by={m} m={m} sending={m.id.startsWith('local:')} />
+                    <AttachmentCard key={a.id} a={a} by={m} m={m} sending={local} />
                 ))}
-                {m.status === 'failed' && act && (
+                {m.status === 'failed' && actions && (
                     <p className="mt-1 flex items-center gap-1.5 text-xs text-destructive" role="alert">
                         <CircleAlert className="size-3.5" /> {t.chat.notSent}
-                        <button className="font-semibold text-primary hover:underline" onClick={() => act?.retry(m.id)}>
+                        <button
+                            className="font-semibold text-primary hover:underline"
+                            onClick={() => actions.retry(m.id)}
+                        >
                             {t.chat.retry}
+                        </button>
+                        <button
+                            className="font-semibold text-muted-foreground hover:underline"
+                            onClick={() => actions.discard(m.id)}
+                        >
+                            {t.chat.discard}
                         </button>
                     </p>
                 )}

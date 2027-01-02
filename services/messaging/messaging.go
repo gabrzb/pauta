@@ -21,6 +21,7 @@ type Post struct {
 	ReplyToID     *int64
 	ClientID      *string
 	AttachmentIDs []int64
+	KeepDraft     bool
 }
 
 // Send may be repeated with the same ClientID: the message goes out once, and
@@ -79,8 +80,10 @@ func send(ctx context.Context, actor *models.Actor, convID int64, p Post) (*mode
 		if err != nil {
 			return err
 		}
-		if err := SaveDraft(ctx, actor, conv.ID, p.ParentID, ""); err != nil {
-			return err
+		if !p.KeepDraft {
+			if err := SaveDraft(ctx, actor, conv.ID, p.ParentID, ""); err != nil {
+				return err
+			}
 		}
 
 		return posted(ctx, actor, conv, &msg, mentions)

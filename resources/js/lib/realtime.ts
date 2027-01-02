@@ -1,7 +1,10 @@
+import type { VisitOptions } from '@inertiajs/core';
 import { router } from '@inertiajs/react';
 import { echo, echoIsConfigured } from '@laravel/echo-react';
 import { useSyncExternalStore } from 'react';
+import { toast } from 'sonner';
 import type { Message } from '@/types';
+import { t } from '@/lang';
 
 function store<T>(initial: T) {
     let value = initial;
@@ -30,44 +33,70 @@ interface Outgoing {
 const outbox = store<Outgoing[]>([]);
 const setStatus = (id: string, status: Message['status']) =>
     outbox.set(outbox.get().map((o) => (o.msg.id === id ? { ...o, msg: { ...o.msg, status } } : o)));
-const drop = (id: string) => outbox.set(outbox.get().filter((o) => o.msg.id !== id));
+export const discard = (id: string) => outbox.set(outbox.get().filter((o) => o.msg.id !== id));
 
-function deliver(o: Outgoing) {
-    if (!navigator.onLine) return setStatus(o.msg.id, 'queued');
-    setStatus(o.msg.id, undefined);
+/** Says why the server refused, and keeps the page with what was typed. */
+export const refused: Pick<VisitOptions, 'onError' | 'onHttpException'> = {
+    onError: (errors) => void toast.error(Object.values(errors)[0]),
+    onHttpException: ({ status, data }) => {
+        const page = data as { props?: { error?: { message: string } } };
+        toast.error((status === 403 && page.props?.error?.message) || t.chat.notSent);
+        return false;
+    },
+};
+
+let sending = false;
+
+/** One at a time, so the server keeps them in the order they were written. */
+function deliver() {
+    const o = outbox.get().find((x) => x.msg.status !== 'failed');
+    if (sending || !o) return;
+    if (!navigator.onLine) {
+        const waiting = (x: Outgoing) => (x.msg.status ? x : { ...x, msg: { ...x.msg, status: 'queued' as const } });
+        return outbox.set(outbox.get().map(waiting));
+    }
+    const { id } = o.msg;
+    const { pathname } = location;
+    sending = true;
+    setStatus(id, undefined);
     router.post(o.url, o.body as never, {
         preserveScroll: true,
         preserveState: true,
         async: true,
         // A full answer comes without these and would empty the picker or the inbox if one is open.
         except: ['findable', 'mentions'],
-        onSuccess: () => drop(o.msg.id),
-        onError: () => setStatus(o.msg.id, 'failed'),
-        onHttpException: () => setStatus(o.msg.id, 'failed'),
+        // After a page change, Inertia calls a refusal a success: it stays in the outbox and goes again.
+        onSuccess: () => location.pathname === pathname && discard(id),
+        onError: (errors) => {
+            setStatus(id, 'failed');
+            refused.onError?.(errors);
+        },
+        onHttpException: (response) => {
+            setStatus(id, 'failed');
+            return refused.onHttpException?.(response);
+        },
         onNetworkError: () => {
-            setStatus(o.msg.id, navigator.onLine ? 'failed' : 'queued');
+            setStatus(id, navigator.onLine ? 'failed' : 'queued');
             return false;
+        },
+        onFinish: () => {
+            sending = false;
+            deliver();
         },
     });
 }
 
 export function enqueue(ws: string, msg: Message, url: string, body: Record<string, unknown>) {
-    const o = { ws, msg, url, body };
-    outbox.set([...outbox.get(), o]);
-    deliver(o);
+    outbox.set([...outbox.get(), { ws, msg, url, body }]);
+    deliver();
 }
 
 export function resend(id: string) {
-    const o = outbox.get().find((x) => x.msg.id === id);
-    if (o) deliver(o);
+    setStatus(id, undefined);
+    deliver();
 }
 
-addEventListener('online', () =>
-    outbox
-        .get()
-        .filter((o) => o.msg.status === 'queued')
-        .forEach(deliver),
-);
+addEventListener('online', deliver);
 
 export const useOutbox = () => useSyncExternalStore(outbox.subscribe, outbox.get);
 

@@ -95,6 +95,10 @@ test('going back in time keeps the place, still gets new messages, and the searc
     await composer.pressSequentially('Rota 1 saiu');
     await composer.press('Enter');
     await expect(log.getByText('Rota 1 saiu', { exact: true })).toBeVisible();
+    await expect(page.locator('[id^="m-local:"]')).toHaveCount(0);
+    await log.getByRole('article').hover();
+    await log.getByRole('button', { name: 'Mais ações' }).click();
+    await page.getByRole('menuitem', { name: 'Fixar no canal' }).click();
     await page.waitForTimeout(1200);
     await page.reload();
     await expect(composer).toHaveValue('');
@@ -104,6 +108,7 @@ test('going back in time keeps the place, still gets new messages, and the searc
 
     await openLive(page, general);
     await expect(log.getByRole('article')).toHaveCount(50);
+    await expect(page.getByRole('button', { name: /1 fixada/ })).toContainText('Rota 1 saiu');
     await log.evaluate((el) => el.scrollTo(0, 0));
     await page.getByRole('button', { name: 'Mensagens anteriores' }).click();
     await expect(log.getByText('Rota 1 saiu', { exact: true })).toBeAttached();

@@ -1,6 +1,6 @@
 import { router, usePage } from '@inertiajs/react';
 import { createContext, useContext } from 'react';
-import { enqueue, resend, useOnlineIds, useOutbox } from '@/lib/realtime';
+import { discard, enqueue, refused, resend, useOnlineIds, useOutbox } from '@/lib/realtime';
 import type {
     Attachment,
     AuthUser,
@@ -197,9 +197,11 @@ export interface WorkspaceActions {
         parentId?: string,
         attachments?: Attachment[],
         replyTo?: Message['replyTo'],
+        keepDraft?: boolean,
     ) => void;
     retry: (id: string) => void;
-    edit: (id: string, text: string) => void;
+    discard: (id: string) => void;
+    edit: (id: string, text: string, onSuccess: () => void) => void;
     remove: (id: string) => void;
     togglePin: (id: string) => void;
     toggleSave: (id: string) => void;
@@ -216,9 +218,9 @@ const draftTimers = new Map<string, ReturnType<typeof setTimeout>>();
 export function serverActions(ws: string, me: string, messages: Message[], saved: string[]): WorkspaceActions {
     const message = (id: string) => `/w/${ws}/messages/${id}`;
     return {
-        send: (convId, text, parentId, files, replyTo) => {
+        send: (convId, text, parentId, files, replyTo, keepDraft = false) => {
             // Sending drops the draft on the server: a save still waiting would bring it back.
-            clearTimeout(draftTimers.get(parentId ? `thread:${parentId}` : convId));
+            if (!keepDraft) clearTimeout(draftTimers.get(parentId ? `thread:${parentId}` : convId));
             const clientId = crypto.randomUUID();
             enqueue(
                 ws,
@@ -239,12 +241,14 @@ export function serverActions(ws: string, me: string, messages: Message[], saved
                     parent_id: parentId ? Number(parentId) : null,
                     reply_to_id: replyTo ? Number(replyTo.id) : null,
                     client_id: clientId,
+                    keep_draft: keepDraft,
                     attachment_ids: (files ?? []).map((f) => Number(f.id)),
                 },
             );
         },
         retry: resend,
-        edit: (id, text) => router.patch(message(id), { body: text }, quiet),
+        discard,
+        edit: (id, text, onSuccess) => router.patch(message(id), { body: text }, { ...quiet, ...refused, onSuccess }),
         remove: (id) => router.delete(message(id), quiet),
         togglePin: (id) =>
             messages.find((m) => m.id === id)?.pinned
