@@ -367,17 +367,13 @@ func PendingInvites(ctx context.Context, workspaceID int64) (int, error) {
 }
 
 // LinkCode is the open link's code, and makes a new link when the last one has expired.
-func LinkCode(ctx context.Context, actor *models.Actor) (string, error) {
-	invite, err := model.Query[models.Invite]().WhereEq("workspace_id", actor.WorkspaceID).WhereNull("email").
+func LinkCode(ctx context.Context, ws *models.Workspace, inviterID int64) (string, error) {
+	invite, err := model.Query[models.Invite]().WhereEq("workspace_id", ws.ID).WhereNull("email").
 		WhereGt("expires_at", date.Now(ctx)).Latest("id").First(ctx)
 	if !db.IsNotFound(err) {
 		return invite.Code, err
 	}
-	ws, err := model.Find[models.Workspace](ctx, actor.WorkspaceID)
-	if err != nil {
-		return "", err
-	}
-	fresh, err := createInvite(ctx, &ws, actor.UserID, nil, nil)
+	fresh, err := createInvite(ctx, ws, inviterID, nil, nil)
 	if err != nil {
 		return "", err
 	}

@@ -6,6 +6,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/rules"
 	"app/security"
 	"app/services/messaging"
 )
@@ -19,7 +20,7 @@ type Draft struct {
 func (f *Draft) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.ConversationID, rule.Required),
-		rule.Field(&f.Body, rule.Max(4000)),
+		rules.MessageBody(&f.Body),
 	)
 }
 

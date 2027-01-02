@@ -270,7 +270,7 @@ func channels(ctx context.Context, actor *models.Actor, term string) ([]Channel,
 	}
 	q := db.Table("conversations").WhereEq("conversations.workspace_id", actor.WorkspaceID).
 		WhereEq("conversations.kind", models.KindChannel)
-	mine := db.Table("conversation_members").Select("conversation_id").WhereEq("user_id", actor.UserID)
+	mine := conversations.ReadableBy(actor)
 	if conversations.Browses(actor) {
 		q = q.WhereGroup(func(q *db.Query) *db.Query {
 			return q.WhereEq("conversations.private", false).OrWhereGroup(func(q *db.Query) *db.Query {

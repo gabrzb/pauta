@@ -5,7 +5,6 @@ import (
 	"go.laravel.com/web"
 
 	"app/lang"
-	"app/models"
 	"app/security"
 	"app/services/conversations"
 	"app/services/workspaces"
@@ -22,7 +21,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	inertia.Flash(r, "toast", lang.T(r, "#%s archived", *conv.Name))
-	path, err := workspaces.GeneralPath(r, &models.Workspace{ID: actor.WorkspaceID, Slug: r.PathValue("ws")})
+	path, err := workspaces.GeneralPath(r, security.CurrentWorkspace(r))
 	if err != nil {
 		return web.Fail(err)
 	}

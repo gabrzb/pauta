@@ -12,7 +12,7 @@ import (
 	"go.laravel.com/model"
 
 	"app/models"
-	"app/services/access"
+	"app/services/identity"
 )
 
 type Superadmin struct {
@@ -52,18 +52,7 @@ func (s *Superadmin) Run(ctx context.Context, c *console.Console) error {
 		}
 	}
 	if user.Superadmin == s.revoke {
-		action := "superadmin.granted"
-		if s.revoke {
-			action = "superadmin.revoked"
-		}
-		err := db.Transaction(ctx, func(ctx context.Context) error {
-			if err := model.Update(ctx, &user, db.Values{"superadmin": !s.revoke}); err != nil {
-				return err
-			}
-
-			return access.Audit(ctx, &models.Actor{}, action, "user", user.ID, map[string]any{"email": email})
-		})
-		if err != nil {
+		if err := identity.SetSuperadmin(ctx, &user, !s.revoke); err != nil {
 			return err
 		}
 	}

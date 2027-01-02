@@ -5,7 +5,6 @@ import (
 
 	"go.laravel.com/web"
 
-	"app/models"
 	"app/security"
 	"app/services/conversations"
 	"app/services/workspaces"
@@ -34,7 +33,7 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	path, err := workspaces.GeneralPath(r, &models.Workspace{ID: actor.WorkspaceID, Slug: r.PathValue("ws")})
+	path, err := workspaces.GeneralPath(r, security.CurrentWorkspace(r))
 	if err != nil {
 		return web.Fail(err)
 	}

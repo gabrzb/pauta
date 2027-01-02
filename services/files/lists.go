@@ -7,6 +7,7 @@ import (
 	"go.laravel.com/db"
 
 	"app/models"
+	"app/services/conversations"
 )
 
 type File struct {
@@ -67,7 +68,7 @@ func shared(ctx context.Context, actor *models.Actor, narrow func(*db.Query) *db
 		Join("messages", "messages.id", "=", "attachments.message_id").
 		WhereEq("attachments.workspace_id", actor.WorkspaceID).WhereEq("attachments.status", models.AttachmentReady).
 		WhereNull("messages.deleted_at").
-		WhereIn("attachments.conversation_id", db.Table("conversation_members").Select("conversation_id").WhereEq("user_id", actor.UserID)).
+		WhereIn("attachments.conversation_id", conversations.ReadableBy(actor)).
 		Select("attachments.id", "attachments.message_id", "attachments.name", "attachments.size", "attachments.mime",
 			"attachments.uploader_id", "attachments.conversation_id", "attachments.created_at").
 		OrderByDesc("attachments.id")).

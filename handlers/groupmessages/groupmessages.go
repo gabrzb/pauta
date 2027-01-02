@@ -10,6 +10,7 @@ import (
 
 	"app/jobs"
 	"app/lang"
+	"app/rules"
 	"app/security"
 	"app/services/groups"
 )
@@ -23,7 +24,7 @@ type Broadcast struct {
 func (f *Broadcast) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.UserIDs, rule.Required, rule.Max(500)),
-		rule.Field(&f.Body, rule.Required.Message("Write the message."), rule.Max(4000)),
+		rules.MessageBody(&f.Body, rule.Required.Message("Write the message.")),
 		rule.Field(&f.Key, rule.Required, rule.Max(40)),
 	)
 }

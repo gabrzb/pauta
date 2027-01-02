@@ -1,10 +1,7 @@
 package passwords
 
 import (
-	"context"
-
 	"go.laravel.com/auth"
-	"go.laravel.com/db"
 	"go.laravel.com/hash"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
@@ -85,15 +82,7 @@ func Update(r *web.Request) *web.Response {
 		return web.Invalid("password", "Use a password different from the last one.")
 	}
 
-	user, err := db.TransactionValue(r, func(ctx context.Context) (*models.User, error) {
-		user, err := auth.ResetPassword[models.User](r.WithContext(ctx), form.Email, form.Token, form.Password)
-		if err != nil {
-			return nil, err
-		}
-		_, err = identity.InvalidateSessions(ctx, user.ID)
-
-		return user, err
-	})
+	user, err := identity.ResetPassword(r, form.Email, form.Token, form.Password)
 	if err != nil {
 		return web.Fail(err)
 	}

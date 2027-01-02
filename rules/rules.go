@@ -6,6 +6,19 @@ import (
 	"go.laravel.com/validation/rule"
 )
 
+// TooManyTries is shown beside the field, with the seconds left.
+const TooManyTries = "Too many tries. Try again in :seconds s."
+
+func FullName(name *string) rule.FieldRules {
+	const missing = "Enter your first and last name."
+
+	return rule.Field(name, rule.Required.Message(missing), rule.Regex(`\S\s+\S`).Message(missing), rule.Max(255))
+}
+
+func MessageBody(body *string, more ...validation.Rule) rule.FieldRules {
+	return rule.Field(body, append(more, rule.Max(4000))...)
+}
+
 func Email(email *string) rule.FieldRules {
 	return emailOr(email, "Enter a valid e-mail.", "Enter a valid e-mail.")
 }

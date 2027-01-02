@@ -1,6 +1,9 @@
 package models
 
-import "time"
+import (
+	"fmt"
+	"time"
+)
 
 type MentionKind string
 
@@ -9,6 +12,12 @@ const (
 	MentionGroup   MentionKind = "group"
 	MentionChannel MentionKind = "channel"
 )
+
+// MentionsPerson is the SQL condition for a row of message_mentions, called mm, to reach a person: by name, by group or by the whole channel.
+func MentionsPerson(userID string) string {
+	return fmt.Sprintf(`(mm.user_id = %[1]s or mm.kind = '%[2]s' or mm.group_id in (select group_id from group_members where user_id = %[1]s))`,
+		userID, MentionChannel)
+}
 
 type MessageMention struct {
 	ID        int64       `json:"id"`
