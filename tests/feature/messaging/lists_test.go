@@ -39,6 +39,19 @@ func TestThreadsListsWhatIStartedOrAnswered(t *testing.T) {
 	r.client.ActingAs(&r.owner).Get("/w/atlas/threads").AssertProp("items.0.text", "da dona").AssertPropMissing("items.1")
 }
 
+func TestThreadsStartWithTheLatestReply(t *testing.T) {
+	r := newRoom(t)
+	old := tests.Message(t, r.client, r.conv, &r.carla, nil)
+	for range 51 {
+		root := tests.Message(t, r.client, r.conv, &r.carla, nil)
+		tests.Message(t, r.client, r.conv, &r.owner, &root)
+	}
+	tests.Message(t, r.client, r.conv, &r.owner, &old)
+
+	r.client.ActingAs(&r.carla).Get("/w/atlas/threads").AssertOK().
+		AssertProp("items.0.id", fmt.Sprint(old.ID)).AssertProp("items.0.replies", 1)
+}
+
 func TestSavedAndDraftsShowOnlyWhatIStillRead(t *testing.T) {
 	r := newRoom(t)
 	other := tests.Channel(t, r.client, r.ws, "vendas", false, &r.owner, &r.carla)

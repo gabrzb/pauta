@@ -44,4 +44,5 @@ var All = []db.Migration{
 	{Name: "2026_12_27_000001_search_messages_in_every_language", Run: searchMessagesInEveryLanguage},
 	{Name: "2026_12_27_000002_move_authenticators_to_laravel", Run: moveAuthenticatorsToLaravel},
 	{Name: "2026_12_28_000000_store_message_search_words", Run: storeMessageSearchWords},
+	{Name: "2027_01_01_000000_index_unread_messages_and_replies", Run: indexUnreadMessagesAndReplies},
 }

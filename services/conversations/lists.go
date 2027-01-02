@@ -225,23 +225,18 @@ type unreadCount struct {
 	Mentions       int
 }
 
-func unreadBy(q *db.Query) *db.Query {
-	return q.WhereColumn("m.conversation_id", "=", "cm.conversation_id").
-		WhereNull("m.parent_id").WhereNull("m.deleted_at").
-		WhereColumn("m.user_id", "<>", "cm.user_id").
-		WhereRaw("m.id > coalesce(cm.last_read_message_id, 0)")
-}
+// unread is counted for each conversation apart: joined, Postgres reads every message instead of the index.
+const unread = `from messages m where m.conversation_id = cm.conversation_id and m.parent_id is null and m.deleted_at is null
+	and m.user_id <> cm.user_id and m.id > coalesce(cm.last_read_message_id, 0)`
 
 func unreadCounts(ctx context.Context, userID int64, ids []int64) (map[int64]unreadCount, error) {
-	rows, err := db.Table("conversation_members as cm").
-		JoinOn("messages as m", unreadBy).
-		WhereEq("cm.user_id", userID).WhereIn("cm.conversation_id", ids).
-		Select("cm.conversation_id").SelectRaw("count(*) as count").
-		SelectRaw(`count(*) filter (where exists (select 1 from message_mentions mm where mm.message_id = m.id
-			and (mm.user_id = cm.user_id or mm.kind = ?
-				or mm.group_id in (select group_id from group_members where user_id = cm.user_id)))) as mentions`, models.MentionChannel).
-		GroupBy("cm.conversation_id").
-		Get[unreadCount](ctx)
+	rows, err := db.Select[unreadCount](ctx, `select cm.conversation_id, u.count, u.mentions from conversation_members cm
+		cross join lateral (select count(*) as count,
+			count(*) filter (where exists (select 1 from message_mentions mm where mm.message_id = m.id
+				and (mm.user_id = cm.user_id or mm.kind = ?
+					or mm.group_id in (select group_id from group_members where user_id = cm.user_id)))) as mentions
+			`+unread+`) u
+		where cm.user_id = ? and cm.conversation_id in (?)`, models.MentionChannel, userID, db.In(ids))
 	if err != nil {
 		return nil, err
 	}

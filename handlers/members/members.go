@@ -29,7 +29,7 @@ func (f *RoleChange) Rules() validation.Rules {
 
 func Index(r *web.Request) *web.Response {
 	actor := security.CurrentActor(r)
-	members, err := people.List(r, actor)
+	members, err := people.ListWithMessages(r, actor)
 	if err != nil {
 		return web.Fail(err)
 	}

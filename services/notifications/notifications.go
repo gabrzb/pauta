@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/mail"
 	"go.laravel.com/model"
+	"go.laravel.com/queue"
 	"go.laravel.com/urls"
 
 	"app/mails"
@@ -37,6 +38,11 @@ type pending struct {
 }
 
 type SendDigests struct{}
+
+// Two at once would send the same digest twice: the schedule only keeps it from being queued twice.
+func (SendDigests) JobOptions() queue.Options {
+	return queue.Options{UniqueFor: time.Hour}
+}
 
 func (SendDigests) Handle(ctx context.Context) error {
 	now := date.Now(ctx)

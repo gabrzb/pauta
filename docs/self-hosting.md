@@ -63,7 +63,7 @@ The backup brings its own `.env`, so the domain and passwords stay the same.
 | --- | --- |
 | `caddy` | HTTPS, and the only one with open ports |
 | `app` | The site |
-| `worker` | The queue: e-mails, avatars, file cleanup |
+| `worker` | The queue: new messages on everyone's screen, e-mails, avatars, file cleanup |
 | `scheduler` | Mention digests and the removal of abandoned uploads |
 | `reverb` | WebSockets |
 | `postgres` | Data |

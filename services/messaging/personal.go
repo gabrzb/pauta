@@ -35,7 +35,9 @@ func threadsOf(userID int64) *db.Query {
 }
 
 func Threads(ctx context.Context, actor *models.Actor) ([]ThreadItem, error) {
-	roots, err := visible(actor).WhereIn("messages.id", threadsOf(actor.UserID)).OrderByDesc("messages.id").Limit(listSize).Get(ctx)
+	roots, err := visible(actor).WhereIn("messages.id", threadsOf(actor.UserID)).
+		OrderByRaw("(select max(id) from messages as replies where replies.parent_id = messages.id and replies.deleted_at is null) desc nulls last").
+		OrderByDesc("messages.id").Limit(listSize).Get(ctx)
 	if err != nil {
 		return nil, err
 	}

@@ -5,6 +5,7 @@ import (
 	"path"
 	"reflect"
 
+	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
 	"go.laravel.com/db"
@@ -17,8 +18,13 @@ import (
 	"app/services/access"
 )
 
+var saved = laravel.Once(func(ctx context.Context) (models.Settings, error) {
+	return model.Query[models.Settings]().First(ctx)
+})
+
+// Settings are read once for each request or job.
 func Settings(ctx context.Context) (*models.Settings, error) {
-	settings, err := model.Query[models.Settings]().First(ctx)
+	settings, err := saved(ctx)
 
 	return &settings, err
 }

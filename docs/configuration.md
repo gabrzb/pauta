@@ -101,8 +101,10 @@ A deployment of your own needs four processes, all from the same binary:
 | Command | Without it |
 | --- | --- |
 | `./app` | No site |
-| `./app queue:work` | No e-mails, so nobody finishes a login that needs a code |
+| `./app queue:work --queue=broadcasts,default --concurrency=8 --sleep=1` | No e-mails, so nobody finishes a login that needs a code, and new messages only show after a reload |
 | `./app reverb:start` | New messages only show after a reload |
 | `./app schedule:work` | No mention digests, and abandoned uploads pile up |
+
+Set `BROADCAST_QUEUE=broadcasts` too: new messages then go ahead of the e-mails waiting in the queue.
 
 `schedule:run` every minute does the same as `schedule:work`. Run `./app migrate --force` before each new version starts.
