@@ -1,9 +1,13 @@
 # Builds the app for the five platforms and, on each, uses it against a real server.
+# The phones take the longest: a pull request runs them only when it changes the app.
 name: Apps
 
 on:
     pull_request:
         branches: [develop, main]
+    # The cache that main saves is the only one every pull request can read.
+    push:
+        branches: [main]
     workflow_dispatch:
     workflow_call:
 
@@ -18,6 +22,26 @@ env:
     PAUTA_SCREENSHOTS: ${{ github.workspace }}/screenshots
 
 jobs:
+    changes:
+        name: Changes
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        outputs:
+            app: ${{ steps.diff.outputs.app }}
+        steps:
+            - uses: actions/checkout@v7
+              with:
+                  # The merge commit and its parents: the first one is the branch it goes into.
+                  fetch-depth: 2
+            - id: diff
+              run: |
+                  app=true
+                  if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+                      changed="$(git diff --name-only HEAD^1 -- client resources/css 'e2e/*.sh' 'package*.json' .github/workflows/apps.yml)"
+                      [ -n "$changed" ] || app=false
+                  fi
+                  echo "app=$app" >> "$GITHUB_OUTPUT"
+
     app:
         name: ${{ matrix.name }}
         runs-on: ${{ matrix.os }}
@@ -41,20 +65,10 @@ jobs:
                       packages: darwin/universal
                       test: darwin/arm64
                       app: darwin-arm64/Pauta.app/Contents/MacOS/Pauta
-                    - name: iOS
-                      os: macos-latest
-                      packages: ios
-                      test: ios/simulator
-                      app: ios-simulator/Pauta.app
-                    - name: Android
-                      os: ubuntu-latest
-                      packages: android
-                      test: android/amd64
-                      app: android/pauta.apk
         defaults:
             run:
                 shell: bash
-        steps:
+        steps: &steps
             - uses: actions/checkout@v7
             - uses: actions/setup-go@v7
               with:
@@ -184,11 +198,36 @@ jobs:
                       client/build/*/*.ipa
                       client/build/*/*.apk
 
+    phone:
+        name: ${{ matrix.name }}
+        needs: changes
+        if: needs.changes.outputs.app == 'true'
+        runs-on: ${{ matrix.os }}
+        timeout-minutes: 60
+        strategy:
+            fail-fast: false
+            matrix:
+                include:
+                    - name: iOS
+                      os: macos-latest
+                      packages: ios
+                      test: ios/simulator
+                      app: ios-simulator/Pauta.app
+                    - name: Android
+                      os: ubuntu-latest
+                      packages: android
+                      test: android/amd64
+                      app: android/pauta.apk
+        defaults:
+            run:
+                shell: bash
+        steps: *steps
+
     # Only this job sees the Android key: it runs no code but the runner's own tools.
     sign:
         name: Sign the Android app
         if: github.ref_type == 'tag'
-        needs: app
+        needs: phone
         runs-on: ubuntu-latest
         timeout-minutes: 10
         permissions:

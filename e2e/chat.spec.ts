@@ -121,6 +121,7 @@ test('going back in time keeps the place, still gets new messages, and the searc
     await expect(log.getByText('Rota 11 saiu', { exact: true })).toBeInViewport();
     await send(page, 'Minha resposta');
     await expect(log.getByText('Minha resposta')).toBeInViewport();
+    await expect(page.locator('[id^="m-local:"]')).toHaveCount(0);
     await page.reload();
     await expect(log.getByText('Minha resposta')).toBeAttached();
 

@@ -4,6 +4,9 @@ name: Server
 on:
     pull_request:
         branches: [develop, main]
+    # The cache that main saves is the only one every pull request can read.
+    push:
+        branches: [main]
     workflow_dispatch:
     workflow_call:
 

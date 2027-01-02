@@ -66,7 +66,7 @@ npx playwright test e2e/chat.spec.ts          # one file
 
 They build the assets with their own Reverb key. If you serve the built assets, run `npm run build` afterwards.
 
-GitHub Actions runs all of these on every pull request to `develop` or `main` (`.github/workflows/server.yml`).
+GitHub Actions runs all of these on every pull request to `develop` or `main`, and on `main` after each merge (`.github/workflows/server.yml`).
 
 Behavior goes in a feature test under `tests/feature/<domain>`. Use end-to-end tests for whole journeys and for what only a browser shows.
 
