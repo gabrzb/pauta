@@ -8,6 +8,7 @@ import (
 	"app/lang"
 	"app/policies"
 	"app/security"
+	"app/services/access"
 	"app/services/people"
 )
 
@@ -27,6 +28,9 @@ func Store(r *web.Request) *web.Response {
 
 	err = security.SendPasswordLink(r, user.Email)
 	if err != nil {
+		return web.Fail(err)
+	}
+	if err := access.Audit(r, actor, "password_link.sent", "workspace_member", member.ID, nil); err != nil {
 		return web.Fail(err)
 	}
 	inertia.Flash(r, "toast", lang.T(r, "Link for %s to create a new password sent by e-mail", user.Name))

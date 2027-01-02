@@ -37,7 +37,7 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	code, err := workspaces.LinkCode(r, actor.WorkspaceID)
+	code, err := workspaces.LinkCode(r, actor)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -62,6 +62,11 @@ func Update(r *web.Request) *web.Response {
 	user, err := people.ChangeRole(r, security.CurrentActor(r), id, form.Role)
 	if elsewhere, ok := errors.AsType[*access.AdministersElsewhere](err); ok {
 		inertia.Flash(r, "toast", elsewhere.Text(r))
+
+		return web.Back()
+	}
+	if errors.Is(err, people.ErrCannotEnter) {
+		inertia.Flash(r, "toast", lang.T(r, err.Error()))
 
 		return web.Back()
 	}

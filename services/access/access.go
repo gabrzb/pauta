@@ -152,21 +152,29 @@ func SaveProfile(ctx context.Context, actor *models.Actor, role models.Role, all
 	}
 
 	return db.Transaction(ctx, func(ctx context.Context) error {
+		rows, err := model.Query[models.RolePermission]().WhereEq("workspace_id", actor.WorkspaceID).WhereEq("role", role).
+			LockForUpdate().Get(ctx)
+		if err != nil {
+			return err
+		}
+		before := map[models.Permission]bool{}
+		for _, row := range rows {
+			before[row.Permission] = row.Allowed
+		}
 		changes := map[string]any{}
+		var changed []db.Values
 		for _, perm := range models.Permissions {
-			n, err := model.Query[models.RolePermission]().
-				WhereEq("workspace_id", actor.WorkspaceID).WhereEq("role", role).WhereEq("permission", perm).
-				WhereNe("allowed", allowed[perm]).
-				Update(ctx, db.Values{"allowed": allowed[perm]})
-			if err != nil {
-				return err
-			}
-			if n > 0 {
+			if before[perm] != allowed[perm] {
 				changes[string(perm)] = allowed[perm]
+				changed = append(changed, db.Values{"workspace_id": actor.WorkspaceID, "role": role, "permission": perm, "allowed": allowed[perm]})
 			}
 		}
 		if len(changes) == 0 {
 			return nil
+		}
+		_, err = db.Table("role_permissions").Upsert(ctx, changed, []string{"workspace_id", "role", "permission"}, []string{"allowed"})
+		if err != nil {
+			return err
 		}
 
 		return Audit(ctx, actor, "profile.updated", "role", 0, map[string]any{"role": role, "changes": changes})

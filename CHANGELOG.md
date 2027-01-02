@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- The history tells who became an administrator through a group, who stopped being one, and which password links were sent.
+
 ### Fixed
 
 - Each thread keeps its own text: switching threads carried the text over to the other one.
@@ -19,6 +23,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Desktop notifications follow the preferences in every workspace, respect the muted conversations and no longer announce a direct conversation that was only opened.
 - The sidebar catches up by itself when the connection comes back.
 - The names of everyone in the workspace no longer reach the browser of people whose profile doesn't allow the directory.
+- **Membros** always shows an invite link that works. It kept showing the old one after it expired.
+- An employee who is blocked, or who hasn't used the access code yet, no longer gets stuck when their profile changes: the change is refused until they can enter.
+- A permission that came with an update is saved in the workspaces that already existed.
+- Inviting several people sends every invite or none.
 
 ## [0.4.1] - 2026-12-28
 

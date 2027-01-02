@@ -2,6 +2,7 @@ package people
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"go.laravel.com/auth"
@@ -17,6 +18,8 @@ import (
 	"app/services/access"
 	"app/services/identity"
 )
+
+var ErrCannotEnter = errors.New("This person can't enter the workspace yet: they need to use the access code or be unblocked.")
 
 type Member struct {
 	ID         int64       `json:"id"`
@@ -118,6 +121,10 @@ func ChangeRole(ctx context.Context, actor *models.Actor, id int64, role models.
 		}
 		if err := auth.AuthorizeFor(ctx, actor, policies.ChangeRole(member, role)); err != nil {
 			return nil, err
+		}
+		// Only the employees page unblocks people and sends codes, and a promotion takes them off it.
+		if member.AccessState != models.AccessActive && role != models.RoleMessagesOnly {
+			return nil, ErrCannotEnter
 		}
 		if role.Administers() {
 			if err := access.MayAdminister(ctx, actor.WorkspaceID, []int64{user.ID}); err != nil {

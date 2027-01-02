@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"go.laravel.com/db"
 	"go.laravel.com/mail"
@@ -46,6 +47,25 @@ func TestTheAdminListsTheMembers(t *testing.T) {
 	if link := res.Prop[string]("inviteLink"); !strings.Contains(link, "/invite/"+tests.LinkCode(t, client, ws)) {
 		t.Errorf("invite link = %q", link)
 	}
+}
+
+func TestTheAdminAlwaysSeesAnInviteLinkThatWorks(t *testing.T) {
+	client := tests.New(t)
+	owner := client.Create(factories.User)
+	carla := client.Create(factories.User)
+	tests.Workspace(t, client, &owner, "Atlas")
+	link := func() string {
+		_, code, _ := strings.Cut(client.ActingAs(&owner).Get("/w/atlas/admin").AssertOK().Prop[string]("inviteLink"), "/invite/")
+		return code
+	}
+
+	expired := link()
+	client.Travel(7*24*time.Hour + time.Minute)
+	fresh := link()
+	if fresh == expired || link() != fresh {
+		t.Errorf("link = %q after %q expired, want one new link that stays", fresh, expired)
+	}
+	client.ActingAs(&carla).WithoutRedirects().Post("/invite/"+fresh, nil).AssertRedirectContains("/w/atlas/c/")
 }
 
 func TestTheAdminChangesARole(t *testing.T) {
@@ -91,6 +111,7 @@ func TestTheAdminSendsAPasswordResetLink(t *testing.T) {
 	emails.AssertQueued(func(m mails.ResetPassword, email mail.QueuedEmail) bool {
 		return email.HasTo(bruno.Email) && strings.Contains(m.Link, "/reset-password/")
 	})
+	client.AssertDatabaseHas("audit_log", db.Values{"actor_id": owner.ID, "action": "password_link.sent", "target_id": member.ID})
 }
 
 func TestTheAdminRemovesAMember(t *testing.T) {

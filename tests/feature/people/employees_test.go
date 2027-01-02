@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/mailtest"
 	"go.laravel.com/model"
+	"go.laravel.com/webtest"
 
 	"app/database/factories"
 	"app/handlers/codelogins"
@@ -302,12 +303,36 @@ func TestBlockingOrUnblockingAgainChangesNothing(t *testing.T) {
 
 func TestPromotingAnEmployeeTakesThemOffTheList(t *testing.T) {
 	d := newDepot(t)
-	d.add(t, people.NewEmployee{Name: "Jéssica Lopes", EmployeeNumber: "20990", Email: "jessica@gmail.com"})
+	code := d.add(t, people.NewEmployee{Name: "Jéssica Lopes", EmployeeNumber: "20990", Email: "jessica@gmail.com"})[0]
 	jessica := d.member(t, "20990")
+	firstAccess(t, d.client, code)
 
 	d.client.ActingAs(&d.owner).From("/w/atlas/admin/employees").PatchJSON("/w/atlas/admin/members/"+itoa(jessica.ID), map[string]string{"role": "member"}).
 		AssertFlash("toast", "Jéssica Lopes agora é membro")
 	d.client.ActingAs(&d.owner).Get("/w/atlas/admin/employees").AssertProp("employees", []any{})
+}
+
+func TestOnlyAnEmployeeWhoCanEnterIsPromoted(t *testing.T) {
+	d := newDepot(t)
+	code := d.add(t, people.NewEmployee{Name: "Diego Martins", EmployeeNumber: "19554", Email: "diego@gmail.com"})[0]
+	diego := d.member(t, "19554")
+	as := d.client.ActingAs(&d.owner).From("/w/atlas/admin")
+	promote := func(role models.Role) *webtest.Response {
+		return as.PatchJSON("/w/atlas/admin/members/"+itoa(diego.ID), map[string]any{"role": role})
+	}
+	refused := "Essa pessoa ainda não entra no workspace: ela precisa usar o código de acesso ou ser desbloqueada."
+
+	promote(models.RoleMember).AssertFlash("toast", refused)
+	firstAccess(t, d.client, code)
+	as.Post(d.path(diego, "/block"), nil).AssertOK()
+	promote(models.RoleMember).AssertFlash("toast", refused)
+	d.client.AssertDatabaseHas("workspace_members", db.Values{"id": diego.ID, "role": "messages_only"})
+
+	if _, err := db.Table("workspace_members").WhereEq("id", diego.ID).Update(d.client.Context(), db.Values{"role": "member"}); err != nil {
+		t.Fatal(err)
+	}
+	promote(models.RoleMessagesOnly).AssertFlash("toast", "Diego Martins agora é só mensagens")
+	as.Delete(d.path(diego, "/block")).AssertFlash("toast", "Diego Martins desbloqueado")
 }
 
 func TestTheCodeLoginPageTakesTheCode(t *testing.T) {

@@ -83,6 +83,8 @@ A new action on a resource usually touches:
 5. `resources/js/pages/<Domain>`, for the screen;
 6. `tests/feature/<domain>`.
 
+A new permission goes in `models.Permissions`. Workspaces that already exist start without it: if it should start allowed, write a migration that adds it to them.
+
 For a table change, run `laravel make:migration` and write a new migration. Never edit one that has shipped.
 
 Interface text is [in three languages](#translate); code, documentation, commits and branches are in English.

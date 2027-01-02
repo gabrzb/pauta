@@ -1,9 +1,11 @@
 package invites
 
 import (
+	"context"
 	"errors"
 	"net/url"
 
+	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
@@ -65,10 +67,17 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	for _, email := range form.Emails {
-		if err := workspaces.InviteByEmail(r, &ws, models.CurrentUser(r), email); err != nil {
-			return web.Fail(err)
+	err = db.Transaction(r, func(ctx context.Context) error {
+		for _, email := range form.Emails {
+			if err := workspaces.InviteByEmail(ctx, &ws, models.CurrentUser(r), email); err != nil {
+				return err
+			}
 		}
+
+		return nil
+	})
+	if err != nil {
+		return web.Fail(err)
 	}
 	sent := lang.T(r, "1 invite sent")
 	if len(form.Emails) > 1 {
