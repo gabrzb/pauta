@@ -59,5 +59,5 @@ func workspace(r *web.Request, user *models.User) (*broadcast.Member, error) {
 
 	id := strconv.FormatInt(user.ID, 10)
 
-	return &broadcast.Member{ID: id, Info: map[string]any{"id": id, "name": user.Name}}, nil
+	return &broadcast.Member{ID: id, Info: map[string]any{"id": id}}, nil
 }

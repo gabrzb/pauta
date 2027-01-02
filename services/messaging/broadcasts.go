@@ -30,7 +30,11 @@ func posted(ctx context.Context, actor *models.Actor, conv *models.Conversation,
 		return err
 	}
 	members, err := db.Table("conversation_members").WhereEq("conversation_id", conv.ID).WhereNe("user_id", actor.UserID).
-		Pluck[int64](ctx, "user_id")
+		Select("user_id", "muted").
+		Get[struct {
+		UserID int64
+		Muted  bool
+	}](ctx)
 	if err != nil || len(members) == 0 {
 		return err
 	}
@@ -46,9 +50,11 @@ func posted(ctx context.Context, actor *models.Actor, conv *models.Conversation,
 		return err
 	}
 	mentioned := []string{}
-	for _, id := range members {
-		if mentions(list, id) || slices.Contains(inGroups, id) {
-			mentioned = append(mentioned, models.IDString(id))
+	reached := map[bool][]int64{}
+	for _, m := range members {
+		reached[m.Muted] = append(reached[m.Muted], m.UserID)
+		if mentions(list, m.UserID) || slices.Contains(inGroups, m.UserID) {
+			mentioned = append(mentioned, models.IDString(m.UserID))
 		}
 	}
 
@@ -57,7 +63,17 @@ func posted(ctx context.Context, actor *models.Actor, conv *models.Conversation,
 		return err
 	}
 
-	return event.Dispatch(ctx, events.InboxChanged{UserIDs: members, ConversationID: conv.ID, Mentioned: mentioned, Workspace: slug})
+	for muted, userIDs := range reached {
+		err := event.Dispatch(ctx, events.InboxChanged{
+			UserIDs: userIDs, ConversationID: conv.ID, Mentioned: mentioned, Workspace: slug,
+			Direct: conv.Kind != models.KindChannel, Muted: muted,
+		})
+		if err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 func mentions(list []models.MessageMention, userID int64) bool {
