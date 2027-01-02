@@ -26,7 +26,7 @@ type SignUp struct {
 
 func (f *SignUp) Rules() validation.Rules {
 	return validation.For(f,
-		rule.Field(&f.Name, rule.Required.Message("Enter your first and last name."), rule.Max(255)),
+		rules.FullName(&f.Name),
 		rules.Email(&f.Email),
 		rule.Field(&f.Invite, rule.Max(20)),
 		rules.NewPassword(&f.Password),
@@ -62,9 +62,6 @@ func Store(r *web.Request) *web.Response {
 	form, err := r.Validate[SignUp]()
 	if err != nil {
 		return web.Fail(err)
-	}
-	if len(strings.Fields(form.Name)) < 2 {
-		return web.Invalid("name", "Enter your first and last name.")
 	}
 	allowed, err := workspaces.MaySignUp(r, form.Invite, form.Email)
 	if err != nil {

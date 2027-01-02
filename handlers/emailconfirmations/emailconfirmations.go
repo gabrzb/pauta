@@ -1,8 +1,6 @@
 package emailconfirmations
 
 import (
-	"errors"
-
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
@@ -30,9 +28,6 @@ func Update(r *web.Request) *web.Response {
 		err = identity.TurnOnEmail(r, user.ID)
 	} else {
 		err = identity.TurnOff(r, user.ID, identity.ByEmail)
-	}
-	if errors.Is(err, identity.ErrLastMethod) {
-		return web.Invalid("method", err.Error())
 	}
 	if err != nil {
 		return web.Fail(err)

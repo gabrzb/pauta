@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/rules"
 	"app/security"
 	"app/services/files"
 	"app/services/messaging"
@@ -24,7 +25,7 @@ type NewMessage struct {
 
 func (f *NewMessage) Rules() validation.Rules {
 	return validation.For(f,
-		rule.Field(&f.Body, rule.When(len(f.AttachmentIDs) == 0, rule.Required), rule.Max(4000)),
+		rules.MessageBody(&f.Body, rule.When(len(f.AttachmentIDs) == 0, rule.Required)),
 		rule.Field(&f.ClientID, rule.Max(64)),
 		rule.Field(&f.AttachmentIDs, rule.Max(10)),
 	)
@@ -35,7 +36,7 @@ type EditedMessage struct {
 }
 
 func (f *EditedMessage) Rules() validation.Rules {
-	return validation.For(f, rule.Field(&f.Body, rule.Required, rule.Max(4000)))
+	return validation.For(f, rules.MessageBody(&f.Body, rule.Required))
 }
 
 func Store(r *web.Request) *web.Response {

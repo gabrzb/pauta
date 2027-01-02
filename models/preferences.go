@@ -40,10 +40,7 @@ func (p Preferences) Quiet(now time.Time) bool {
 	if p.QuietFrom == p.QuietTo {
 		return false
 	}
-	if loc, err := time.LoadLocation(p.Timezone); err == nil {
-		now = now.In(loc)
-	}
-	clock := now.Format("15:04")
+	clock := now.In(p.Location()).Format("15:04")
 	if p.QuietFrom < p.QuietTo {
 		return clock >= p.QuietFrom && clock < p.QuietTo
 	}

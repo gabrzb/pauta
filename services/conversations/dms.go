@@ -70,9 +70,7 @@ func OpenDM(ctx context.Context, actor *models.Actor, userIDs []int64) (int64, e
 }
 
 func sharingAChannel(ctx context.Context, actor *models.Actor, userIDs []int64) (int, error) {
-	channels := db.Table("conversation_members").Select("conversation_id").WhereEq("user_id", actor.UserID).
-		WhereIn("conversation_id", db.Table("conversations").Select("id").
-			WhereEq("workspace_id", actor.WorkspaceID).WhereEq("kind", models.KindChannel))
+	channels := ReadableBy(actor).WhereEq("conversations.kind", models.KindChannel)
 
 	return db.Table("conversation_members").WhereIn("conversation_id", channels).WhereIn("user_id", userIDs).
 		CountDistinct(ctx, "user_id")

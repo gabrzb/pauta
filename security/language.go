@@ -5,13 +5,12 @@ import (
 	"slices"
 
 	"go.laravel.com/cookie"
-	"go.laravel.com/db"
 	"go.laravel.com/head"
-	"go.laravel.com/model"
 	"go.laravel.com/web"
 
 	"app/lang"
 	"app/models"
+	"app/services/identity"
 	"app/services/platform"
 )
 
@@ -44,7 +43,7 @@ func PickLanguage(r *web.Request, language string) (*web.Response, error) {
 		own = &language
 	}
 	if user := models.CurrentUser(r); user != nil {
-		return web.Back(), model.Update(r, user, db.Values{"language": own})
+		return web.Back(), identity.SetLanguage(r, user, own)
 	}
 	if own == nil {
 		return web.Back().WithoutCookie(languageCookie), nil

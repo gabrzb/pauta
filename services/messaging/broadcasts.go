@@ -2,7 +2,6 @@ package messaging
 
 import (
 	"context"
-	"slices"
 
 	"go.laravel.com/broadcast"
 	"go.laravel.com/db"
@@ -10,7 +9,6 @@ import (
 
 	"app/events"
 	"app/models"
-	"app/services/groups"
 )
 
 func changed(ctx context.Context, msg *models.Message, what string) error {
@@ -25,35 +23,26 @@ func changed(ctx context.Context, msg *models.Message, what string) error {
 	return event.Dispatch(broadcast.ToOthers(ctx), e)
 }
 
-func posted(ctx context.Context, actor *models.Actor, conv *models.Conversation, msg *models.Message, list []models.MessageMention) error {
+func posted(ctx context.Context, actor *models.Actor, conv *models.Conversation, msg *models.Message) error {
 	if err := changed(ctx, msg, events.MessageSent); err != nil {
 		return err
 	}
-	members, err := db.Table("conversation_members").WhereEq("conversation_id", conv.ID).WhereNe("user_id", actor.UserID).
-		Select("user_id", "muted").
+	members, err := db.Table("conversation_members as cm").WhereEq("cm.conversation_id", conv.ID).WhereNe("cm.user_id", actor.UserID).
+		Select("cm.user_id", "cm.muted").
+		SelectRaw("exists (select 1 from message_mentions mm where mm.message_id = ? and "+models.MentionsPerson("cm.user_id")+") as mentioned", msg.ID).
 		Get[struct {
-		UserID int64
-		Muted  bool
+		UserID    int64
+		Muted     bool
+		Mentioned bool
 	}](ctx)
 	if err != nil || len(members) == 0 {
-		return err
-	}
-
-	var groupIDs []int64
-	for _, m := range list {
-		if m.GroupID != nil {
-			groupIDs = append(groupIDs, *m.GroupID)
-		}
-	}
-	inGroups, err := groups.MemberIDs(ctx, groupIDs)
-	if err != nil {
 		return err
 	}
 	mentioned := []string{}
 	reached := map[bool][]int64{}
 	for _, m := range members {
 		reached[m.Muted] = append(reached[m.Muted], m.UserID)
-		if mentions(list, m.UserID) || slices.Contains(inGroups, m.UserID) {
+		if m.Mentioned {
 			mentioned = append(mentioned, models.IDString(m.UserID))
 		}
 	}
@@ -74,10 +63,4 @@ func posted(ctx context.Context, actor *models.Actor, conv *models.Conversation,
 	}
 
 	return nil
-}
-
-func mentions(list []models.MessageMention, userID int64) bool {
-	return slices.ContainsFunc(list, func(m models.MessageMention) bool {
-		return m.Kind == models.MentionChannel || (m.UserID != nil && *m.UserID == userID)
-	})
 }

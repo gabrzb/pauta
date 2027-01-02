@@ -61,10 +61,9 @@ func (SendDigests) Handle(ctx context.Context) error {
 			and messages.id > coalesce(me.digested_message_id, 0)
 			and `+messaging.IsNew+`
 			and messages.created_at <= ? and messages.deleted_at is null and messages.user_id <> me.id
-			and exists (select 1 from message_mentions mm where mm.message_id = messages.id and (mm.user_id = me.id
-				or mm.kind = ? or mm.group_id in (select group_id from group_members where user_id = me.id)))
+			and exists (select 1 from message_mentions mm where mm.message_id = messages.id and `+models.MentionsPerson("me.id")+`)
 		order by me.id, messages.id`,
-		models.AccessActive, now.Add(-DigestAfter), models.MentionChannel)
+		models.AccessActive, now.Add(-DigestAfter))
 	if err != nil {
 		return err
 	}

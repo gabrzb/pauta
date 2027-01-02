@@ -2,7 +2,6 @@ package groupmembers
 
 import (
 	"crypto/rand"
-	"errors"
 
 	"go.laravel.com/inertia"
 	"go.laravel.com/validation"
@@ -12,7 +11,6 @@ import (
 	"app/jobs"
 	"app/lang"
 	"app/security"
-	"app/services/access"
 	"app/services/groups"
 )
 
@@ -35,13 +33,8 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	group, err := groups.AddMembers(r, security.CurrentActor(r), id, form.UserIDs)
-	if elsewhere, ok := errors.AsType[*access.AdministersElsewhere](err); ok {
-		inertia.Flash(r, "toast", elsewhere.Text(r))
-
-		return web.Back()
-	}
 	if err != nil {
-		return web.Fail(err)
+		return security.RefuseAdmin(r, err)
 	}
 	inertia.Flash(r, "toast", lang.T(r, "%d added to %s", len(form.UserIDs), group.Name))
 

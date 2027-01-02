@@ -23,6 +23,8 @@ import (
 
 type actorKey struct{}
 
+type workspaceKey struct{}
+
 type WorkspaceSwitcher struct {
 	models.Workspace
 	Initials string `json:"initials"`
@@ -114,13 +116,21 @@ func (ResolveWorkspace) Handle(r *web.Request, next web.Next) *web.Response {
 	inertia.ViewData(r, "theme", prefs.Theme)
 	inertia.ViewData(r, "density", prefs.Density)
 
-	return next(r.WithContext(context.WithValue(r.Context(), actorKey{}, actor)))
+	ctx := context.WithValue(r.Context(), workspaceKey{}, ws)
+
+	return next(r.WithContext(context.WithValue(ctx, actorKey{}, actor)))
 }
 
 func CurrentActor(ctx context.Context) *models.Actor {
 	actor, _ := ctx.Value(actorKey{}).(*models.Actor)
 
 	return actor
+}
+
+func CurrentWorkspace(ctx context.Context) *models.Workspace {
+	ws, _ := ctx.Value(workspaceKey{}).(*models.Workspace)
+
+	return ws
 }
 
 type RequireAdmin struct{}

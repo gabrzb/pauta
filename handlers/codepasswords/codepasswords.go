@@ -1,8 +1,6 @@
 package codepasswords
 
 import (
-	"go.laravel.com/db"
-	"go.laravel.com/hash"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
@@ -11,6 +9,7 @@ import (
 	"app/models"
 	"app/rules"
 	"app/security"
+	"app/services/identity"
 )
 
 type NewPassword struct {
@@ -43,15 +42,11 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	hashed, err := hash.Make(r, form.Password)
+	set, err := identity.SetFirstPassword(r, setup.UserID, form.Password)
 	if err != nil {
 		return web.Fail(err)
 	}
-	set, err := model.Query[models.User]().WhereEq("id", setup.UserID).WhereNull("password").Update(r, db.Values{"password": hashed})
-	if err != nil {
-		return web.Fail(err)
-	}
-	if set == 0 {
+	if !set {
 		return web.Redirect("/login")
 	}
 	user, err := model.Find[models.User](r, setup.UserID)

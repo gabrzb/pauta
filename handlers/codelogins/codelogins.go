@@ -11,6 +11,7 @@ import (
 
 	"app/lang"
 	"app/models"
+	"app/rules"
 	"app/security"
 	"app/services/identity"
 )
@@ -18,7 +19,6 @@ import (
 const (
 	ExpiredMessage = "This code expired. Ask your manager for a new one."
 	InvalidMessage = "Invalid code. Check it with your manager."
-	tooManyMessage = "Too many tries. Try again in :seconds s."
 )
 
 type CodeLogin struct {
@@ -65,7 +65,7 @@ func Store(r *web.Request) *web.Response {
 func Attempt(r *web.Request) error {
 	err := identity.AttemptAccessCode(r, r.IPNetwork())
 	if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
-		return tooMany.On("code", lang.T(r, tooManyMessage))
+		return tooMany.On("code", lang.T(r, rules.TooManyTries))
 	}
 
 	return err

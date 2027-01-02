@@ -183,14 +183,6 @@ func Mentioned(ctx context.Context, workspaceID int64, body string) ([]models.Gr
 	return model.Query[models.Group]().WhereEq("workspace_id", workspaceID).WhereIn("handle", handles).Get(ctx)
 }
 
-func MemberIDs(ctx context.Context, ids []int64) ([]int64, error) {
-	if len(ids) == 0 {
-		return nil, nil
-	}
-
-	return db.Table("group_members").WhereIn("group_id", ids).Distinct().Pluck[int64](ctx, "user_id")
-}
-
 func join(ctx context.Context, actor *models.Actor, group *models.Group, userIDs []int64) error {
 	if group.Profile.Administers() {
 		if err := access.MayAdminister(ctx, group.WorkspaceID, userIDs); err != nil {

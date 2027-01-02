@@ -235,10 +235,9 @@ func unreadCounts(ctx context.Context, userID int64, ids []int64) (map[int64]unr
 	rows, err := db.Select[unreadCount](ctx, `select cm.conversation_id, u.count, u.mentions from conversation_members cm
 		cross join lateral (select count(*) as count,
 			count(*) filter (where exists (select 1 from message_mentions mm where mm.message_id = m.id
-				and (mm.user_id = cm.user_id or mm.kind = ?
-					or mm.group_id in (select group_id from group_members where user_id = cm.user_id)))) as mentions
+				and `+models.MentionsPerson("cm.user_id")+`)) as mentions
 			`+unread+`) u
-		where cm.user_id = ? and cm.conversation_id in (?)`, models.MentionChannel, userID, db.In(ids))
+		where cm.user_id = ? and cm.conversation_id in (?)`, userID, db.In(ids))
 	if err != nil {
 		return nil, err
 	}

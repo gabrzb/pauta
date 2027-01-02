@@ -13,7 +13,6 @@ import (
 	"app/lang"
 	"app/models"
 	"app/security"
-	"app/services/access"
 	"app/services/people"
 	"app/services/workspaces"
 )
@@ -45,7 +44,7 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	code, err := workspaces.LinkCode(r, actor)
+	code, err := workspaces.LinkCode(r, security.CurrentWorkspace(r), actor.UserID)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -70,18 +69,13 @@ func Update(r *web.Request) *web.Response {
 	}
 
 	user, err := people.ChangeRole(r, security.CurrentActor(r), id, form.Role)
-	if elsewhere, ok := errors.AsType[*access.AdministersElsewhere](err); ok {
-		inertia.Flash(r, "toast", elsewhere.Text(r))
-
-		return web.Back()
-	}
 	if errors.Is(err, people.ErrCannotEnter) {
 		inertia.Flash(r, "toast", lang.T(r, err.Error()))
 
 		return web.Back()
 	}
 	if err != nil {
-		return web.Fail(err)
+		return security.RefuseAdmin(r, err)
 	}
 	inertia.Flash(r, "toast", lang.T(r, "%s is now %s", user.Name, strings.ToLower(lang.T(r, form.Role.Label()))))
 

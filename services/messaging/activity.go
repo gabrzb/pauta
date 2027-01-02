@@ -58,13 +58,7 @@ func reached(userID int64) *db.Query {
 }
 
 func mentionsOf(userID int64) *db.Query {
-	return db.Table("message_mentions").Select("message_id").WhereGroup(func(q *db.Query) *db.Query {
-		return q.WhereEq("user_id", userID).
-			OrWhereGroup(func(q *db.Query) *db.Query {
-				return q.WhereIn("group_id", db.Table("group_members").Select("group_id").WhereEq("user_id", userID))
-			}).
-			OrWhereEq("kind", models.MentionChannel)
-	})
+	return db.Table("message_mentions as mm").Select("mm.message_id").WhereRaw(models.MentionsPerson("?"), userID, userID)
 }
 
 func Activity(ctx context.Context, userID int64, kind string, limit int) ([]Note, error) {

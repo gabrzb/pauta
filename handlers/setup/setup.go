@@ -6,7 +6,6 @@ import (
 
 	"go.laravel.com/inertia"
 	"go.laravel.com/validation"
-	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
 	"app/models"
@@ -24,7 +23,7 @@ type Account struct {
 
 func (f *Account) Rules() validation.Rules {
 	return validation.For(f,
-		rule.Field(&f.Name, rule.Required.Message("Enter your first and last name."), rule.Max(255)),
+		rules.FullName(&f.Name),
 		rules.Email(&f.Email),
 		rules.NewPassword(&f.Password),
 	)
@@ -59,9 +58,6 @@ func Store(r *web.Request) *web.Response {
 	form, err := r.Validate[Account]()
 	if err != nil {
 		return web.Fail(err)
-	}
-	if len(strings.Fields(form.Name)) < 2 {
-		return web.Invalid("name", "Enter your first and last name.")
 	}
 	user, err := setup.CreateSuperadmin(r, strings.Join(strings.Fields(form.Name), " "), form.Email, form.Password)
 	switch {

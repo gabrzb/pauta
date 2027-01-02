@@ -21,9 +21,9 @@ type person struct {
 	Name string
 }
 
-func mention(ctx context.Context, actor *models.Actor, conv *models.Conversation, msg *models.Message) ([]models.MessageMention, error) {
+func mention(ctx context.Context, actor *models.Actor, conv *models.Conversation, msg *models.Message) error {
 	if !strings.Contains(msg.Body, "@") {
-		return nil, nil
+		return nil
 	}
 	var rows []models.MessageMention
 	if conv.Kind == models.KindChannel && actor.Can(models.PermPinAndChannelMention) && channelMention.MatchString(msg.Body) {
@@ -32,7 +32,7 @@ func mention(ctx context.Context, actor *models.Actor, conv *models.Conversation
 
 	mentionedGroups, err := groups.Mentioned(ctx, actor.WorkspaceID, msg.Body)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	for _, g := range mentionedGroups {
 		rows = append(rows, models.MessageMention{MessageID: msg.ID, Kind: models.MentionGroup, GroupID: &g.ID})
@@ -43,16 +43,16 @@ func mention(ctx context.Context, actor *models.Actor, conv *models.Conversation
 		WhereRaw("users.name <> '' and position('@' || users.name in ?) > 0", msg.Body).
 		Select("users.id", "users.name").Get[person](ctx)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	for _, id := range mentionedPeople(msg.Body, people) {
 		rows = append(rows, models.MessageMention{MessageID: msg.ID, Kind: models.MentionUser, UserID: &id})
 	}
 	if len(rows) == 0 {
-		return nil, nil
+		return nil
 	}
 
-	return rows, model.InsertMany(ctx, rows)
+	return model.InsertMany(ctx, rows)
 }
 
 // mentionedPeople reads each "@" as the longest name after it, so "@Ana Paula" doesn't call "Ana" too.

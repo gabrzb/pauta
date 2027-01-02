@@ -1,8 +1,6 @@
 package authenticators
 
 import (
-	"errors"
-
 	"go.laravel.com/auth"
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
@@ -70,9 +68,6 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	err := identity.TurnOff(r, models.CurrentUser(r).ID, identity.ByAuthenticator)
-	if errors.Is(err, identity.ErrLastMethod) {
-		return web.Invalid("method", err.Error())
-	}
 	if err != nil {
 		return web.Fail(err)
 	}

@@ -14,6 +14,7 @@ import (
 
 	"app/lang"
 	"app/models"
+	"app/rules"
 	"app/security"
 	"app/services/access"
 	"app/services/identity"
@@ -86,7 +87,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Invalid("code", wrongCode[method])
 	}
 	if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
-		return web.Fail(tooMany.On("code", lang.T(r, "Too many tries. Try again in :seconds s.")))
+		return web.Fail(tooMany.On("code", lang.T(r, rules.TooManyTries)))
 	}
 	if err != nil {
 		return web.Fail(err)

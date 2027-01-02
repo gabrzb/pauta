@@ -21,6 +21,7 @@ import (
 	"app/lang"
 	"app/mails"
 	"app/models"
+	"app/rules"
 	"app/services/identity"
 	"app/services/platform"
 	"app/services/workspaces"
@@ -136,7 +137,7 @@ func ConfirmPassword(r *web.Request) error {
 	}
 	_, err = rate.Attempt(r, "confirm-password:"+user.AuthIdentifier(), rate.PerMinute(10), rate.PerHour(30))
 	if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
-		return tooMany.On("current_password", lang.T(r, "Too many tries. Try again in :seconds s."))
+		return tooMany.On("current_password", lang.T(r, rules.TooManyTries))
 	}
 	if err != nil {
 		return err

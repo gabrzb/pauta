@@ -7,7 +7,6 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
-	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
@@ -62,14 +61,9 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	ws, err := model.Find[models.Workspace](r, security.CurrentActor(r).WorkspaceID)
-	if err != nil {
-		return web.Fail(err)
-	}
-
 	err = db.Transaction(r, func(ctx context.Context) error {
 		for _, email := range form.Emails {
-			if err := workspaces.InviteByEmail(ctx, &ws, models.CurrentUser(r), email); err != nil {
+			if err := workspaces.InviteByEmail(ctx, security.CurrentWorkspace(r), models.CurrentUser(r), email); err != nil {
 				return err
 			}
 		}

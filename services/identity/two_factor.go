@@ -15,6 +15,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/rate"
+	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
 	"app/models"
@@ -30,8 +31,6 @@ const (
 	// ByRecovery is only for whoever lost the authenticator, so it isn't one of the Methods.
 	ByRecovery Method = "recovery"
 )
-
-var ErrLastMethod = errors.New("Keep at least one confirmation method on.")
 
 func Methods(user *models.User) []Method {
 	var methods []Method
@@ -159,7 +158,7 @@ func TurnOff(r *web.Request, userID int64, method Method) error {
 			return nil
 		}
 		if len(methods) == 1 {
-			return ErrLastMethod
+			return &web.InputError{Fields: validation.Errors{{Field: "method", Messages: []string{"Keep at least one confirmation method on."}}}}
 		}
 		if method == ByAuthenticator {
 			return auth.DisableTwoFactor(r.WithContext(ctx))

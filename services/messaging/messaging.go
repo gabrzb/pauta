@@ -76,8 +76,7 @@ func send(ctx context.Context, actor *models.Actor, convID int64, p Post) (*mode
 		if err := files.Attach(ctx, actor, &msg, kept); err != nil {
 			return err
 		}
-		mentions, err := mention(ctx, actor, conv, &msg)
-		if err != nil {
+		if err := mention(ctx, actor, conv, &msg); err != nil {
 			return err
 		}
 		if !p.KeepDraft {
@@ -86,7 +85,7 @@ func send(ctx context.Context, actor *models.Actor, convID int64, p Post) (*mode
 			}
 		}
 
-		return posted(ctx, actor, conv, &msg, mentions)
+		return posted(ctx, actor, conv, &msg)
 	})
 	if err != nil {
 		files.Drop(ctx, kept)
@@ -108,7 +107,7 @@ func Edit(ctx context.Context, actor *models.Actor, id int64, body string) error
 		if _, err := model.Query[models.MessageMention]().WhereEq("message_id", msg.ID).Delete(ctx); err != nil {
 			return err
 		}
-		if _, err := mention(ctx, actor, conv, msg); err != nil {
+		if err := mention(ctx, actor, conv, msg); err != nil {
 			return err
 		}
 
