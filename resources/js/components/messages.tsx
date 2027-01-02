@@ -27,16 +27,7 @@ import { EmojiPicker, recent } from '@/components/emoji';
 import { IconAction } from '@/components/icon-action';
 import { Quote, setReplying } from '@/components/reply';
 import { RichText, patterns, plain } from '@/components/rich-text';
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
@@ -50,7 +41,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { copy } from '@/lib/clipboard';
 import { dayLabel, hhmm, when } from '@/lib/dates';
 import { cn, fast, isPhone } from '@/lib/utils';
-import { messagePath, usePanel, useWorkspace, useWorkspaceActions } from '@/lib/workspace';
+import { messagePath, usePanel, useWorkspace } from '@/lib/workspace';
+import { useWorkspaceActions } from '@/lib/workspace-actions';
 import type { Message } from '@/types';
 import { t } from '@/lang';
 
@@ -518,21 +510,19 @@ export function MessageRow({
                 />
             )}
 
-            <AlertDialog open={confirm} onOpenChange={setConfirm}>
-                <AlertDialogContent>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>{t.chat.deleteAsk}</AlertDialogTitle>
-                        <AlertDialogDescription>{t.chat.deleteDesc(replies ?? 0)}</AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
-                        <AlertDialogAction variant="destructive" onClick={() => act?.remove(m.id)}>
-                            <Trash2 />
-                            {t.common.delete}
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
+            <ConfirmDialog
+                open={confirm}
+                title={t.chat.deleteAsk}
+                description={t.chat.deleteDesc(replies ?? 0)}
+                action={
+                    <>
+                        <Trash2 />
+                        {t.common.delete}
+                    </>
+                }
+                onConfirm={() => act?.remove(m.id)}
+                onClose={() => setConfirm(false)}
+            />
         </motion.article>
     );
 }

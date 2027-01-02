@@ -1,5 +1,6 @@
 export type Presence = 'online' | 'offline';
-export type Role = 'owner' | 'admin' | 'member' | 'guest' | 'messages_only';
+export const ROLES = ['owner', 'admin', 'member', 'guest', 'messages_only'] as const;
+export type Role = (typeof ROLES)[number];
 export type PermKey =
     | 'attachments'
     | 'react'

@@ -1,30 +1,27 @@
 import { router, usePage } from '@inertiajs/react';
 import { toast } from 'sonner';
+import { NativeSelect } from '@/components/native-select';
 import { LANGUAGES, t } from '@/lang';
-import { cn } from '@/lib/utils';
 import type { Language } from '@/types';
+
+export const languageOptions = Object.entries(LANGUAGES).map(([value, label]) => ({ value, label }));
 
 export function LanguagePicker({ className }: { className?: string }) {
     const { own, general } = usePage<{ language: Language }>().props.language;
     return (
-        <select
+        <NativeSelect
             aria-label={t.common.language}
             value={own ?? ''}
-            onChange={(e) =>
+            onChange={(language) =>
                 router.put(
                     '/language',
-                    { language: e.target.value },
+                    { language },
                     { preserveScroll: true, onError: () => toast.error(t.common.languageFailed) },
                 )
             }
-            className={cn('h-8 rounded-md border bg-background px-2', className)}
-        >
-            <option value="">{t.common.platformLanguage(LANGUAGES[general])}</option>
-            {Object.entries(LANGUAGES).map(([code, name]) => (
-                <option key={code} value={code}>
-                    {name}
-                </option>
-            ))}
-        </select>
+            className={className}
+            empty={t.common.platformLanguage(LANGUAGES[general])}
+            options={languageOptions}
+        />
     );
 }

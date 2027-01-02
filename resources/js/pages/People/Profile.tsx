@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import { LogOut, Settings } from 'lucide-react';
 import { Avatar } from '@/components/avatar';
 import { PageHeader } from '@/components/page';
-import { PersonalLinks } from '@/components/shell';
+import { PersonalLinks } from '@/components/sidebar';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';

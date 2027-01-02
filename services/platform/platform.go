@@ -66,13 +66,13 @@ func Brand(ctx context.Context, user *models.User) (mails.Brand, error) {
 }
 
 type General struct {
-	Name       string
-	Language   string
-	InviteOnly bool
-	MaxFileMB  int
-	InviteDays int
-	CodeDays   int
-	StorageGB  *int
+	Name       string `json:"name"`
+	Language   string `json:"language"`
+	InviteOnly bool   `json:"invite_only"`
+	MaxFileMB  int    `json:"max_file_mb"`
+	InviteDays int    `json:"invite_days"`
+	CodeDays   int    `json:"code_days"`
+	StorageGB  *int   `json:"storage_gb"`
 }
 
 func SaveGeneral(ctx context.Context, user *models.User, general General) error {

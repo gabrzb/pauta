@@ -21,21 +21,13 @@ import {
     DialogTitle,
     DialogTrigger,
 } from '@/components/ui/dialog';
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import { copy } from '@/lib/clipboard';
 import { asUser, ROLE_LABELS, seenAgo, useWorkspace } from '@/lib/workspace';
 import { cn, emailOk } from '@/lib/utils';
-import type { Role } from '@/types';
+import { ROLES, type Role } from '@/types';
 import { Pager, SearchFilter, useFilters, type Page } from '@/components/table-tools';
+import { NativeSelect } from '@/components/native-select';
 import { t } from '@/lang';
 
 interface Member {
@@ -57,7 +49,7 @@ interface Props {
     inviteLink: string;
 }
 
-const ROLES: Role[] = ['admin', 'member', 'guest', 'messages_only'];
+const ROLE_OPTIONS = ROLES.filter((r) => r !== 'owner').map((value) => ({ value, label: ROLE_LABELS[value] }));
 const DAY = 86_400_000;
 
 function Invite({ link }: { link: string }) {
@@ -180,24 +172,14 @@ export default function Members({ people, filters, total, pendingInvites, invite
                                                 {locked ? (
                                                     <span className="md:px-2">{ROLE_LABELS[u.role]}</span>
                                                 ) : (
-                                                    <select
+                                                    <NativeSelect
                                                         aria-label={t.people.roleOf(u.name)}
                                                         value={u.role}
-                                                        onChange={(e) =>
-                                                            router.patch(
-                                                                path(u),
-                                                                { role: e.target.value },
-                                                                { preserveScroll: true },
-                                                            )
+                                                        onChange={(role) =>
+                                                            router.patch(path(u), { role }, { preserveScroll: true })
                                                         }
-                                                        className="h-8 rounded-md border bg-background px-2 outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                                                    >
-                                                        {ROLES.map((r) => (
-                                                            <option key={r} value={r}>
-                                                                {ROLE_LABELS[r]}
-                                                            </option>
-                                                        ))}
-                                                    </select>
+                                                        options={ROLE_OPTIONS}
+                                                    />
                                                 )}
                                             </td>
                                             <td
@@ -260,41 +242,34 @@ export default function Members({ people, filters, total, pendingInvites, invite
                 </div>
             </div>
 
-            <AlertDialog open={!!removing} onOpenChange={(o) => !o && setRemoving(null)}>
-                <AlertDialogContent>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>{t.people.removeAsk(removing?.name ?? '')}</AlertDialogTitle>
-                        <AlertDialogDescription>{t.people.removeDesc}</AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <div className="space-y-1.5">
-                        <Label htmlFor="confirm">{t.people.typeToConfirm(t.people.removeWord)}</Label>
-                        <Input
-                            id="confirm"
-                            autoComplete="off"
-                            className="font-mono"
-                            value={typed}
-                            onChange={(e) => setTyped(e.target.value)}
-                        />
-                    </div>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
-                        <AlertDialogAction
-                            variant="destructive"
-                            disabled={typed !== t.people.removeWord}
-                            onClick={() =>
-                                removing &&
-                                router.delete(path(removing), {
-                                    preserveScroll: true,
-                                    onSuccess: () => setRemoving(null),
-                                })
-                            }
-                        >
-                            <UserMinus />
-                            {t.people.removeMember}
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
+            <ConfirmDialog
+                open={!!removing}
+                title={t.people.removeAsk(removing?.name ?? '')}
+                description={t.people.removeDesc}
+                disabled={typed !== t.people.removeWord}
+                action={
+                    <>
+                        <UserMinus />
+                        {t.people.removeMember}
+                    </>
+                }
+                onConfirm={() =>
+                    removing &&
+                    router.delete(path(removing), { preserveScroll: true, onSuccess: () => setRemoving(null) })
+                }
+                onClose={() => setRemoving(null)}
+            >
+                <div className="space-y-1.5">
+                    <Label htmlFor="confirm">{t.people.typeToConfirm(t.people.removeWord)}</Label>
+                    <Input
+                        id="confirm"
+                        autoComplete="off"
+                        className="font-mono"
+                        value={typed}
+                        onChange={(e) => setTyped(e.target.value)}
+                    />
+                </div>
+            </ConfirmDialog>
         </>
     );
 }

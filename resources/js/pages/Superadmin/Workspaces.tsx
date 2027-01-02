@@ -4,16 +4,7 @@ import { MoreHorizontal, Plus } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { FormDialog } from '@/components/form-dialog';
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -243,30 +234,21 @@ export default function Workspaces() {
             <Pager page={workspaces} />
             {creating && <CreateWorkspace onClose={() => setCreating(false)} />}
             {inviting && <InviteAdmin workspace={inviting} onClose={() => setInviting(null)} />}
-            <AlertDialog open={!!suspending} onOpenChange={(open) => !open && setSuspending(null)}>
-                <AlertDialogContent>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>{t.platform.suspendAsk(suspending?.name ?? '')}</AlertDialogTitle>
-                        <AlertDialogDescription>{t.platform.suspendDesc}</AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
-                        <AlertDialogAction
-                            variant="destructive"
-                            onClick={() =>
-                                suspending &&
-                                router.post(
-                                    `${path(suspending)}/suspension`,
-                                    {},
-                                    { preserveScroll: true, onSuccess: () => setSuspending(null) },
-                                )
-                            }
-                        >
-                            {t.platform.suspend}
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
+            <ConfirmDialog
+                open={!!suspending}
+                title={t.platform.suspendAsk(suspending?.name ?? '')}
+                description={t.platform.suspendDesc}
+                action={t.platform.suspend}
+                onConfirm={() =>
+                    suspending &&
+                    router.post(
+                        `${path(suspending)}/suspension`,
+                        {},
+                        { preserveScroll: true, onSuccess: () => setSuspending(null) },
+                    )
+                }
+                onClose={() => setSuspending(null)}
+            />
         </div>
     );
 }

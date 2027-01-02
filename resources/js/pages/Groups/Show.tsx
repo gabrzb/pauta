@@ -24,19 +24,11 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import { asUser, ROLE_LABELS, seenAgo, useWorkspace } from '@/lib/workspace';
 import { cn } from '@/lib/utils';
 import { SearchInput } from '@/components/search-input';
+import { PersonOption } from '@/components/person-option';
 import { locale, t } from '@/lang';
 
 interface Props {
@@ -297,55 +289,47 @@ export default function GroupDetail({ group: g, groups, people }: Props) {
                 </Button>
             </div>
 
-            <AlertDialog open={open === 'remove' || open === 'delete'} onOpenChange={(o) => !o && setOpen(null)}>
-                <AlertDialogContent>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>
-                            {open === 'delete'
-                                ? t.groups.deleteAsk(g.name)
-                                : t.groups.removeAsk(t.common.peopleCount(picked.length), g.name)}
-                        </AlertDialogTitle>
-                        <AlertDialogDescription>
-                            {open === 'delete'
-                                ? t.groups.deleteDesc(g.handle)
-                                : t.groups.removeDesc(
-                                      names.join(', '),
-                                      picked.length,
-                                      g.channels.map((c) => `#${c.name}`).join(', '),
-                                  )}
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    {open === 'remove' && (
-                        <label className="flex items-center gap-2 text-sm">
-                            <Checkbox checked={notify} onCheckedChange={(v) => setNotify(!!v)} />
-                            {t.groups.tellByDm}
-                        </label>
-                    )}
-                    <AlertDialogFooter>
-                        <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
-                        {open === 'delete' ? (
-                            <AlertDialogAction variant="destructive" onClick={() => router.delete(path)}>
-                                <Trash2 />
-                                {t.groups.delete}
-                            </AlertDialogAction>
-                        ) : (
-                            <AlertDialogAction
-                                variant="destructive"
-                                onClick={() =>
-                                    router.delete(`${path}/members`, {
-                                        data: { user_ids: ids, notify },
-                                        preserveScroll: true,
-                                        onSuccess: done,
-                                    })
-                                }
-                            >
-                                <UserMinus />
-                                {t.common.remove} {picked.length}
-                            </AlertDialogAction>
-                        )}
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
+            <ConfirmDialog
+                open={open === 'delete'}
+                title={t.groups.deleteAsk(g.name)}
+                description={t.groups.deleteDesc(g.handle)}
+                action={
+                    <>
+                        <Trash2 />
+                        {t.groups.delete}
+                    </>
+                }
+                onConfirm={() => router.delete(path)}
+                onClose={() => setOpen(null)}
+            />
+            <ConfirmDialog
+                open={open === 'remove'}
+                title={t.groups.removeAsk(t.common.peopleCount(picked.length), g.name)}
+                description={t.groups.removeDesc(
+                    names.join(', '),
+                    picked.length,
+                    g.channels.map((c) => `#${c.name}`).join(', '),
+                )}
+                action={
+                    <>
+                        <UserMinus />
+                        {t.common.remove} {picked.length}
+                    </>
+                }
+                onConfirm={() =>
+                    router.delete(`${path}/members`, {
+                        data: { user_ids: ids, notify },
+                        preserveScroll: true,
+                        onSuccess: done,
+                    })
+                }
+                onClose={() => setOpen(null)}
+            >
+                <label className="flex items-center gap-2 text-sm">
+                    <Checkbox checked={notify} onCheckedChange={(v) => setNotify(!!v)} />
+                    {t.groups.tellByDm}
+                </label>
+            </ConfirmDialog>
 
             <Dialog open={open === 'message'} onOpenChange={(o) => !o && setOpen(null)}>
                 <DialogContent className="sm:max-w-md">
@@ -388,18 +372,14 @@ export default function GroupDetail({ group: g, groups, people }: Props) {
                         {outside.map((p) => {
                             const id = String(p.user_id);
                             return (
-                                <li key={id}>
-                                    <label className="flex cursor-pointer items-center gap-2.5 border-b px-3 py-2 last:border-0 hover:bg-accent/50">
-                                        <Checkbox
-                                            checked={adding.includes(id)}
-                                            onCheckedChange={(v) =>
-                                                setAdding((x) => (v ? [...x, id] : x.filter((y) => y !== id)))
-                                            }
-                                        />
-                                        <Avatar user={asUser(p)} size={26} />
-                                        <span className="font-semibold">{p.name}</span>
-                                    </label>
-                                </li>
+                                <PersonOption
+                                    key={id}
+                                    user={asUser(p)}
+                                    checked={adding.includes(id)}
+                                    onCheckedChange={(v) =>
+                                        setAdding((x) => (v ? [...x, id] : x.filter((y) => y !== id)))
+                                    }
+                                />
                             );
                         })}
                     </ul>

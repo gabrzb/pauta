@@ -1,9 +1,7 @@
 import { useState, type ReactElement, type ReactNode } from 'react';
 import { router, usePage } from '@inertiajs/react';
-import { Avatar } from '@/components/avatar';
 import { RowsSkeleton } from '@/components/loading';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
 import {
     Dialog,
     DialogContent,
@@ -16,6 +14,7 @@ import {
 import { openDm, useWorkspace } from '@/lib/workspace';
 import type { User, WorkspaceProps } from '@/types';
 import { SearchInput } from '@/components/search-input';
+import { PersonOption } from '@/components/person-option';
 import { t } from '@/lang';
 
 export function PeoplePicker({
@@ -80,24 +79,16 @@ export function PeoplePicker({
                         {list.map((u) => {
                             const on = picked.includes(u.id);
                             return (
-                                <li key={u.id}>
-                                    <label className="flex cursor-pointer items-center gap-2.5 border-b px-3 py-2 hover:bg-accent/50 has-data-disabled:opacity-50">
-                                        <Checkbox
-                                            checked={on}
-                                            disabled={!on && picked.length >= max}
-                                            onCheckedChange={(v) =>
-                                                setPicked(v ? [...picked, u.id] : picked.filter((id) => id !== u.id))
-                                            }
-                                        />
-                                        <Avatar user={u} size={26} />
-                                        <span className="min-w-0 flex-1">
-                                            <span className="block truncate font-semibold">{u.name}</span>
-                                            <span className="block truncate text-xs text-muted-foreground">
-                                                {u.title}
-                                            </span>
-                                        </span>
-                                    </label>
-                                </li>
+                                <PersonOption
+                                    key={u.id}
+                                    user={u}
+                                    sub={u.title}
+                                    checked={on}
+                                    disabled={!on && picked.length >= max}
+                                    onCheckedChange={(v) =>
+                                        setPicked(v ? [...picked, u.id] : picked.filter((id) => id !== u.id))
+                                    }
+                                />
                             );
                         })}
                         {!findable && (

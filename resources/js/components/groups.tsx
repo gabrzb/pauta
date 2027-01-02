@@ -2,7 +2,7 @@ import { ChevronRight, Crown, MessageSquareLock, ShieldCheck, User as UserIcon, 
 import { Link } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import { ROLE_LABELS } from '@/lib/workspace';
-import type { Role } from '@/types';
+import { ROLES, type Role } from '@/types';
 import { t } from '@/lang';
 
 export interface GroupChannel {
@@ -35,14 +35,10 @@ export interface Person {
     last_seen_at: string | null;
 }
 
-export const PROFILES: { value: Role; desc: string }[] = [
-    {
-        value: 'messages_only',
-        desc: t.groups.profileHelp.messages_only,
-    },
-    { value: 'member', desc: t.groups.profileHelp.member },
-    { value: 'admin', desc: t.groups.profileHelp.admin },
-];
+// A group gives every role but these, from the narrowest up.
+export const PROFILES = ROLES.filter((r) => r !== 'owner' && r !== 'guest')
+    .reverse()
+    .map((value) => ({ value, desc: t.groups.profileHelp[value] }));
 
 const PROFILE_ICON: Record<Role, typeof UserIcon> = {
     messages_only: MessageSquareLock,

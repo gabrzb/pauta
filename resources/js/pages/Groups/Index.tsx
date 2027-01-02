@@ -5,7 +5,6 @@ import { Avatar } from '@/components/avatar';
 import { EmptyState } from '@/components/page';
 import { GroupIcon, ProfileBadge, PROFILES, type Group, type Person } from '@/components/groups';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -15,7 +14,9 @@ import {
 import { copy } from '@/lib/clipboard';
 import { asUser, ROLE_LABELS, seenAgo, useWorkspace } from '@/lib/workspace';
 import { SearchInput } from '@/components/search-input';
-import { Pager, type Page } from '@/components/table-tools';
+import { Pager, SelectFilter, type Page } from '@/components/table-tools';
+import { NativeSelect } from '@/components/native-select';
+import { PersonOption } from '@/components/person-option';
 import { t } from '@/lang';
 
 interface Props {
@@ -61,19 +62,13 @@ export default function Groups({ groups, ungrouped, people }: Props) {
                     value={q}
                     onChange={setQ}
                 />
-                <select
-                    aria-label={t.common.accessProfile}
+                <SelectFilter
+                    label={t.common.accessProfile}
+                    all={t.groups.allProfiles}
+                    options={PROFILES.map((p) => ({ value: p.value, label: ROLE_LABELS[p.value] }))}
                     value={profile}
-                    onChange={(e) => setProfile(e.target.value)}
-                    className="h-8 rounded-md border bg-card px-2 outline-none max-md:flex-1 focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                    <option value="">{t.groups.allProfiles}</option>
-                    {PROFILES.map((p) => (
-                        <option key={p.value} value={p.value}>
-                            {ROLE_LABELS[p.value]}
-                        </option>
-                    ))}
-                </select>
+                    onChange={setProfile}
+                />
             </div>
             <div className="relative overflow-x-auto rounded-lg border bg-card">
                 <table className="stack-table w-full text-left md:min-w-[760px]">
@@ -204,19 +199,14 @@ export default function Groups({ groups, ungrouped, people }: Props) {
                     </div>
                     {groups.length > 0 && (
                         <div className="flex items-center gap-2">
-                            <select
+                            <NativeSelect
                                 aria-label={t.groups.target}
                                 value={target}
-                                onChange={(e) => setTarget(e.target.value)}
-                                className="h-7 min-w-0 rounded-md border bg-background px-2"
-                            >
-                                <option value="">{t.groups.pickGroup}</option>
-                                {groups.map((g) => (
-                                    <option key={g.id} value={g.id}>
-                                        {g.name}
-                                    </option>
-                                ))}
-                            </select>
+                                onChange={setTarget}
+                                className="h-7 min-w-0"
+                                empty={t.groups.pickGroup}
+                                options={groups.map((g) => ({ value: g.id, label: g.name }))}
+                            />
                             <Button size="sm" variant="outline" disabled={!picked.length || !target} onClick={add}>
                                 <UserPlus />
                                 {t.common.add} {picked.length || ''}
@@ -229,23 +219,17 @@ export default function Groups({ groups, ungrouped, people }: Props) {
                         {loose.map((p) => {
                             const id = String(p.user_id);
                             return (
-                                <li key={id}>
-                                    <label className="flex cursor-pointer items-center gap-3 border-b px-4 py-2.5 last:border-0">
-                                        <Checkbox
-                                            aria-label={t.common.select(p.name)}
-                                            checked={picked.includes(id)}
-                                            onCheckedChange={(v) =>
-                                                setPicked((x) => (v ? [...x, id] : x.filter((y) => y !== id)))
-                                            }
-                                        />
-                                        <Avatar user={asUser(p)} size={30} />
-                                        <span className="flex-1">
-                                            <span className="block font-semibold">{p.name}</span>
-                                            <span className="text-xs text-muted-foreground">{p.title}</span>
-                                        </span>
-                                        <span className="text-xs text-muted-foreground">{seenAgo(p.last_seen_at)}</span>
-                                    </label>
-                                </li>
+                                <PersonOption
+                                    key={id}
+                                    user={asUser(p)}
+                                    sub={p.title}
+                                    checked={picked.includes(id)}
+                                    onCheckedChange={(v) =>
+                                        setPicked((x) => (v ? [...x, id] : x.filter((y) => y !== id)))
+                                    }
+                                >
+                                    <span className="text-xs text-muted-foreground">{seenAgo(p.last_seen_at)}</span>
+                                </PersonOption>
                             );
                         })}
                     </ul>

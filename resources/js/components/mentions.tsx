@@ -12,6 +12,7 @@ import { messagePath, useWorkspace } from '@/lib/workspace';
 import { BackCloses } from '@/lib/back';
 import { cn, isPhone } from '@/lib/utils';
 import type { Note, WorkspaceProps } from '@/types';
+import { CornerBadge, UnreadBadge } from '@/components/unread-badge';
 import { t } from '@/lang';
 
 export const readMentions = (ws: string, notes: Note[]) =>
@@ -81,11 +82,7 @@ export function MentionsInbox() {
                 }
             >
                 <Inbox />
-                {newMentions > 0 && (
-                    <span className="absolute -top-1 -right-1 min-w-4 rounded-full bg-primary px-1 text-[9px] leading-[15px] font-bold text-primary-foreground">
-                        {newMentions}
-                    </span>
-                )}
+                {newMentions > 0 && <CornerBadge>{newMentions}</CornerBadge>}
             </Popover.Trigger>
             <Popover.Portal>
                 <Popover.Positioner align="end" sideOffset={8} collisionPadding={16} className="z-50">
@@ -93,11 +90,7 @@ export function MentionsInbox() {
                         {isPhone() && <BackCloses />}
                         <div className="flex items-center gap-2 px-4 pt-3.5 pb-2.5">
                             <Popover.Title className="text-[15px] font-bold">{t.common.mentions}</Popover.Title>
-                            {newMentions > 0 && (
-                                <span className="rounded-full bg-primary px-1.5 text-[11px] leading-[18px] font-bold text-primary-foreground">
-                                    {t.chat.count(newMentions)}
-                                </span>
-                            )}
+                            {newMentions > 0 && <UnreadBadge>{t.chat.count(newMentions)}</UnreadBadge>}
                             {newMentions > 0 && !!mentions?.length && (
                                 <button
                                     onClick={() => readMentions(ws, mentions)}

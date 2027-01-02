@@ -4,6 +4,7 @@ import { Download } from 'lucide-react';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { SearchInput } from '@/components/search-input';
+import { NativeSelect } from '@/components/native-select';
 import { t } from '@/lang';
 
 export interface Page<T> {
@@ -79,14 +80,14 @@ export function SelectFilter({
     onChange: (value: string) => void;
 }) {
     return (
-        <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} className={control}>
-            <option value="">{all}</option>
-            {options.map((o) => (
-                <option key={o.value} value={o.value}>
-                    {o.label}
-                </option>
-            ))}
-        </select>
+        <NativeSelect
+            aria-label={label}
+            value={value}
+            onChange={onChange}
+            empty={all}
+            options={options}
+            className="bg-card max-md:min-w-0 max-md:flex-1"
+        />
     );
 }
 
